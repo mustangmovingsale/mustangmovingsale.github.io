@@ -280,7 +280,8 @@ function render() {
     if (filt === 'fav') return myFavs[i.id];
     return true;
   }).sort(function (a, b) { return (a.status === 'Sold') - (b.status === 'Sold') || b.created - a.created; });
-  var cardsHtml = list.length ? list.map(card).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
+  var shown = onFloor ? groupList(list) : list.map(function (i) { return { i: i }; });
+  var cardsHtml = shown.length ? shown.map(function (g) { return g.coll ? collCard(g.coll, g.pcs) : card(g.i); }).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
   if (onFloor) {
     var nm = floorName(room), total = V.items.filter(function (i) { return inFloor(i, room) && i.kind !== 'fixture'; }).length;
     document.getElementById('sfCrumb').textContent = nm; document.getElementById('sfAdmin').hidden = !(window.AdminBar && AdminBar.signedIn()); document.getElementById('sfArr').href = 'admin.html?floor=' + room + '&editroom=1' + (Api.demo ? '&demo=1' : ''); document.getElementById('sfTitle').textContent = nm;
@@ -292,7 +293,7 @@ function render() {
     if (keepX >= 0) document.getElementById('sfPan').scrollLeft = keepX;
     if (lastFloor === room) el.querySelector('.sf-scene').style.animation = 'none';
     document.getElementById('sfNote').textContent = total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '';
-    document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + list.length + ')';
+    document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + shown.length + ')';
     document.getElementById('sfFilters').innerHTML = total ? fh : '';
     document.getElementById('sfCards').innerHTML = cardsHtml;
     document.getElementById('cards').innerHTML = '';
@@ -319,6 +320,36 @@ function stateText(i) {
   if (i.status === 'Offers open') return '<div class="state"><b>Offer window closed. We\'re reviewing offers.</b>Backup offers are still welcome.</div>';
   if (i.status === 'Pending') return '<div class="state"><b>Pending until ' + Sale.fmt(i.pendingUntil) + ' (subject to change).</b>Still want it? Make a backup offer to get in line.</div>';
   return '';
+}
+// Room list (Dec 18): one card per collection or lot, showing just its main picture. Tapping it opens every piece.
+// Lot pieces are shown by their lot's card; other collection pieces (2 or more in the list) by one collection card.
+function groupList(list) {
+  var out = [], seen = {}, byId = {}; V.items.forEach(function (x) { byId[x.id] = x; });
+  var colls = {}; list.forEach(function (i) { if (i.kind === 'item' && !(i.lot && byId[i.lot]) && i.collection) (colls[i.collection] = colls[i.collection] || []).push(i); });
+  list.forEach(function (i) {
+    if (i.kind === 'item' && i.lot && byId[i.lot]) { if (!seen['L' + i.lot]) { seen['L' + i.lot] = 1; seen[i.lot] = 1; out.push({ i: byId[i.lot] }); } return; }
+    if (i.kind === 'box') { if (!seen[i.id]) { seen[i.id] = 1; seen['L' + i.id] = 1; out.push({ i: i }); } return; }
+    var c = i.kind === 'item' && i.collection && colls[i.collection];
+    if (c && c.length > 1) { if (!seen['C' + i.collection]) { seen['C' + i.collection] = 1; out.push({ coll: i.collection, pcs: c }); } return; }
+    out.push({ i: i });
+  });
+  return out;
+}
+function collCard(name, pcs) {
+  var byNum = pcs.slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
+  var main = byNum.filter(function (x) { return x.photos[0]; })[0] || byNum[0];
+  var open = pcs.filter(function (x) { return x.status !== 'Sold'; }), prices = open.map(function (x) { return x.price; }).filter(Boolean);
+  var lo = prices.length ? Math.min.apply(null, prices) : 0, hi = prices.length ? Math.max.apply(null, prices) : 0;
+  var pt = !open.length ? '' : !prices.length ? '<span class="price offer">Make an offer</span>' : '<span class="price">' + (lo === hi ? dollars(lo) + ' each' : 'From ' + dollars(lo)) + '</span>';
+  var isNew = pcs.some(function (x) { return x.isNew; });
+  return '<article class="card">' +
+    '<div style="position:relative"><button class="ph" data-coll="' + esc(name) + '" aria-label="See all ' + pcs.length + ' pieces of ' + esc(name) + '">' + (main.photos[0] ? '<img src="' + esc(main.photos[0]) + '" alt="' + esc(name) + '" loading="lazy">' : 'Photo coming soon') +
+    (!open.length ? '<span class="stamp">Sold</span>' : '') + '</button><span class="status st-Available">📚 ' + pcs.length + ' pieces</span></div>' +
+    '<div class="cb"><div class="nm"><h3>' + esc(name) + '</h3>' + pt + '</div>' +
+    '<p class="size">' + (open.length === pcs.length ? 'All ' + pcs.length + ' still available' : open.length + ' of ' + pcs.length + ' still available') + '</p>' +
+    '<div class="meta"><span class="tag" style="background:#1F3A5F;color:#fff">Collection</span>' + (isNew ? '<span class="tag" style="background:#2E7D4F;color:#fff">New</span>' : '') + '<span class="tag">' + esc(main.roomName) + '</span></div>' +
+    '<div class="btns"><button class="btn navy" data-coll="' + esc(name) + '">See all ' + pcs.length + ' pieces</button></div>' +
+    '</div></article>';
 }
 function card(i) {
   var st = i.status === 'Offers open' ? 'Offers' : i.status;
