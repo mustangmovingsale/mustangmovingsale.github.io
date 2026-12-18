@@ -163,7 +163,7 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js"></script>
+<script src="logic.js?v=2"></script>
 <script src="api.js?v=5"></script>
 <script src="floor.js?v=5"></script>
 <script src="decor/decor-data.js?v=1"></script>
@@ -172,7 +172,7 @@ textarea{min-height:70px}
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
-<script src="lot.js?v=6"></script>
+<script src="lot.js?v=7"></script>
 <script src="arrange.js?v=4"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
@@ -268,7 +268,7 @@ function items() {
     if (i.offers.length && i.status !== 'Pending') x += '<button class="btn red" data-declineall="' + i.id + '">Accept none (back to Available)</button>';
     if (i.status === 'Sold') x += '<span>Sold for <b>$' + i.soldPrice + '</b> ' + when(i.soldAt) + '</span><button class="btn line" data-relist="' + i.id + '">Put back for sale</button>';
     if (i.status === 'Available' || i.status === 'Offers open') x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
-    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
+    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
   }).join('');
@@ -295,6 +295,7 @@ function editCard(i) {
       '<label class="chk"><input type="checkbox" id="e_fixture"' + (i.kind === 'fixture' ? ' checked' : '') + '> Display only, not for sale</label></div>' : '') +
     '<label class="full">Short quote<input id="e_quote" value="' + esc(i.quote) + '"></label><label class="full">Details<textarea id="e_details">' + esc(i.details) + '</textarea></label>' +
     '<label>Collection (optional)<input id="e_coll" list="collList" value="' + esc(i.collection) + '"></label><label>Story note (optional)<input id="e_story" value="' + esc(i.story) + '"></label>' +
+    (i.kind === 'box' ? '<label class="chk full"><input type="checkbox" id="e_chest"' + (i.noChest ? '' : ' checked') + '> 🧰 In the treasure chest</label>' : '') +
     (i.kind === 'box' ? '<label>Catalog link (optional)<input id="e_link" value="' + esc(i.boxLink) + '"></label><label>About this box<input id="e_note" value="' + esc(i.boxNote) + '"></label>' : '') +
     '</div>' + collList() +
     '<div class="row"><button class="btn navy" data-save="' + i.id + '">Save</button><button class="btn line" data-cancel>Cancel</button>' +
@@ -333,6 +334,7 @@ function addForm() {
     (box ? '' : '<label class="chk full"><input type="checkbox" id="a_shelf"> Shelving unit: other items can sit on its shelves</label>') +
     (box ? '' : '<label>Collection (pick one or type a new one)<input id="a_coll" list="collList" placeholder="Dillard\'s angels"><span class="small" id="a_sugg"></span></label>') +
     '<label>Story note<input id="a_story" placeholder="Where it came from, why we loved it"></label>' +
+    (box ? '<label class="chk full"><input type="checkbox" id="a_chest" checked> 🧰 Put it in the treasure chest</label>' : '') +
     (box ? '<label class="full">Link to an outside catalog (optional)<input id="a_link" placeholder="https://cloud.clz.com/..."></label>' +
       '<label class="full">List of what\'s inside (optional: a CSV or text export, makes the box searchable)<input id="a_list" type="file" accept=".csv,.txt,text/csv,text/plain"><span class="small" id="a_listmsg"></span></label>' +
       '<label class="full">About this box (shown at the top)<textarea id="a_note" placeholder="2,334 comics, 1947 to 2024, all ungraded (raw)"></textarea></label>' : '') +
@@ -387,7 +389,7 @@ function wireAdd() {
     Promise.all([up, upList]).then(function (r) {
       return call('addItem', { kind: newKind, room: $('a_room').value, name: $('a_name').value, price: $('a_price').value, spot: $('a_spot').value, quote: $('a_quote').value, details: $('a_details').value,
         photos: r[0].urls, labels: newPhotos.map(function (p) { return p.label || ''; }), collection: $('a_coll') ? $('a_coll').value : '', story: $('a_story').value,
-        boxLink: box ? $('a_link').value : '', boxNote: box ? $('a_note').value : '', boxList: r[1].url || '', boxCount: box && newList ? newList.rows : '',
+        noChest: box ? !$('a_chest').checked : false, boxLink: box ? $('a_link').value : '', boxNote: box ? $('a_note').value : '', boxList: r[1].url || '', boxCount: box && newList ? newList.rows : '',
         shelf: $('a_shelf') ? $('a_shelf').checked : false,
         w: $('a_w') ? $('a_w').value : '', d: $('a_d') ? $('a_d').value : '', h: $('a_h') ? $('a_h').value : '' });
     }).then(function (r) { newPhotos = []; newList = null; return reload().then(function () { $('a_msg').className = 'ok'; $('a_msg').innerHTML = 'Added as #' + esc(r.id) + '. Ready for the next one. <button class="btn line" data-edit="' + esc(r.id) + '" data-goitems="1">Edit #' + esc(r.id) + '</button> <button class="btn gold" data-acut="' + esc(r.id) + '">Make cutout</button> <button class="btn line" data-arrange="' + esc(r.id) + '">Put it on the floor</button>'; $('a_name').focus(); }); })
@@ -452,12 +454,13 @@ document.addEventListener('click', function (e) {
   else if (d.extend) { var v = $('ext_' + d.extend).value; if (!v) return alertBox('Pick the new date and time first.'); act(call('extendPending', { itemId: d.extend, until: new Date(v).getTime() })); }
   else if (d.sold) { var p = $('sp_' + d.sold).value; if (p === '') return alertBox('Enter the sold price first.'); act(call('markSold', { itemId: d.sold, price: p })); }
   else if (d.relist) act(call('relist', { itemId: d.relist }));
+  else if (d.chesttog) { var ct = itemOf(d.chesttog); act(call('updateItem', { id: d.chesttog, noChest: !ct.noChest })); }
   else if (d.edit) { var ei = itemOf(d.edit); editing = d.edit; editPhotos = ei ? ei.photos.map(function (u, k) { return { url: u, label: ei.labels[k] || '' }; }) : []; if (d.goitems) { tab = 'items'; ifilt = 'all'; iq = String(d.edit).toLowerCase(); } render(); }
   else if (d.pfirst) { var mv = editPhotos.splice(+d.pfirst, 1)[0]; editPhotos.unshift(mv); drawEditPhotos(); }
   else if (d.pdel !== undefined) { editPhotos.splice(+d.pdel, 1); drawEditPhotos(); }
   else if (d.pstr !== undefined) { var sp = editPhotos[+d.pstr]; Straighten.open(sp.url || sp.data, function (data) { editPhotos[+d.pstr] = { name: 'straight.jpg', data: data, label: sp.label }; drawEditPhotos(); }, { title: sp.label || 'photo' }); }
   else if (d.cancel !== undefined) { editing = null; render(); }
-  else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value };
+  else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value }; if ($('e_chest')) up.noChest = !$('e_chest').checked;
     if ($('e_link')) { up.boxLink = $('e_link').value; up.boxNote = $('e_note').value; }
     if ($('e_w')) { up.w = $('e_w').value; up.d = $('e_d').value; up.h = $('e_h').value; }
     if ($('e_shelf')) { up.shelf = $('e_shelf').checked; up.spots = $('e_spots').checked; up.kind = $('e_fixture').checked ? 'fixture' : 'item'; }

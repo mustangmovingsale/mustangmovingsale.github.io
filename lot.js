@@ -7,7 +7,7 @@
    Photos are copied into the sale site's storage. Uses globals from admin.html: A, call, $, esc, render, reload, tab. */
 var Lot = (function () {
   var P = [], G = [], gap = 20, autoGap = 20, busy = '', mode = 'each', saved = null, sel = -1, note = '', finding = 0;
-  var S = { coll: '', room: '', price: '', lotPrice: '', story: '' };
+  var S = { coll: '', room: '', price: '', lotPrice: '', story: '', chest: true };
 
   /* ---------- 1. bringing pictures in ---------- */
   var IMG = /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
@@ -207,6 +207,7 @@ var Lot = (function () {
       '<label>Room ' + roomSelect('lotRoom', S.room) + '</label>' +
       (mode !== 'whole' ? '<label>Price each (used where an item has no price; blank = make an offer)<input id="lotPrice" type="number" min="0" inputmode="decimal" value="' + esc(S.price) + '"></label>' : '') +
       (mode !== 'each' ? '<label>Price for the whole lot (blank = make an offer)<input id="lotLotPrice" type="number" min="0" inputmode="decimal" value="' + esc(S.lotPrice) + '"></label>' : '') +
+      (mode !== 'each' ? '<label class="chk full"><input type="checkbox" id="lotChest"' + (S.chest ? ' checked' : '') + '> 🧰 Put this lot in the treasure chest (you can take it out or put it back later from Items)</label>' : '') +
       '<label class="full">Story note (optional, shown on each piece)<input id="lotStory" value="' + esc(S.story) + '" placeholder="Most of our angels came from Dillard\'s."></label></div>' +
       '<div class="row"><button class="btn green" data-lsave="1">Add ' + G.length + ' item' + (G.length === 1 ? '' : 's') + (mode !== 'each' ? ' and the lot' : '') + '</button><span id="lotMsg"></span></div></div>';
   }
@@ -222,6 +223,7 @@ var Lot = (function () {
   /* ---------- events ---------- */
   function keep() {
     var v = function (id) { var e = $(id); return e ? e.value : undefined; };
+    var lc = document.getElementById('lotChest'); if (lc) S.chest = lc.checked;
     if (v('lotColl') !== undefined) S.coll = v('lotColl'); if (v('lotRoom') !== undefined) S.room = v('lotRoom');
     if (v('lotPrice') !== undefined) S.price = v('lotPrice'); if (v('lotLotPrice') !== undefined) S.lotPrice = v('lotLotPrice'); if (v('lotStory') !== undefined) S.story = v('lotStory');
   }
@@ -354,7 +356,7 @@ var Lot = (function () {
       var chain = Promise.resolve();
       if (mode !== 'each') chain = chain.then(function () {
         msg('Adding the lot…');
-        return call('addItem', { kind: 'box', room: S.room, name: S.coll.trim() + ' (whole lot)', price: S.lotPrice, collection: '', story: S.story,
+        return call('addItem', { kind: 'box', room: S.room, name: S.coll.trim() + ' (whole lot)', price: S.lotPrice, collection: '', story: S.story, noChest: !S.chest,
           photos: X.slice(0, 12).map(function (x) { return U[x[0].k]; }), labels: G.slice(0, 12).map(function (g, n) { return g.name || S.coll + ' ' + (n + 1); }),
           boxNote: G.length + ' pieces, sold together' + (mode === 'both' ? ' (or one at a time)' : '') + '. Tap any piece in the room to see it up close.' }).then(function (r) { lotId = r.id; });
       });

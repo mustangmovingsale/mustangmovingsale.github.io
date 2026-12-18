@@ -219,7 +219,7 @@ var Sale = (function () {
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz),
         isNew: num(it.created) > now - WEEK && it.status !== 'Sold',
-        lot: it.lot || '', lotOnly: isOn(it.lotOnly), dsp: dspOf(it), on: it.on || '',
+        lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '',
         boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: num(it.boxCount) || 0, boxNote: it.boxNote || ''
       };
     });
@@ -260,7 +260,7 @@ var Sale = (function () {
       kind: kindOf(a), collection: String(a.collection || '').trim(), story: a.story || '', display: '', sx: '', sy: '',
       shelf: a.shelf ? 'y' : '', spots: a.spots ? 'y' : '', cut: a.cut || '', host: '', px: '', py: '', ph: '', rot: '', flip: '', pz: '',
       boxLink: a.boxLink || '', boxList: a.boxList || '', boxCount: num(a.boxCount) || '', boxNote: a.boxNote || '',
-      w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '' };
+      w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '', noChest: a.noChest ? 'y' : '' };
     db.items.push(it);
     return { ok: true, id: it.id };
   }
@@ -279,6 +279,7 @@ var Sale = (function () {
     if (a.boxCount !== undefined) it.boxCount = num(a.boxCount) || '';
     if (a.lot !== undefined) it.lot = String(a.lot || '');
     if (a.lotOnly !== undefined) it.lotOnly = a.lotOnly ? 'y' : '';
+    if (a.noChest !== undefined) it.noChest = a.noChest ? 'y' : ''; // Dec 18: a treasure box can stay out of the chest
     if (a.dsp !== undefined) it.dsp = a.dsp ? JSON.stringify(a.dsp) : '';
     ['w', 'd', 'h'].forEach(function (k) { if (a[k] !== undefined) it[k] = dim(a[k]); });
     if (a.labels !== undefined) it.labels = JSON.stringify(labelsOf(a.labels));
@@ -506,7 +507,7 @@ var Sale = (function () {
         photos: ids(it.photos), labels: labelsOf(it.labels), kind: kindOf(it), collection: it.collection || '', story: it.story || '',
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz), boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: it.boxCount || '', boxNote: it.boxNote || '',
-        lot: it.lot || '', lotOnly: isOn(it.lotOnly), dsp: dspOf(it), on: it.on || '',
+        lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '',
         status: it.status, windowEnds: it.windowEnds, pendingUntil: it.pendingUntil, soldPrice: it.soldPrice, soldAt: it.soldAt,
         created: it.created, pending: p ? offerOut(db, p) : null, offers: open, favCount: favs.length,
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
