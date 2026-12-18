@@ -232,8 +232,13 @@ var Rooms = (function () {
   function openPieces(boxId, startId) {
     var b = itemById(boxId); if (!b) return;
     var pcs = lotPieces(b).filter(function (i) { return i.photos[0]; });
-    var k = 0; pcs.forEach(function (i, j) { if (i.id === startId) k = j; });
-    Viewer.open(pcs.map(function (i) { return { u: i.photos[0], l: i.name, info: pieceInfo(i) }; }), k, b.name);
+    // Dec 18: every picture of every piece (not just each piece's main one), in order; opens on the tapped piece.
+    var list = [], k = 0;
+    pcs.forEach(function (i) {
+      if (i.id === startId) k = list.length;
+      i.photos.forEach(function (u, n) { list.push({ u: u, l: i.name + (i.photos.length > 1 ? ' · ' + (i.labels[n] || 'Photo ' + (n + 1)) : ''), info: pieceInfo(i) }); });
+    });
+    Viewer.open(list, k, b.name);
   }
   function drawBox(b) {
     var sold = b.status === 'Sold', pend = b.status === 'Pending', v = views(b);
@@ -241,7 +246,7 @@ var Rooms = (function () {
     // Dec 18: when the lot's pieces are listed, the strip shows every piece with its price; tapping one opens them all
     // full screen with Previous/Next, the price, and Grab It / offer / bundle / details for each.
     var pcs = lotPieces(b);
-    var gal = pcs.length ? '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' :
+    var gal = pcs.length ? '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + (i.photos.length > 1 ? '📷 ' + i.photos.length + ' pictures · ' : '') + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' :
       b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
