@@ -293,6 +293,29 @@ var Rooms = (function () {
     return lists[b.id];
   }
 
+  /* ---------- one card per collection or lot (Dec 18, site standard) ----------
+     Wherever items are listed, a lot's pieces show as the lot's one card and a collection's pieces (2 or more in the list)
+     as one collection card with just its main picture; tapping opens every piece. opt.min: pieces of one lot needed
+     before they fold into the lot (search uses 2, so a single matching piece still shows by itself). */
+  function group(list, opt) {
+    opt = opt || {}; var minLot = opt.min || 1;
+    var out = [], seen = {}, byId = {}; items().forEach(function (x) { byId[x.id] = x; });
+    var lots = {}, colls = {};
+    list.forEach(function (i) { if (i.kind !== 'item') return; if (i.lot && byId[i.lot]) lots[i.lot] = (lots[i.lot] || 0) + 1; else if (i.collection) (colls[i.collection] = colls[i.collection] || []).push(i); });
+    list.forEach(function (i) {
+      if (i.kind === 'item' && i.lot && byId[i.lot] && lots[i.lot] >= minLot) { if (!seen[i.lot]) { seen[i.lot] = 1; out.push({ i: byId[i.lot], n: lots[i.lot] }); } return; }
+      if (i.kind === 'box') { if (!seen[i.id]) { seen[i.id] = 1; out.push({ i: i }); } return; }
+      var c = i.kind === 'item' && !(i.lot && byId[i.lot]) && i.collection && colls[i.collection];
+      if (c && c.length > 1) { if (!seen['C' + i.collection]) { seen['C' + i.collection] = 1; out.push({ coll: i.collection, pcs: c }); } return; }
+      out.push({ i: i });
+    });
+    return out;
+  }
+  function mainOf(pcs) {
+    var byNum = pcs.slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
+    return byNum.filter(function (x) { return x.photos[0]; })[0] || byNum[0];
+  }
+
   /* ---------- search (rule 64, 86) ---------- */
   function search(q) {
     q = String(q || '').trim(); if (!q) return;
@@ -306,7 +329,11 @@ var Rooms = (function () {
     var draw = function (boxHits) {
       body.innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
         (hits.length || boxHits.length ? '<div class="results">' +
-          hits.map(function (i) { return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
+          group(hits, { min: 2 }).map(function (g) {
+            if (g.coll) { var m = mainOf(g.pcs); return '<button class="res" data-coll="' + esc(g.coll) + '">' + thumb(m) + '<span style="flex:1"><b>' + esc(g.coll) + '</b><small>Collection · ' + g.pcs.length + ' matching pieces · ' + esc(m.roomName) + '</small></span><span>›</span></button>'; }
+            var i = g.i;
+            if (g.n) return '<button class="res" data-box="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + g.n + ' matching pieces in this lot · ' + esc(i.roomName) + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>';
+            return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
           boxHits.map(function (h) { return '<button class="res" data-boxq="' + h.b.id + '" data-q="' + esc(q) + '"><span class="ph2">🧰</span><span style="flex:1"><b>' + h.n.toLocaleString() + ' match' + (h.n === 1 ? '' : 'es') + ' inside the ' + esc(h.b.name) + ' treasure box</b><small>' + esc(h.ex) + '</small></span><span>›</span></button>'; }).join('') +
           '</div>' : '<p>Nothing matched yet. Try another word, or tap "Surprise me" to wander.</p>') + '</div>';
       var s = document.getElementById('sheet'); if (!s.open) s.showModal();
@@ -393,5 +420,5 @@ var Rooms = (function () {
     var t = e.target.closest('#sheet [data-bundle],#sheet [data-fav]'); if (t && cur) setTimeout(function () { var i = itemById(cur.id); if (i) { cur = i; if (i.kind === 'box') drawBox(i); else drawItem(); } }, 50);
   });
 
-  return { chestFloor: chestFloor, takeFocus: takeFocus, decorate: decorate, openItem: openItem, openAt: openAt, search: search, surprise: surprise, openChest: openChest, parseCsv: parseCsv };
+  return { group: group, mainOf: mainOf, chestFloor: chestFloor, takeFocus: takeFocus, decorate: decorate, openItem: openItem, openAt: openAt, search: search, surprise: surprise, openChest: openChest, parseCsv: parseCsv };
 })();

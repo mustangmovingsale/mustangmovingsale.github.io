@@ -221,7 +221,7 @@ textarea{min-height:80px}
 <script src="decor.js?v=1"></script>
 <script src="displays.js?v=2"></script>
 <script src="viewer.js?v=4"></script>
-<script src="rooms.js?v=7"></script>
+<script src="rooms.js?v=8"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="entrance.js?v=6"></script>
 <script src="adminbar.js?v=3"></script>
@@ -280,7 +280,7 @@ function render() {
     if (filt === 'fav') return myFavs[i.id];
     return true;
   }).sort(function (a, b) { return (a.status === 'Sold') - (b.status === 'Sold') || b.created - a.created; });
-  var shown = onFloor ? groupList(list) : list.map(function (i) { return { i: i }; });
+  var shown = Rooms.group(list);
   var cardsHtml = shown.length ? shown.map(function (g) { return g.coll ? collCard(g.coll, g.pcs) : card(g.i); }).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
   if (onFloor) {
     var nm = floorName(room), total = V.items.filter(function (i) { return inFloor(i, room) && i.kind !== 'fixture'; }).length;
@@ -300,7 +300,7 @@ function render() {
   } else {
     document.getElementById('listTitle').textContent = 'Fresh finds from around the house';
     document.getElementById('filters').innerHTML = fh;
-    document.getElementById('count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+    document.getElementById('count').textContent = shown.length + ' listing' + (shown.length === 1 ? '' : 's');
     document.getElementById('cards').innerHTML = cardsHtml;
     document.getElementById('sfScene').innerHTML = ''; document.getElementById('sfCards').innerHTML = '';
   }
@@ -321,23 +321,9 @@ function stateText(i) {
   if (i.status === 'Pending') return '<div class="state"><b>Pending until ' + Sale.fmt(i.pendingUntil) + ' (subject to change).</b>Still want it? Make a backup offer to get in line.</div>';
   return '';
 }
-// Room list (Dec 18): one card per collection or lot, showing just its main picture. Tapping it opens every piece.
-// Lot pieces are shown by their lot's card; other collection pieces (2 or more in the list) by one collection card.
-function groupList(list) {
-  var out = [], seen = {}, byId = {}; V.items.forEach(function (x) { byId[x.id] = x; });
-  var colls = {}; list.forEach(function (i) { if (i.kind === 'item' && !(i.lot && byId[i.lot]) && i.collection) (colls[i.collection] = colls[i.collection] || []).push(i); });
-  list.forEach(function (i) {
-    if (i.kind === 'item' && i.lot && byId[i.lot]) { if (!seen['L' + i.lot]) { seen['L' + i.lot] = 1; seen[i.lot] = 1; out.push({ i: byId[i.lot] }); } return; }
-    if (i.kind === 'box') { if (!seen[i.id]) { seen[i.id] = 1; seen['L' + i.id] = 1; out.push({ i: i }); } return; }
-    var c = i.kind === 'item' && i.collection && colls[i.collection];
-    if (c && c.length > 1) { if (!seen['C' + i.collection]) { seen['C' + i.collection] = 1; out.push({ coll: i.collection, pcs: c }); } return; }
-    out.push({ i: i });
-  });
-  return out;
-}
+// One card per collection or lot (Dec 18, site standard): just its main picture; tapping it opens every piece.
 function collCard(name, pcs) {
-  var byNum = pcs.slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
-  var main = byNum.filter(function (x) { return x.photos[0]; })[0] || byNum[0];
+  var main = Rooms.mainOf(pcs);
   var open = pcs.filter(function (x) { return x.status !== 'Sold'; }), prices = open.map(function (x) { return x.price; }).filter(Boolean);
   var lo = prices.length ? Math.min.apply(null, prices) : 0, hi = prices.length ? Math.max.apply(null, prices) : 0;
   var pt = !open.length ? '' : !prices.length ? '<span class="price offer">Make an offer</span>' : '<span class="price">' + (lo === hi ? dollars(lo) + ' each' : 'From ' + dollars(lo)) + '</span>';
