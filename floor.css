@@ -90,7 +90,7 @@ body.sfz-open{overflow:hidden}
 .tabs button small{font-weight:600;opacity:.8}
 .sf-spotpan{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px}
 @media (max-width:760px){.sf-spotpan .scene{min-width:740px}}
-.sf-admin{margin:10px 0 0}
+.sf-admin{margin:12px 0 14px}.sf-admin .btn{display:inline-block;text-decoration:none;padding:10px 18px}
 /* Part 4: movable decor + painted display frames */
 .sf-scene,.sf-unitbox{isolation:isolate}
 .sf-dec{position:absolute;pointer-events:none}

@@ -103,7 +103,7 @@ textarea{min-height:80px}
 </style>
 <link rel="stylesheet" href="rooms.css">
 <link rel="stylesheet" href="fun.css">
-<link rel="stylesheet" href="floor.css?v=2">
+<link rel="stylesheet" href="floor.css?v=3">
 <link rel="stylesheet" href="dollhouse.css?v=2">
 <link rel="stylesheet" href="entrance.css">
 <link rel="stylesheet" href="viewer.css">
@@ -197,9 +197,9 @@ textarea{min-height:80px}
   <section class="floorpage" id="floorPage" hidden>
     <div class="sf-crumbs"><button id="sfBack">‹ Back to the house</button><span>Inside › <b id="sfCrumb"></b></span></div>
     <h1 id="sfTitle"></h1>
+    <p class="sf-admin" id="sfAdmin" hidden><a class="btn gold" id="sfArr" href="admin.html" title="Admin: move, turn, resize, add or remove anything in this room, or change an item's details">✏️ Edit this room</a></p>
     <p class="sub">Tap a piece to see it up close. Everything in this room is listed below.</p>
     <div id="sfScene"></div>
-    <p class="sf-admin" id="sfAdmin" hidden><a class="btn line" id="sfArr" href="admin.html">✏️ Arrange this room: move, turn, resize or flip any piece</a></p>
     <p class="sf-swipe">⟷ Swipe to look around the room</p>
     <p class="sf-note" id="sfNote"></p>
     <div id="sfChest"></div>
@@ -224,7 +224,7 @@ textarea{min-height:80px}
 <script src="rooms.js?v=4"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="entrance.js?v=6"></script>
-<script src="adminbar.js?v=1"></script>
+<script src="adminbar.js?v=2"></script>
 <script src="trail.js?v=2"></script>
 <script>
 var V = null, room = '', filt = 'all', bundle = [], myFavs = {};
@@ -283,7 +283,7 @@ function render() {
   var cardsHtml = list.length ? list.map(card).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
   if (onFloor) {
     var nm = floorName(room), total = V.items.filter(function (i) { return inFloor(i, room) && i.kind !== 'fixture'; }).length;
-    document.getElementById('sfCrumb').textContent = nm; document.getElementById('sfAdmin').hidden = !Api.demo; document.getElementById('sfArr').href = 'admin.html?floor=' + room; document.getElementById('sfTitle').textContent = nm;
+    document.getElementById('sfCrumb').textContent = nm; document.getElementById('sfAdmin').hidden = !(window.AdminBar && AdminBar.signedIn()); document.getElementById('sfArr').href = 'admin.html?floor=' + room + '&editroom=1' + (Api.demo ? '&demo=1' : ''); document.getElementById('sfTitle').textContent = nm;
     var hasChest = Rooms.chestFloor() === room;
     var sc = Floor.scene(room, V.items, V.chestPos, hasChest, V.decor, { n: (V.floorN || {})[room], flat: (V.flat || {})[room] });
     if (!total) sc = sc.replace('</div></div>', '<div class="sf-empty"><b>Coming soon</b>Nothing is listed in the ' + esc(nm.toLowerCase()) + ' yet.</div></div></div>');

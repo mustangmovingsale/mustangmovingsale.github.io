@@ -48,6 +48,9 @@ textarea{min-height:70px}
 .sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lbl{display:block;font-weight:600;margin-bottom:4px}details.more>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 0}.eph{width:130px}.eph img{width:130px;height:110px;object-fit:cover;border-radius:8px;display:block}.eph input{width:100%;margin-top:4px}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.filters button{background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-weight:600;min-height:40px}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .login{max-width:420px;margin:60px auto}
+.editbn{position:sticky;top:var(--abh,0px);z-index:40;background:#FFF0CC;border-bottom:2px solid #E3A946;color:#1F3A5F}
+.editbn .in{max-width:1200px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;font-size:16px}
+.editbn .in span{flex:1;min-width:220px}.editbn a{text-decoration:none}
 .demo{background:#FFF0CC;color:#5C3D00;text-align:center;font-size:14px;font-weight:600;padding:6px}
 .small{font-size:14px;color:var(--ink2)}
 /* Room floors arranger (Dec 18) */
@@ -156,6 +159,7 @@ textarea{min-height:70px}
     <button data-tab="people">Buyers</button>
     <button data-tab="totals">Totals</button>
   </nav></div></header>
+<div id="editBanner" class="editbn" hidden></div>
 <div class="wrap" id="main"></div>
 </div>
 
@@ -169,12 +173,12 @@ textarea{min-height:70px}
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=6"></script>
-<script src="arrange.js?v=3"></script>
+<script src="arrange.js?v=4"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
-<script src="adminbar.js?v=1"></script>
+<script src="adminbar.js?v=2"></script>
 <script>
-var PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
+var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
 if (Api.demo) document.getElementById('demo').hidden = false;
 function $(id) { return document.getElementById(id); }
@@ -191,6 +195,7 @@ function abGo(q, first) {
   if (ed && itemOf(ed)) { var ei = itemOf(ed); tab = 'items'; ifilt = 'all'; iq = String(ed).toLowerCase(); iroom = ''; editing = ed; editPhotos = ei.photos.map(function (u, k) { return { url: u, label: ei.labels[k] || '' }; }); }
   else if (ar && itemOf(ar)) { Arr.openFor(ar); tab = 'floors'; }
   else if (fl) { Arr.setFloor(fl); tab = 'floors'; }
+  if (q.get('editroom')) editRoom = fl || (ar && itemOf(ar) ? Sale.floorOf(itemOf(ar).room) : '') || editRoom;
   else if (t) { tab = t; if (q.get('ifilt')) ifilt = q.get('ifilt'); iq = (q.get('q') || '').toLowerCase(); if (q.get('q')) iroom = ''; }
   if (first) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
   render(); window.scrollTo(0, 0);
@@ -212,6 +217,7 @@ function render() {
   $('nBadge').hidden = !unseen; $('nBadge').textContent = unseen;
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
   AdminBar.adminTabChanged(tab);
+  drawEditBanner();
   var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, people: people, totals: totals, floors: Arr.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();
@@ -220,6 +226,16 @@ function render() {
   if (tab === 'items') wireItems();
 }
 
+// Edit mode (Dec 18): opened from "✏️ Edit this room" on the sales site. Changes save as you go; Done goes back to that room.
+function drawEditBanner() {
+  var b = $('editBanner'); if (!editRoom) { b.hidden = true; return; }
+  var f = Sale.floorInfo(editRoom), nm = f ? f[1] : editRoom, cur = tab === 'floors' ? Arr.floor() : '';
+  b.hidden = false;
+  b.innerHTML = '<div class="in"><span>✏️ Edit mode: ' + esc(nm) + '. Changes save as you go.</span>' +
+    (tab !== 'floors' || (cur && cur !== editRoom) ? '<button class="btn line" data-editback="1">🧱 Back to arranging the ' + esc(nm.toLowerCase()) + '</button>' : '') +
+    '<a class="btn navy" href="index.html?room=' + encodeURIComponent(editRoom) + (Api.demo ? '&demo=1' : '') + '" title="Leave edit mode and see the room as buyers do">✅ Done: back to the room</a>' +
+    '<button class="btn line" data-editoff="1" title="Stay on the admin page without edit mode">Exit edit mode</button></div>';
+}
 function alerts() {
   var h = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Notifications</h2><button class="btn line" data-act="seen">Mark all read</button></div><div class="card">';
   h += A.log.length ? A.log.map(function (n) { return '<div class="note' + (n.seen ? '' : ' new') + '"><span>' + esc(n.text) + '</span><small>' + when(n.time) + '</small></div>'; }).join('') : '<p>No activity yet.</p>';
@@ -423,6 +439,8 @@ document.addEventListener('click', function (e) {
   if (Arr.click(d)) return;
   if (Lot.click(d)) return;
   if (d.jfix) { Joins.openFix(d.jone ? '#' + d.jone : undefined); return; }
+  if (d.editback) { Arr.setFloor(editRoom); tab = 'floors'; editing = null; render(); window.scrollTo(0, 0); return; }
+  if (d.editoff) { editRoom = ''; render(); return; }
   if (d.tab) { tab = d.tab; editing = null; render(); if (tab === 'alerts') call('seen'); }
   else if (d.act === 'seen') act(call('seen'));
   else if (d.ifilt) { ifilt = d.ifilt; render(); }

@@ -56,7 +56,9 @@ var AdminBar = (function () {
   // Sample-data preview keeps its ?demo flag when hopping between pages.
   function dq(h) { return window.Api && Api.demo && !/[?&]demo/.test(h) ? h + (h.indexOf('?') < 0 ? '?' : '&') + 'demo=1' : h; }
   function adminHref(q) { return dq('admin.html' + (q ? '?' + q : '')); }
+  function sfAdmin() { var e = document.getElementById('sfAdmin'); if (e) e.hidden = !signedIn; }
   function draw() {
+    sfAdmin();
     if (!signedIn) { if (bar) bar.hidden = true; document.body.classList.remove('ab-on'); keyBtn(); return; }
     css();
     if (!bar) { bar = document.createElement('div'); bar.id = 'adminBar'; bar.className = 'ab'; document.body.insertBefore(bar, document.body.firstChild); bar.addEventListener('click', onBarClick); }
@@ -72,9 +74,9 @@ var AdminBar = (function () {
     h += link(dq(sHref), sLab, { cls: isAdminPage ? '' : 'on', title: 'Open the sales site' + (isAdminPage && r.room ? ' in the ' + floorName(r.room) : '') });
     var lastTab = get(TAB) || 'alerts';
     h += link(adminHref(isAdminPage ? 'tab=alerts' : 'tab=' + lastTab), '🛠️ Admin', { tab: 'alerts', cls: isAdminPage && ['lot', 'add'].indexOf(adminTab) < 0 ? 'on' : '', title: isAdminPage ? 'Admin notifications' : 'Open the admin page where you left it' });
-    h += link(adminHref('tab=lot' + (rq ? '&' + rq : '')), '📷 Add pictures<span class="lg">' + (r.room && !isAdminPage ? ' to this room' : '') + '</span>', { tab: 'lot', cls: adminTab === 'lot' && isAdminPage ? 'on' : '', title: 'Load a batch of pictures (Add a lot)' + (r.room ? ' into the ' + floorName(r.room) : '') });
-    h += link(adminHref('tab=add' + (rq ? '&' + rq : '')), '➕ Add item<span class="lg">' + (r.room && !isAdminPage ? ' here' : '') + '</span>', { tab: 'add', cls: adminTab === 'add' && isAdminPage ? 'on' : '', title: 'Add one item' + (r.room ? ' to the ' + floorName(r.room) : '') });
-    if (!isAdminPage && ctx.room) h += link(adminHref('floor=' + encodeURIComponent(ctx.room)), '🧱 Arrange this room', { cls: 'ab-ctx', title: 'Move, turn, resize or flip pieces in the ' + floorName(ctx.room) });
+    h += link(adminHref('tab=lot' + (rq ? '&' + rq : '')), '📷 Add pictures', { tab: 'lot', cls: adminTab === 'lot' && isAdminPage ? 'on' : '', title: 'Load a batch of pictures (Add a lot)' + (r.room ? ' into the ' + floorName(r.room) : '') });
+    h += link(adminHref('tab=add' + (rq ? '&' + rq : '')), '➕ Add item', { tab: 'add', cls: adminTab === 'add' && isAdminPage ? 'on' : '', title: 'Add one item' + (r.room ? ' to the ' + floorName(r.room) : '') });
+    if (!isAdminPage && ctx.room) h += link(adminHref('floor=' + encodeURIComponent(ctx.room) + '&editroom=1'), '✏️ Edit this room', { cls: 'ab-ctx', title: 'Edit mode: move, turn, resize, add or remove anything in the ' + floorName(ctx.room) });
     if (counts) {
       h += chip(adminHref('tab=alerts'), '🔔', counts.alerts, 'new', 'alerts', 'See new notifications');
       h += chip(adminHref('tab=items&ifilt=' + encodeURIComponent('Offers open')), '💬', counts.offers, counts.offers === 1 ? 'offer open' : 'offers open', 'items:Offers open', 'See items with open offers');
@@ -187,7 +189,7 @@ var AdminBar = (function () {
     var s = document.createElement('div'); s.className = 'ab-sheet';
     s.innerHTML = '<b>🔑 Admin #' + esc(openId) + '</b>' +
       '<a href="' + adminHref('edit=' + encodeURIComponent(openId)) + '" title="Change this item\'s name, price, photos and more">✏️ Edit this item</a>' +
-      (it && it.floor && it.kind !== 'box' ? '<a href="' + adminHref('arrange=' + encodeURIComponent(openId)) + '" title="Place, move or turn it on the room floor">🧱 Arrange it on the floor</a>' : '') +
+      (it && it.floor && it.kind !== 'box' ? '<a href="' + adminHref('arrange=' + encodeURIComponent(openId) + '&editroom=1') + '" title="Place, move or turn it on the room floor">🧱 Arrange it on the floor</a>' : '') +
       '<a href="' + adminHref('tab=items&ifilt=all&q=' + encodeURIComponent(openId)) + '" title="See its offers, buyers and status">💬 Its offers and status</a>';
     b.insertBefore(s, b.firstChild);
   }
@@ -202,5 +204,5 @@ var AdminBar = (function () {
     if (pw()) { signedIn = true; draw(); refreshCounts(); }
     setInterval(function () { if (signedIn && !document.hidden) refreshCounts(); }, 120000);
   }
-  return { init: init, pw: pw, savePw: savePw, clear: function () { del(K); }, adminSignedIn: adminSignedIn, adminTabChanged: adminTabChanged, counts: function (A) { setCounts(A); draw(); } };
+  return { init: init, signedIn: function () { return signedIn; }, pw: pw, savePw: savePw, clear: function () { del(K); }, adminSignedIn: adminSignedIn, adminTabChanged: adminTabChanged, counts: function (A) { setCounts(A); draw(); } };
 })();

@@ -91,6 +91,7 @@ var Arr = (function () {
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
       (s.id !== '_chest' ? '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' : '') +
+      (s.id !== '_chest' ? '<button class="btn line" data-edit="' + esc(s.id) + '" data-goitems="1" title="Change its name, price, photos, size and story">✏️ Edit its details</button>' : '') +
       (s.shelf && !unit ? '<button class="btn navy" data-aunit="' + s.id + '">Open shelves</button>' : '') +
       (s.dsp ? '<button class="btn gold" data-adsp="' + s.id + '">' + (s.dsp.f === 'own' ? 'Change its shelves' : 'Change grid or frame') + '</button>' : (s.shelf && !s.spots ? '<button class="btn gold" data-aown="' + s.id + '">📚 Fill its shelves</button>' : '')) +
       (s.id !== '_chest' && !s.dsp ? '<button class="btn gold" data-acut="' + s.id + '">' + (s.cut ? 'Redo cutout' : 'Make cutout') + '</button>' : '') +
