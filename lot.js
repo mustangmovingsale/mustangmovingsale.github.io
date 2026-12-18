@@ -197,7 +197,7 @@ var Lot = (function () {
     var s = saved;
     return '<div class="card"><h3 style="margin-top:0">Added ✓</h3><p>' + s.ids.length + ' item' + (s.ids.length === 1 ? '' : 's') + ' (#' + esc(s.ids[0]) + (s.ids.length > 1 ? ' to #' + esc(s.ids[s.ids.length - 1]) : '') + ')' + (s.lot ? ' and the lot #' + esc(s.lot) : '') + ' in the ' + esc(Sale.roomName(s.room).toLowerCase()) + '.</p>' +
       '<div class="row"><button class="btn gold" data-lcuts="1"' + (s.cutting ? ' disabled' : '') + '>✂️ Make cutouts for all ' + s.ids.length + '</button>' +
-      '<button class="btn navy" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
+      (s.cutDone ? '<button class="btn line" data-lnocut="1">↩ Undo cutouts (use full photos)</button>' : '') + '<button class="btn navy" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
       '<p class="small" id="lotCutMsg">' + esc(s.cutMsg || 'Cutouts are made here in your browser (free). The first one downloads the cutout tool once. You can keep working in another tab.') + '</p></div>';
   }
   function roomSelect(id, cur) { return '<select id="' + id + '"><option value="">Pick a room</option>' + A.rooms.map(function (r) { return '<option value="' + r[0] + '"' + (cur === r[0] ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('') + '</select>'; }
@@ -278,6 +278,8 @@ var Lot = (function () {
     if (d.lmerge !== undefined) { var m = +d.lmerge, a = G[m - 1], b = G[m]; a.photos = a.photos.concat(b.photos).sort(function (x, y) { return P[x].time - P[y].time; }); G.splice(m, 1); sel = -1; draw(); return true; }
     if (d.lsave) { keep(); saveAll(); return true; }
     if (d.lcuts) { cutAll(); return true; }
+    if (d.lnocut) { var s2 = saved, k = 0, ch = Promise.resolve(); s2.ids.forEach(function (id) { ch = ch.then(function () { s2.cutMsg = 'Restoring full photo ' + (++k) + ' of ' + s2.ids.length + '…'; var m = $('lotCutMsg'); if (m) m.textContent = s2.cutMsg; return call('updateItem', { id: id, cut: '' }); }); });
+      ch.then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
     if (d.lbuild) { Build.open({ items: saved.ids, floor: Sale.floorOf(saved.room) }); return true; }
     if (d.lnew) { P = []; G = []; saved = null; note = ''; S.coll = ''; draw(); return true; }
     return false;
@@ -338,7 +340,7 @@ var Lot = (function () {
         }).catch(function () { bad++; }).then(function () { n++; });
       });
     });
-    chain.then(function () { s.cutting = false; say('Cutouts done: ' + (n - bad) + ' of ' + n + '.' + (bad ? ' ' + bad + ' need a hand: open them in Items and tap Make cutout.' : ' Check the edges on the room floor; Redo cutout touches any up.')); return reload(); }).then(function () { if (tab === 'lot') draw(); });
+    chain.then(function () { s.cutting = false; s.cutDone = true; say('Cutouts done: ' + (n - bad) + ' of ' + n + '.' + (bad ? ' ' + bad + ' need a hand: open them in Items and tap Make cutout.' : ' Check the edges on the room floor; Redo cutout touches any up.')); return reload(); }).then(function () { if (tab === 'lot') draw(); });
   }
 
   /* ---------- Google Photos (Picker API) ---------- */

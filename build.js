@@ -16,6 +16,7 @@ var Build = (function () {
       else if (d.bfit) { typed = false; prev(); }
       else if (d.bmode) { mode = d.bmode; draw(); }
       else if (d.bgo) go();
+      else if (d.bnocut) noCuts();
     });
   }
   function itemsFor() {
@@ -51,6 +52,7 @@ var Build = (function () {
       (u && !(own && !u.dsp) ? '' : '<span class="lbl" style="margin-top:12px">4. What goes in it</span>' +
         '<select id="bColl">' + (own ? '<option value="">What\'s on its shelves now</option>' : '') + (o.items ? '<option value="">The ' + o.items.length + ' items you just added</option>' : '') + C.map(function (c) { return '<option' + (c === coll ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + (C.length || o.items ? '' : '<option value="">No collections in this room yet</option>') + '</select>' +
         (own ? '' : '<label style="margin-top:12px">Name for the display<input id="bName" value="' + esc(nameGuess()) + '"></label>')) +
+      (u && !own && current().some(function (i) { return i.cut; }) ? '<div class="row" style="margin-top:12px"><button class="btn line" data-bnocut="1">↩ Use the full photos (remove cutouts)</button></div>' : '') +
       '<p class="small" id="bWarn"></p><div class="row"><button class="btn green" data-bgo="1">' + (own ? 'Put them on its shelves' : u ? 'Update the display' : 'Build it and put it on the floor') + '</button><span id="bMsg"></span></div></div>' +
       '<div><span class="lbl">Preview</span><div class="b-prev" id="bPrev"></div></div></div>';
     document.getElementById('bBody').innerHTML = h;
@@ -119,6 +121,12 @@ var Build = (function () {
       });
       return chain;
     });
+  }
+  // Undo cutouts for everything on this display: the original photos come back, then the grid re-fits them.
+  function noCuts() {
+    var L = current().filter(function (i) { return i.cut; }), n = 0, chain = Promise.resolve();
+    L.forEach(function (i) { chain = chain.then(function () { msg('Restoring full photo ' + (++n) + ' of ' + L.length + '…'); return call('updateItem', { id: i.id, cut: '' }).then(function () { i.cut = ''; }); }); });
+    chain.then(function () { typed = false; draw(); msg('Full photos are back. Click "Update the display" to resize the shelves to them.', 'ok'); }).catch(function (e) { msg(e.message, 'err'); });
   }
   function go() {
     var d = dspNow(), F = Displays.frameOf(d), u = o.display ? itemOf(o.display) : null, L = current();
