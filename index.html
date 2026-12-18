@@ -293,14 +293,14 @@ function render() {
     if (keepX >= 0) document.getElementById('sfPan').scrollLeft = keepX;
     if (lastFloor === room) el.querySelector('.sf-scene').style.animation = 'none';
     document.getElementById('sfNote').textContent = total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '';
-    document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + shown.length + ')';
+    document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + list.length + ')';
     document.getElementById('sfFilters').innerHTML = total ? fh : '';
     document.getElementById('sfCards').innerHTML = cardsHtml;
     document.getElementById('cards').innerHTML = '';
   } else {
     document.getElementById('listTitle').textContent = 'Fresh finds from around the house';
     document.getElementById('filters').innerHTML = fh;
-    document.getElementById('count').textContent = shown.length + ' listing' + (shown.length === 1 ? '' : 's');
+    document.getElementById('count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
     document.getElementById('cards').innerHTML = cardsHtml;
     document.getElementById('sfScene').innerHTML = ''; document.getElementById('sfCards').innerHTML = '';
   }
