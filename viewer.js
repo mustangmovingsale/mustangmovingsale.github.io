@@ -5,7 +5,7 @@ var Viewer = (function () {
   function build() {
     dlg = document.createElement('dialog'); dlg.className = 'fsv'; dlg.setAttribute('aria-label', 'Full-screen photo');
     dlg.innerHTML = '<div class="fsv-top"><div class="fsv-t"></div><button class="fsv-x" aria-label="Close full screen">✕ Close</button></div>' +
-      '<div class="fsv-stage"><img alt=""><button class="fsv-nav l" aria-label="Previous photo">‹</button><button class="fsv-nav r" aria-label="Next photo">›</button></div>' +
+      '<div class="fsv-stage"><img alt=""><button class="fsv-nav l" title="Previous photo (← key)">‹<span>Previous</span></button><button class="fsv-nav r" title="Next photo (→ key)"><span>Next</span>›</button></div>' +
       '<div class="fsv-bar"></div>';
     document.body.appendChild(dlg); if (window.FS) FS.track(dlg);
     var img = dlg.querySelector('img'), stage = dlg.querySelector('.fsv-stage');

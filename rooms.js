@@ -323,7 +323,13 @@ var Rooms = (function () {
     else if (d.vi !== undefined) { vi = +d.vi; drawItem(); }
     else if (d.vstep) { var n = views(cur).length; vi = (vi + n + Number(d.vstep)) % n; drawItem(); }
     else if (d.shx) document.getElementById('sheet').close();
-    else if (d.zoom) Viewer.open([{ u: d.zoom, l: 'Photo' }], 0, t.querySelector('img') ? t.querySelector('img').alt : '');
+    else if (d.zoom) {
+      // Dec 18: open the whole row of photos so Previous/Next steps through them without closing.
+      var row = t.parentNode, sibs = row ? [].slice.call(row.querySelectorAll('[data-zoom]')) : [t];
+      var ph = sibs.map(function (s, j) { var im = s.querySelector('img'); return { u: s.dataset.zoom, l: (im && im.alt) || 'Photo ' + (j + 1) }; });
+      var bt = document.querySelector('#sheetBody h2'), nm = bt ? bt.textContent : '';
+      Viewer.open(ph, Math.max(0, sibs.indexOf(t)), nm || (t.querySelector('img') ? t.querySelector('img').alt : ''));
+    }
     else if (d.surprise) surprise();
     else if (popEl && !t.closest('.sf-pop')) closePop();
   }, true);
