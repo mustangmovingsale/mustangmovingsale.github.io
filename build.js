@@ -52,14 +52,14 @@ var Build = (function () {
       (u && !(own && !u.dsp) ? '' : '<span class="lbl" style="margin-top:12px">4. What goes in it</span>' +
         '<select id="bColl">' + (own ? '<option value="">What\'s on its shelves now</option>' : '') + (o.items ? '<option value="">The ' + o.items.length + ' items you just added</option>' : '') + C.map(function (c) { return '<option' + (c === coll ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + (C.length || o.items ? '' : '<option value="">No collections in this room yet</option>') + '</select>' +
         (own ? '' : '<label style="margin-top:12px">Name for the display<input id="bName" value="' + esc(nameGuess()) + '"></label>')) +
-      (u && !own && current().some(function (i) { return i.cut; }) ? '<div class="row" style="margin-top:12px"><button class="btn line" data-bnocut="1">↩ Use the full photos (remove cutouts)</button></div>' : '') +
+      (!own && current().some(function (i) { return i.cut; }) ? '<div class="row" style="margin-top:12px"><button class="btn line" data-bnocut="1">↩ Use the full photos (remove cutouts)</button></div>' : '') +
       '<p class="small" id="bWarn"></p><div class="row"><button class="btn green" data-bgo="1">' + (own ? 'Put them on its shelves' : u ? 'Update the display' : 'Build it and put it on the floor') + '</button><span id="bMsg"></span></div></div>' +
       '<div><span class="lbl">Preview</span><div class="b-prev" id="bPrev"></div></div></div>';
     document.getElementById('bBody').innerHTML = h;
     var sh = document.getElementById('bShelves'); if (sh) sh.oninput = function () { rows = Math.max(1, Math.min(30, +sh.value || 1)); prev(); };
     var g = document.getElementById('bGrid');
     if (g) g.oninput = function () { var m = g.value.match(/(\d+)\s*[x×*,\s]\s*(\d+)/i); if (m) { typed = true; cols = Math.max(1, Math.min(30, +m[1])); rows = Math.max(1, Math.min(30, +m[2])); document.getElementById('bCells').textContent = cols * rows + ' cells'; prev(); } };
-    var bc = document.getElementById('bColl'); if (bc) bc.onchange = function () { coll = bc.value; typed = false; var n = document.getElementById('bName'); if (n) n.value = nameGuess(); prev(); };
+    var bc = document.getElementById('bColl'); if (bc) bc.onchange = function () { coll = bc.value; typed = false; var n = document.getElementById('bName'); if (n) n.value = nameGuess(); draw(); };
     prev();
   }
   function rowsMode() { return Displays.isRows({ f: fr, m: mode }); }
@@ -126,7 +126,7 @@ var Build = (function () {
   function noCuts() {
     var L = current().filter(function (i) { return i.cut; }), n = 0, chain = Promise.resolve();
     L.forEach(function (i) { chain = chain.then(function () { msg('Restoring full photo ' + (++n) + ' of ' + L.length + '…'); return call('updateItem', { id: i.id, cut: '' }).then(function () { i.cut = ''; }); }); });
-    chain.then(function () { typed = false; draw(); msg('Full photos are back. Click "Update the display" to resize the shelves to them.', 'ok'); }).catch(function (e) { msg(e.message, 'err'); });
+    chain.then(function () { typed = false; draw(); msg('Full photos are back, and the grid now fits them.', 'ok'); }).catch(function (e) { msg(e.message, 'err'); });
   }
   function go() {
     var d = dspNow(), F = Displays.frameOf(d), u = o.display ? itemOf(o.display) : null, L = current();
