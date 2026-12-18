@@ -15,7 +15,7 @@ var GEdit = (function () {
     admin: function () { return adm() ? !!window.A : !!(window.AdminBar && AdminBar.signedIn()); }
   };
   function itemById(id) { var L = ENV.items(); for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
-  var dlg = null, it = null, pi = 0, mode = 'iso', words = '', result = null, msgT = '';
+  var dlg = null, it = null, pi = 0, mode = 'iso', words = '', result = null, msgT = '', pasteOnly = false;
   var ISO = function (n) { return 'Isolate the ' + n + ' from its background. Keep the item exactly as it is: same shape, colors and details, nothing added or removed from it. Put it on a plain pure white background with nothing else in the picture, and keep the whole item in the frame.'; };
 
   function css() {
@@ -31,7 +31,7 @@ var GEdit = (function () {
       '.ge-drop{border:2.5px dashed #9FB3CC;border-radius:12px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px;background:#F5F8FC}.ge-drop.over{border-color:#C9A24B;background:#FFF9EA}' +
       '.ge-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.ge-cmp figure{margin:0;border:1.5px solid #D9E2EE;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#F1F1F1 0 25%,#fff 0 50%) 0 0/16px 16px}' +
       '.ge-cmp img{width:100%;height:min(280px,34vh);object-fit:contain;display:block}.ge-cmp figcaption{background:#1F3A5F;color:#fff;font-weight:700;padding:6px 10px;font-size:15px}' +
-      '.ge-hover{position:fixed;z-index:9990;display:none;background:#C9A24B;color:#1F3A5F;border:2px solid #fff;font:700 15px Inter,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}.ge-hover:hover{background:#E3B95B}' +
+      '.ge-hover{position:fixed;z-index:9990;display:none;white-space:nowrap}.ge-hover button{display:inline-block;margin-left:6px;background:#C9A24B;color:#1F3A5F;border:2px solid #fff;font:700 15px Inter,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}.ge-hover button:hover{background:#E3B95B}' +
       '.ge-msg{font-weight:700;margin-top:8px}.ge-msg.err{color:#A3261A}.ge-msg.ok{color:#2E6B3F}';
     document.head.appendChild(s);
   }
@@ -51,28 +51,40 @@ var GEdit = (function () {
       if (f.length) { e.preventDefault(); takeFiles(f); }
     });
   }
-  function open(id, start) {
-    ensure(); it = itemById(id); if (!it) return;
+  // opt.paste: "📋 Paste new picture": skip the Gemini steps and bring in whatever picture was copied.
+  function open(id, start, opt) {
+    ensure(); it = itemById(id); if (!it) return; pasteOnly = !!(opt && opt.paste);
     pi = Math.max(0, Math.min(+start || 0, it.photos.length - 1)); mode = 'iso'; words = ISO(shortName(it.name)); result = null; msgT = '';
     draw(); dlg.showModal();
+    if (pasteOnly) fromClipboard(true);
+  }
+  // Read a copied picture straight from the clipboard (the browser may ask once to allow it).
+  function fromClipboard(quiet) {
+    if (!navigator.clipboard || !navigator.clipboard.read) { if (!quiet) say('!Press Ctrl+V to paste the picture.'); return; }
+    navigator.clipboard.read().then(function (items) {
+      for (var i = 0; i < items.length; i++) { var t = items[i].types.filter(function (x) { return /^image\//.test(x); })[0]; if (t) return items[i].getType(t).then(function (b) { takeFiles([new File([b], 'pasted.' + t.split('/')[1], { type: t })]); }); }
+      say('!No picture is copied right now. Copy one (in Gemini: right-click it > Copy image), then press Ctrl+V here.');
+    }).catch(function () { say(quiet ? 'Press Ctrl+V to paste your copied picture (or drop the file here).' : '!The browser didn\'t allow reading the copied picture. Press Ctrl+V instead.'); });
   }
   function shortName(n) { return String(n || 'item').replace(/^Sample:\s*/i, '').toLowerCase(); }
   function draw() {
     var p = it.photos[pi] || '';
     var h = '<div class="hd"><b>✨ Edit picture with Gemini: #' + esc(it.id) + ' ' + esc(it.name) + '</b><button class="btn line" data-gex="1">Close</button></div><div class="bd">';
-    h += '<div class="ge-steps"><div class="ge-step"><h4><span class="ge-num">1</span>What should Gemini do?</h4>' +
+    if (pasteOnly) h += '<div class="ge-steps"><div class="ge-step" style="grid-column:1/-1"><h4>📋 Paste a new picture for this item</h4>' + (it.photos.length > 1 ? '<span class="small">Picture to replace or add next to:</span><div class="ge-ths">' + it.photos.map(function (u, k) { return '<button class="ge-th' + (k === pi ? ' on' : '') + '" data-gepi="' + k + '" title="Use this photo"><img src="' + esc(u) + '" alt=""></button>'; }).join('') + '</div>' : '') +
+      '<div class="ge-drop" id="geDrop"><b>Copy the picture you want (in Gemini: right-click it and choose “Copy image”),<br>then press Ctrl+V here or tap Paste.</b><div class="row" style="justify-content:center"><button class="btn navy" data-gepaste="1">📋 Paste the copied picture</button><label class="btn line" style="cursor:pointer">📁 Choose a file<input type="file" id="geFile" accept="image/*" hidden></label></div><span class="small">You can also drop a picture file here.</span></div></div></div>';
+    else h += '<div class="ge-steps"><div class="ge-step"><h4><span class="ge-num">1</span>What should Gemini do?</h4>' +
       (it.photos.length > 1 ? '<span class="small">Photo to edit:</span><div class="ge-ths">' + it.photos.map(function (u, k) { return '<button class="ge-th' + (k === pi ? ' on' : '') + '" data-gepi="' + k + '" title="Use this photo"><img src="' + esc(u) + '" alt=""></button>'; }).join('') + '</div>' : '') +
       '<div class="ge-modes"><button class="btn line' + (mode === 'iso' ? ' on' : '') + '" data-gemode="iso">✂️ Isolate it from the background</button><button class="btn line' + (mode === 'own' ? ' on' : '') + '" data-gemode="own">✏️ My own instructions</button></div>' +
       '<textarea id="geWords" placeholder="Tell Gemini what to change, like: remove the cord on the left and brighten it">' + esc(words) + '</textarea>' +
       '<div class="row"><button class="btn navy" data-geopen="1">🚀 Open in Gemini (copies the picture and words)</button></div>' +
       '<p class="small" style="margin:4px 0 0">In Gemini: click the message box, press Ctrl+V, and send. If only the picture or only the words went in, use <button class="btn line" style="min-height:0;padding:2px 8px" data-gecopy="img">Copy picture</button> <button class="btn line" style="min-height:0;padding:2px 8px" data-gecopy="txt">Copy words</button></p></div>';
-    h += '<div class="ge-step"><h4><span class="ge-num">2</span>Bring Gemini\'s picture back</h4>' +
-      '<div class="ge-drop" id="geDrop"><b>In Gemini, right-click the new picture and choose “Copy image”.<br>Then press Ctrl+V here.</b><span class="small">Or drop the downloaded picture here, or</span><label class="btn line" style="cursor:pointer">📁 Choose the file<input type="file" id="geFile" accept="image/*" hidden></label></div></div></div>';
+    if (!pasteOnly) h += '<div class="ge-step"><h4><span class="ge-num">2</span>Bring Gemini\'s picture back <span style="color:#A3261A">(don\'t skip this)</span></h4>' +
+      '<div class="ge-drop" id="geDrop"><b>In Gemini, right-click the new picture and choose “Copy image”.<br>Then come back here and tap Paste (or press Ctrl+V).</b><div class="row" style="justify-content:center"><button class="btn navy" data-gepaste="1">📋 Paste Gemini\'s picture</button><label class="btn line" style="cursor:pointer">📁 Choose the file<input type="file" id="geFile" accept="image/*" hidden></label></div><span class="small">Nothing changes on the site until you paste it here and pick what to do with it.</span></div></div></div>';
     if (result) {
       h += '<div class="ge-cmp"><figure><figcaption>Before (the photo now)</figcaption><img src="' + esc(p) + '" alt="Before"></figure><figure><figcaption>After (from Gemini)</figcaption><img src="' + esc(result.data) + '" alt="After"></figure></div>' +
         '<div class="row" style="margin-top:12px">' +
-        (it.kind !== 'box' ? '<button class="btn green" data-gekeep="cut" title="Keep every photo as it is; make the item\'s cutout for the room from this picture">✂️ Use it for the room cutout</button>' : '') +
-        '<button class="btn navy" data-gekeep="replace" title="Put this picture in place of the photo on the left">🔁 Replace this photo</button>' +
+        '<button class="btn green" data-gekeep="replace" title="Put this picture in place of the photo on the left, everywhere on the site">🔁 Replace this photo' + (pi === 0 && it.kind !== 'box' ? ' (the room cutout is remade too)' : '') + '</button>' +
+        (it.kind !== 'box' ? '<button class="btn line" data-gekeep="cut" title="Keep every photo as it is; make only the item\'s cutout for the sales floor from this picture">✂️ Use it only for the room cutout' + (it.host ? '' : ' (not on the floor yet)') + '</button>' : '') +
         '<button class="btn line" data-gekeep="add" title="Keep the photo on the left and add this one as another view">➕ Add as a new view</button>' +
         '<button class="btn line" data-geagain="1" title="Clear this picture and bring in another one">↺ Try again</button></div>';
     }
@@ -117,6 +129,7 @@ var GEdit = (function () {
       return;
     }
     if (d.gecopy) { copy(d.gecopy).then(function () { say(d.gecopy === 'img' ? 'Picture copied. Press Ctrl+V in Gemini.' : 'Words copied. Press Ctrl+V in Gemini.'); }, function () { say('!That couldn\'t be copied in this browser.'); }); return; }
+    if (d.gepaste) { fromClipboard(false); return; }
     if (d.geagain) { result = null; say(''); draw(); return; }
     if (d.gekeep) keep(d.gekeep, b);
   }
@@ -160,7 +173,7 @@ var GEdit = (function () {
       return ENV.after().then(function () {
         it = itemById(id) || it;
         if (typeof editing !== 'undefined' && editing === id && it) { editPhotos = it.photos.map(function (u, k) { return { url: u, label: it.labels[k] || '' }; }); if (typeof drawEditPhotos === 'function' && document.getElementById('e_prev')) drawEditPhotos(); }
-        result = null; msgT = done + ' Want another change? Start again at step 1, or Close.'; draw();
+        result = null; msgT = done + (pasteOnly ? ' Paste another, or Close.' : ' Want another change? Start again at step 1, or Close.'); draw();
       });
     }).catch(function (e) { btn.classList.remove('is-busy'); btn.disabled = false; say('!' + e.message); });
   }
@@ -181,15 +194,16 @@ var GEdit = (function () {
   function hideBtn() { if (hb) hb.style.display = 'none'; hImg = null; }
   function place(img, hit) {
     if (!hb) {
-      css(); hb = document.createElement('button'); hb.type = 'button'; hb.className = 'ge-hover';
-      hb.title = 'Have Gemini edit this picture (like isolating it from the background), free in the Gemini app';
+      css(); hb = document.createElement('div'); hb.className = 'ge-hover';
+      hb.innerHTML = '<button type="button" data-hv="ge" title="Have Gemini edit this picture (like isolating it from the background), free in the Gemini app">✨ Edit picture</button>' +
+        '<button type="button" data-hv="paste" title="Replace this picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>';
       hb.addEventListener('mouseenter', function () { clearTimeout(hT); });
       hb.addEventListener('mouseleave', function () { hT = setTimeout(hideBtn, 250); });
-      hb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var d = hb.dataset; hideBtn(); open(d.id, +d.k); }, true);
+      hb.addEventListener('click', function (e) { var b = e.target.closest('[data-hv]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var d = hb.dataset; hideBtn(); open(d.id, +d.k, { paste: b.dataset.hv === 'paste' }); }, true);
     }
     var host = img.closest('dialog[open]') || document.body; if (hb.parentNode !== host) host.appendChild(hb);
     var r = img.getBoundingClientRect();
-    hb.textContent = '✨ Edit picture'; hb.dataset.id = hit.id; hb.dataset.k = hit.k;
+    hb.dataset.id = hit.id; hb.dataset.k = hit.k;
     hb.style.display = 'block'; hb.style.top = Math.max(4, r.top + 6) + 'px'; hb.style.left = Math.max(4, Math.min(innerWidth - hb.offsetWidth - 6, r.right - hb.offsetWidth - 6)) + 'px';
     hImg = img;
   }
