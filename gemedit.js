@@ -3,8 +3,18 @@
    2. "Open in Gemini" copies the picture and the words, and opens Gemini in a window beside this one. Paste and send there.
    3. Copy Gemini's picture (right-click > Copy image) and paste it here, or drop the downloaded file.
    4. Before and after side by side: use it for the room cutout, replace the photo, or add it as a new view.
-   Uses globals from admin.html: A, call, $, esc, itemOf, reload, editing, editPhotos, shrink; CutQ (split.js). */
+   Works on the admin page and, for a signed-in admin, on the sales site: point at any item picture and an
+   "✨ Edit picture" button shows on it (cards, item pages, the full-screen viewer, lots, collections, the room floor).
+   Uses esc (api.js). On the admin page also A, call, itemOf, reload, editing, editPhotos, CutQ; on the sales site V, load, AdminBar. */
 var GEdit = (function () {
+  function adm() { return typeof itemOf === 'function' && typeof CutQ !== 'undefined'; } // decided when used: admin.html defines itemOf after this file loads
+  var ENV = {
+    items: function () { return adm() ? (window.A ? A.items : []) : (window.V ? V.items : []); },
+    call: function (a, args) { return adm() ? call(a, args) : Api.call(a, args, window.AdminBar ? AdminBar.pw() : ''); },
+    after: function () { return adm() ? reload() : (typeof load === 'function' ? load() : Promise.resolve()); },
+    admin: function () { return adm() ? !!window.A : !!(window.AdminBar && AdminBar.signedIn()); }
+  };
+  function itemById(id) { var L = ENV.items(); for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
   var dlg = null, it = null, pi = 0, mode = 'iso', words = '', result = null, msgT = '';
   var ISO = function (n) { return 'Isolate the ' + n + ' from its background. Keep the item exactly as it is: same shape, colors and details, nothing added or removed from it. Put it on a plain pure white background with nothing else in the picture, and keep the whole item in the frame.'; };
 
@@ -21,6 +31,7 @@ var GEdit = (function () {
       '.ge-drop{border:2.5px dashed #9FB3CC;border-radius:12px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px;background:#F5F8FC}.ge-drop.over{border-color:#C9A24B;background:#FFF9EA}' +
       '.ge-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.ge-cmp figure{margin:0;border:1.5px solid #D9E2EE;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#F1F1F1 0 25%,#fff 0 50%) 0 0/16px 16px}' +
       '.ge-cmp img{width:100%;height:min(280px,34vh);object-fit:contain;display:block}.ge-cmp figcaption{background:#1F3A5F;color:#fff;font-weight:700;padding:6px 10px;font-size:15px}' +
+      '.ge-hover{position:fixed;z-index:9990;display:none;background:#C9A24B;color:#1F3A5F;border:2px solid #fff;font:700 15px Inter,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}.ge-hover:hover{background:#E3B95B}' +
       '.ge-msg{font-weight:700;margin-top:8px}.ge-msg.err{color:#A3261A}.ge-msg.ok{color:#2E6B3F}';
     document.head.appendChild(s);
   }
@@ -40,9 +51,9 @@ var GEdit = (function () {
       if (f.length) { e.preventDefault(); takeFiles(f); }
     });
   }
-  function open(id) {
-    ensure(); it = itemOf(id); if (!it) return;
-    pi = 0; mode = 'iso'; words = ISO(shortName(it.name)); result = null; msgT = '';
+  function open(id, start) {
+    ensure(); it = itemById(id); if (!it) return;
+    pi = Math.max(0, Math.min(+start || 0, it.photos.length - 1)); mode = 'iso'; words = ISO(shortName(it.name)); result = null; msgT = '';
     draw(); dlg.showModal();
   }
   function shortName(n) { return String(n || 'item').replace(/^Sample:\s*/i, '').toLowerCase(); }
@@ -112,30 +123,92 @@ var GEdit = (function () {
   function takeFiles(list) {
     var f = [].slice.call(list || []).filter(function (x) { return /^image\//.test(x.type); })[0];
     if (!f) { say('!That wasn\'t a picture. In Gemini, right-click the new picture and choose Copy image.'); return; }
-    shrink(f).then(function (p) { result = { name: 'gemini-' + it.id + '.jpg', data: p.data }; msgT = 'Got it. Compare them below and choose what to do.'; draw(); });
+    shrink(f).then(function (data) { result = { name: 'gemini-' + it.id + '.jpg', data: data }; msgT = 'Got it. Compare them below and choose what to do.'; draw(); });
+  }
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { var s = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.9)); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('That picture could not be opened.')); }; im.src = u;
+    });
+  }
+  // The room cutout: on the admin page the background cutout queue does it; on the sales site it's made right here.
+  function makeCut(id, url, local) {
+    if (adm()) { CutQ.add([{ id: id, src: url, local: local }]); return Promise.resolve('The cutout is being made from this picture. The room shows it in a moment.'); }
+    say('Making the cutout (the first time loads the free cutout tool, about 45 MB)…');
+    var lib = window.Cutout ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'cutout.js?v=3'; sc.onload = res; sc.onerror = function () { rej(new Error('The cutout tool could not load.')); }; document.head.appendChild(sc); });
+    return lib.then(function () { return Cutout.auto(local); }).then(function (data) {
+      return ENV.call('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] });
+    }).then(function (u) { return ENV.call('updateItem', { id: id, cut: u.urls[0] }); }).then(function () { return 'The room cutout is made from this picture.'; });
   }
   function keep(how, btn) {
     btn.classList.add('is-busy'); btn.disabled = true;
     say(how === 'cut' ? 'Saving, then making the cutout…' : 'Saving…');
     var id = it.id, local = result.data;
-    call('upload', { images: [result] }).then(function (u) {
+    ENV.call('upload', { images: [result] }).then(function (u) {
       var url = u.urls[0];
-      if (how === 'cut') { CutQ.add([{ id: id, src: url, local: local }]); return 'The cutout is being made from this picture. The room shows it in a moment.'; }
+      if (how === 'cut') return makeCut(id, url, local);
       var photos = it.photos.slice(), labels = it.labels.slice();
       while (labels.length < photos.length) labels.push('');
       if (how === 'replace') photos[pi] = url;
       else { photos.push(url); labels.push('Edited'); }
-      return call('updateItem', { id: id, photos: photos, labels: labels }).then(function () {
-        if (how === 'replace' && pi === 0 && it.kind !== 'box') CutQ.add([{ id: id, src: url, local: local }]); // main photo changed: remake the cutout
-        return how === 'replace' ? 'Photo replaced.' + (pi === 0 && it.kind !== 'box' ? ' The cutout is being remade from it.' : '') : 'Added as a new view.';
+      return ENV.call('updateItem', { id: id, photos: photos, labels: labels }).then(function () {
+        if (how === 'replace' && pi === 0 && it.kind !== 'box') return makeCut(id, url, local).then(function (m) { return 'Photo replaced. ' + m; }); // main photo changed: remake the cutout
+        return how === 'replace' ? 'Photo replaced.' : 'Added as a new view.';
       });
     }).then(function (done) {
-      return reload().then(function () {
-        it = itemOf(id) || it;
+      return ENV.after().then(function () {
+        it = itemById(id) || it;
         if (typeof editing !== 'undefined' && editing === id && it) { editPhotos = it.photos.map(function (u, k) { return { url: u, label: it.labels[k] || '' }; }); if (typeof drawEditPhotos === 'function' && document.getElementById('e_prev')) drawEditPhotos(); }
         result = null; msgT = done + ' Want another change? Start again at step 1, or Close.'; draw();
       });
     }).catch(function (e) { btn.classList.remove('is-busy'); btn.disabled = false; say('!' + e.message); });
   }
+  /* ---------- "✨ Edit picture" on any item picture (admins only) ---------- */
+  var hb = null, hImg = null, hT = null;
+  function norm(u) { u = String(u || ''); if (u.indexOf('data:') === 0) return u; try { u = new URL(u, location.href).href; } catch (e) {} try { u = decodeURIComponent(u); } catch (e) {} return u.replace(/[?#].*$/, ''); }
+  function findPic(src) {
+    var n = norm(src); if (!n) return null; var L = ENV.items(), boxHit = null;
+    for (var i = 0; i < L.length; i++) {
+      var x = L[i], hit = null; if (!x.photos || !x.photos.length) continue;
+      for (var k = 0; k < x.photos.length && !hit; k++) if (norm(x.photos[k]) === n) hit = { id: x.id, k: k };
+      if (!hit && x.cut && norm(x.cut) === n) hit = { id: x.id, k: 0 };
+      if (hit && x.kind !== 'box') return hit; // a lot box reuses its pieces' pictures: edit the piece's own
+      if (hit && !boxHit) boxHit = hit;
+    }
+    return boxHit;
+  }
+  function hideBtn() { if (hb) hb.style.display = 'none'; hImg = null; }
+  function place(img, hit) {
+    if (!hb) {
+      css(); hb = document.createElement('button'); hb.type = 'button'; hb.className = 'ge-hover';
+      hb.title = 'Have Gemini edit this picture (like isolating it from the background), free in the Gemini app';
+      hb.addEventListener('mouseenter', function () { clearTimeout(hT); });
+      hb.addEventListener('mouseleave', function () { hT = setTimeout(hideBtn, 250); });
+      hb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var d = hb.dataset; hideBtn(); open(d.id, +d.k); }, true);
+    }
+    var host = img.closest('dialog[open]') || document.body; if (hb.parentNode !== host) host.appendChild(hb);
+    var r = img.getBoundingClientRect();
+    hb.textContent = '✨ Edit picture'; hb.dataset.id = hit.id; hb.dataset.k = hit.k;
+    hb.style.display = 'block'; hb.style.top = Math.max(4, r.top + 6) + 'px'; hb.style.left = Math.max(4, Math.min(innerWidth - hb.offsetWidth - 6, r.right - hb.offsetWidth - 6)) + 'px';
+    hImg = img;
+  }
+  function watch() {
+    css();
+    document.addEventListener('mouseover', function (e) {
+      var img = e.target.closest && e.target.closest('img'); if (!img || img === hImg) return;
+      if ((dlg && dlg.contains(img)) || !ENV.admin()) return;
+      var r = img.getBoundingClientRect(); if (r.width < 48 || r.height < 48) return;
+      var hit = findPic(img.currentSrc || img.src); if (!hit) return;
+      clearTimeout(hT); place(img, hit);
+    });
+    document.addEventListener('mouseout', function (e) { if (hImg && e.target === hImg && e.relatedTarget !== hb) { clearTimeout(hT); hT = setTimeout(hideBtn, 250); } });
+    addEventListener('scroll', function () { // keep the button on its picture while the page moves
+      if (!hImg || !hb || hb.style.display === 'none') return;
+      var r = hImg.getBoundingClientRect(); if (!hImg.isConnected || r.bottom < 0 || r.top > innerHeight) return hideBtn();
+      hb.style.top = Math.max(4, r.top + 6) + 'px'; hb.style.left = Math.max(4, Math.min(innerWidth - hb.offsetWidth - 6, r.right - hb.offsetWidth - 6)) + 'px';
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
   return { open: open };
 })();
