@@ -1,0 +1,29 @@
+/* Part 3 (Dec 18): landing page, the real front of the house. Tap the front door (or a garage door) to go inside. */
+body.outside #hero,body.outside #dvWrap,body.outside #homeGrid,body.outside #floorPage{display:none!important}
+body:not(.outside) #entrance{display:none}
+.en{margin:18px 0 40px}
+.en-frame{position:relative;aspect-ratio:2048/1000;overflow:hidden;border-radius:18px;box-shadow:0 10px 30px rgba(60,40,10,.18);background:#DDE3E8}
+.en-stage{position:absolute;inset:0;transform-origin:0 0;transition:transform 1.1s cubic-bezier(.5,0,.2,1),opacity 1.1s}
+.en-stage>img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.en.going .en-stage{transform:translate(-385%,-230%) scale(8);opacity:.15}
+.en-hot{position:absolute;background:transparent;border:0;padding:0;cursor:pointer;border-radius:4px}
+.en-hot:focus-visible{outline:3px solid #FFD58A}
+.en-door{box-shadow:0 0 0 0 rgba(255,214,120,.9);animation:englow 2.4s infinite}
+@keyframes englow{50%{box-shadow:0 0 0 6px rgba(255,214,120,0)}}
+.en-sign{position:absolute;left:58%;top:45%;display:flex;align-items:center;gap:6px;background:#FFF8EA;border:2px solid #9A5C08;border-radius:12px;padding:6px 14px 8px;font:700 clamp(18px,2.4vw,34px)/1 Caveat,cursive;color:#9A5C08;box-shadow:0 6px 14px rgba(60,40,10,.3);rotate:-4deg;cursor:pointer;transition:transform .2s}
+.en-sign:hover,.en-sign:focus-visible{transform:scale(1.06);outline:none}
+.en-sign .ar{font-family:Inter,sans-serif;font-size:.8em;color:#1F3A5F}
+.en-cap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.en-cap p{margin:0;font-size:17px;color:var(--ink2);font-weight:600}
+.en-cap .btns3{display:flex;gap:8px;flex-wrap:wrap}
+.en-over img{width:100%;display:block;border-radius:10px}
+.en-over .lbl{position:absolute;left:12px;top:12px;background:rgba(31,58,95,.92);color:#fff;font-weight:700;border-radius:999px;padding:6px 14px;font-size:16px}
+@media (max-width:760px){
+  .en-frame{aspect-ratio:4/3}
+  .en-stage{inset:auto;left:0;top:0;width:205%;height:auto;aspect-ratio:2048/1000;transform:translate(-30%,-12%)}
+  .en.going .en-stage{transform:translate(-210%,-150%) scale(4.5)}
+  .en-sign{left:57%;top:46%;font-size:22px;padding:5px 10px 6px}
+  .en-cap p{font-size:16px}
+  .en-cap .btns3 .btn{flex:1 1 100%}
+}
+@media (prefers-reduced-motion:reduce){.en-stage{transition:none}.en-door{animation:none}}

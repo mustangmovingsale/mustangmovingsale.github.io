@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Our House: moving sale in Mustang, OK</title>
+<meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--bg:#F6F1E7;--card:#FFFDF8;--ink:#1B3A6B;--ink2:#3D5A86;--line:#E4DACA;--navy:#1F3A5F;--gold:#E3A946;--goldInk:#4A2E05;--green:#4E7350;--greenBg:#E6EFE3;--red:#B23A2E;--shadow:0 2px 10px rgba(60,40,10,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Libre Caslon Text',Georgia,serif;margin:0;color:var(--ink)}
+a{color:var(--navy)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 20px}
+header.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.toprow{display:flex;align-items:center;gap:16px;padding:12px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand b{font-family:'Libre Caslon Text',Georgia,serif;font-size:20px;letter-spacing:.5px;line-height:1.1}
+.brand small{display:block;font-size:13px;color:var(--ink2);font-weight:600}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:thin}
+.tabs button{background:none;border:0;padding:8px 10px;border-radius:8px;white-space:nowrap;color:var(--ink);font-weight:600;font-size:15px}
+.tabs button:hover,.tabs button.on{background:#EFE6D6}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px;min-height:44px}
+.btn.navy{background:var(--navy);color:#fff}.btn.navy:hover{background:#2B4C78}
+.btn.gold{background:var(--gold);color:var(--goldInk)}.btn.gold:hover{background:#EDB85C}
+.btn.line{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btn.green{background:var(--green);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.pickup{font-size:14px;color:var(--ink2);font-weight:600;padding:0 0 10px}
+.banner{background:var(--navy);color:#fff;margin:18px 0 0;border-radius:14px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.banner p{margin:0;font-weight:600;font-size:16px}.banner p b{color:#FFD58A}
+.hero{padding:22px 0 6px}
+.hero h1{font-size:clamp(28px,4vw,44px);line-height:1.15}
+.hero p{margin:6px 0 0;font-size:18px;color:var(--ink2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:#EFE6D6;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;margin:20px 0 40px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.panel h2{font-family:Inter,sans-serif;font-size:16px;letter-spacing:.6px;text-transform:uppercase;padding:14px 18px;border-bottom:1px solid var(--line);background:#FBF6EC}
+.map{position:relative;padding:14px}
+.mapimg{width:100%;display:block;border-radius:10px}
+.roomgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.roomtile{background:#FBF6EC;border:2px solid var(--line);border-radius:12px;padding:12px;text-align:left;color:var(--ink);min-height:72px}
+.roomtile:hover{border-color:var(--green);background:var(--greenBg)}
+.roomtile b{display:block;font-size:16px}.roomtile span{font-size:14px;color:var(--ink2)}
+.mapnote{font-size:13px;color:var(--ink2);margin:10px 2px 0}
+.progress{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600}
+.bar{height:10px;background:#EFE6D6;border-radius:99px;overflow:hidden;width:200px;max-width:100%}.bar i{display:block;height:100%;background:var(--green)}
+.listhead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.listhead h2{font-size:24px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters button{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:600;color:var(--ink);min-height:40px}
+.filters button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.ph{position:relative;aspect-ratio:4/3;background:#EAE0CF;display:flex;align-items:center;justify-content:center;color:var(--ink2);font-weight:600;cursor:pointer;border:0;padding:0;width:100%}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.status{position:absolute;left:10px;top:10px;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
+.st-Available{background:var(--greenBg);color:#2D4E2F}.st-Offers{background:#FFF0CC;color:#5C3D00}.st-Pending{background:#DDE7F5;color:#1F3A5F}.st-Sold{background:#F6DAD6;color:#7A1E14}
+.heart{position:absolute;right:8px;top:8px;background:rgba(255,253,248,.95);border:0;border-radius:999px;padding:6px 10px;font-weight:700;color:var(--red);min-height:36px;display:flex;align-items:center;gap:4px}
+.stamp{position:absolute;inset:auto;transform:rotate(-12deg);border:4px solid var(--red);color:var(--red);font:700 30px 'Libre Caslon Text',serif;padding:4px 16px;border-radius:10px;background:rgba(255,253,248,.85)}
+.cb{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.nm{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.nm h3{font-family:Inter,sans-serif;font-size:17px;font-weight:700;line-height:1.3}
+.price{background:var(--gold);color:var(--goldInk);border-radius:8px;padding:3px 9px;font-weight:700;white-space:nowrap}
+.price.offer{background:#EFE6D6;color:var(--ink)}
+.quote{font-style:italic;color:var(--ink2);font-size:15px;margin:0}
+.meta{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.tag{background:var(--greenBg);color:#2D4E2F;border-radius:6px;padding:2px 8px}.tag.inv{background:#EFE6D6;color:var(--ink)}
+.state{font-size:14px;background:#FBF6EC;border-radius:8px;padding:8px 10px;margin:2px 0}
+.state b{display:block}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.btns .btn{padding:8px 12px;font-size:14px;flex:1 1 auto}
+.side{display:grid;gap:16px;margin-top:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.empty{padding:30px;text-align:center;color:var(--ink2);background:var(--card);border-radius:14px;border:1px dashed var(--line)}
+.backlink{background:none;border:0;color:var(--navy);font-weight:700;padding:6px 0;min-height:40px}
+dialog{border:0;border-radius:16px;padding:0;max-width:560px;width:calc(100% - 24px);color:var(--ink);background:var(--card);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(27,58,107,.45)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:#FBF6EC}
+.dh h3{font-size:20px}.x{background:none;border:0;font-size:26px;line-height:1;color:var(--ink);min-width:44px;min-height:44px}
+.db{padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-height:70vh;overflow:auto}
+.df{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
+input,textarea{font:inherit;color:var(--ink);border:1.5px solid #CDBFA6;border-radius:10px;padding:10px 12px;background:#fff;min-height:44px}
+textarea{min-height:80px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.notice{background:#FFF6DF;border:1px solid #EBCB80;border-radius:10px;padding:10px 12px;font-size:14px}
+.err{color:var(--red);font-weight:700;font-size:14px;min-height:1em}
+.ok{background:var(--greenBg);border-radius:10px;padding:12px;font-weight:600}
+.blist{display:flex;flex-direction:column;gap:8px}.brow{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.photos img{width:100%;border-radius:8px}
+.fab{position:fixed;right:16px;bottom:16px;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.demo{background:#FFF0CC;color:#5C3D00;text-align:center;font-size:14px;font-weight:600;padding:6px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.hero p{font-size:16px}.tabs{order:3;flex-basis:100%}}
+@media (max-width:520px){.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.brand b{font-size:17px}.btns .btn{flex:1 1 40%}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<link rel="stylesheet" href="rooms.css">
+<link rel="stylesheet" href="fun.css">
+<link rel="stylesheet" href="floor.css?v=2">
+<link rel="stylesheet" href="dollhouse.css?v=2">
+<link rel="stylesheet" href="entrance.css">
+<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="trail.css?v=2">
+</head>
+<body class="outside">
+<div id="demo" class="demo" hidden>Preview with sample items. Nothing here is real yet, and your actions stay on this device. <button class="backlink" id="resetDemo" style="min-height:0;padding:0 6px">Reset sample</button> · <a href="admin.html">Open the admin preview</a></div>
+<header class="top">
+  <div class="wrap">
+    <div class="toprow">
+      <div class="brand">
+        <img class="logo" src="img/logo.png" alt="">
+        <div><b id="title">Shop Our House</b><small id="subtitle"></small></div>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Rooms"></nav>
+      <div class="actions">
+        <form class="searchbar" id="searchForm" role="search"><input id="searchBox" type="search" placeholder="Search the house (try “angel” or “Spider-Man”)" aria-label="Search the house"></form>
+        <button class="btn line" data-surprise="1">🎲 Surprise me</button>
+        <button class="btn line" id="mineBtn">My offers and favorites</button>
+        <button class="btn gold" id="bundleBtn">My bundle (0)</button>
+      </div>
+    </div>
+    <div class="pickup" id="pickup"></div>
+  </div>
+</header>
+<div class="ribbon" id="ribbon" hidden aria-live="off"></div>
+
+<main class="wrap">
+  <div class="banner">
+    <p><b>Want it all?</b> Make us one offer for everything we're selling, including items we haven't listed yet. Serious inquiries only.</p>
+    <button class="btn gold" id="bulkBtn">Make a whole-house offer</button>
+  </div>
+
+  <section class="en" id="entrance" aria-label="The front of our house">
+    <div class="en-frame">
+      <div class="en-stage">
+        <img src="photos/house/entrance.jpg" alt="The front of our house: garage doors decorated with a nativity scene and the words Moving Sale and Welcome">
+        <button class="en-hot en-door" data-enin="1" style="left:53.4%;top:30.6%;width:3.2%;height:10.4%" aria-label="Front door: come on in"></button>
+        <button class="en-hot" data-enin="1" style="left:22.5%;top:31.2%;width:29.5%;height:10.6%" aria-label="Garage doors: come on in"></button>
+      </div>
+      <button class="en-sign" data-enin="1">Come on in! <span class="ar">↖</span></button>
+    </div>
+    <div class="en-cap"><p>Tap the front door to step inside and look around.</p><div class="btns3"><button class="btn line" data-enover="1">🛰️ Whole property (1.8 acres)</button><button class="btn navy" data-enin="1">Come on in 🚪</button></div></div>
+  </section>
+
+  <section class="hero" id="hero">
+    <h1>Downsizing for Mazatlán: Shop Our House</h1>
+    <p>Help lighten our load: explore our home room by room, claim what you love, and help us move south! 🌴</p>
+    <div class="chips"><span class="chip" id="leftChip">Loading items…</span><span class="chip">Pay cash, Zelle or Venmo at pickup</span><span class="chip">New items added as we go</span></div>
+  </section>
+
+  <section class="dvwrap" id="dvWrap">
+    <div class="dv" id="dv">
+      <div class="dv-head"><h2>Explore the house</h2><div class="dv-bar" id="dvBar"></div></div>
+      <div class="dv-frame" id="dvFrame" data-level="property">
+        <div class="dv-stage" id="dvStage"><img src="img/dollhouse.jpg?v=4" alt="Tilted dollhouse picture of our whole property: the house, the garage and the shop"><div id="dvDots"></div><button class="chestbtn" data-chest="1" id="mapChest" hidden aria-label="Open the treasure chest"><span class="hand">Treasure chest!</span><img src="img/chest-closed.png" alt=""></button></div>
+        <svg class="dv-lines" id="dvLines" aria-hidden="true"></svg>
+        <div class="dv-col l" id="dvColL"></div><div class="dv-col r" id="dvColR"></div>
+      </div>
+      <div class="dv-hint" id="dvHint"></div>
+      <div class="dv-ptags" id="dvPtags"></div>
+    </div>
+  </section>
+
+  <div class="grid" id="homeGrid">
+    <section>
+      <div class="panel">
+        <h2>Rooms</h2>
+        <div class="map"><div class="roomgrid" id="rooms"></div></div>
+        <div class="progress"><span id="progTxt">0% of the house lightened</span><span class="bar"><i id="progBar" style="width:0"></i></span></div>
+      </div>
+      <div class="side">
+        <div class="box"><div><b>Questions, or want to bundle?</b><br><span style="font-size:15px;color:var(--ink2)">Send us a message and we'll get back to you.</span></div><button class="btn navy" id="msgBtn">Message us</button></div>
+        <div class="box"><div><b>Pickup</b><br><span style="font-size:15px;color:var(--ink2)" id="pickup2"></span></div></div>
+        <div class="box" style="justify-content:flex-start"><img src="qr.svg" alt="QR code that opens mustangmovingsale.github.io" width="120" height="120" style="background:#fff;border-radius:8px"><div style="flex:1;min-width:160px"><b>Share our sale</b><br><span style="font-size:15px;color:var(--ink2)">Friends can scan this code with their phone camera to open the sale, or send them the link.</span><br><button class="btn line" id="copyLink" style="margin-top:8px">Copy the link</button></div></div>
+        <div class="recent" id="recent" hidden></div>
+      </div>
+    </section>
+
+    <section id="list">
+      <div class="listhead">
+        <div><button class="backlink" id="backAll" hidden>← Back to the whole house 🏠</button><h2 id="listTitle">Fresh finds from around the house</h2></div>
+        <span id="count" style="font-weight:600;color:var(--ink2)"></span>
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </div>
+
+  <section class="floorpage" id="floorPage" hidden>
+    <div class="sf-crumbs"><button id="sfBack">‹ Back to the house</button><span>Inside › <b id="sfCrumb"></b></span></div>
+    <h1 id="sfTitle"></h1>
+    <p class="sub">Tap a piece to see it up close. Everything in this room is listed below.</p>
+    <div id="sfScene"></div>
+    <p class="sf-admin" id="sfAdmin" hidden><a class="btn line" id="sfArr" href="admin.html">✏️ Arrange this room: move, turn, resize or flip any piece</a></p>
+    <p class="sf-swipe">⟷ Swipe to look around the room</p>
+    <p class="sf-note" id="sfNote"></p>
+    <div id="sfChest"></div>
+    <h2 class="sf-h2" id="sfListTitle"></h2>
+    <div class="filters" id="sfFilters"></div>
+    <div class="cards two" id="sfCards"></div>
+  </section>
+</main>
+<div class="sfz" id="sfZoom" role="dialog" aria-label="Shelves close-up"><div class="sfz-card"><div class="sfz-hd"><div><h3 class="sfz-title"></h3><p class="sfz-sub"></p></div><div class="btns2"><button class="btn line sfz-own" data-item="">See this piece</button><button class="btn navy" data-sfzx="1">Close ✕</button></div></div><div class="sfz-body"></div></div></div>
+
+<dialog id="sheet" class="sheet" aria-label="Item details"><div class="body" id="sheetBody"></div></dialog>
+<div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
+<dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
+
+<script src="logic.js"></script>
+<script src="api.js"></script>
+<script src="floor.js?v=4"></script>
+<script src="decor/decor-data.js?v=1"></script>
+<script src="decor.js?v=1"></script>
+<script src="displays.js?v=1"></script>
+<script src="viewer.js"></script>
+<script src="rooms.js?v=3"></script>
+<script src="dollhouse.js?v=6"></script>
+<script src="entrance.js?v=6"></script>
+<script src="trail.js?v=2"></script>
+<script>
+var V = null, room = '', filt = 'all', bundle = [], myFavs = {};
+try { bundle = JSON.parse(localStorage.getItem('ms_bundle') || '[]'); myFavs = JSON.parse(localStorage.getItem('ms_favs') || '{}'); } catch (e) {}
+var CONTACT_NOTE = "We'll reach out by phone or email using the info you give here. Please be ready to respond. If we can't reach you within 24 hours, we may move on to the next buyer.";
+var OFFER_NOTE = "Offers are private. When the window closes, we may accept the highest offer, or none. The highest offer isn't guaranteed to be accepted.";
+var LINE_NOTE = "Still want it? Get in line. This sale is pending with another buyer. If their purchase doesn't go through, it goes to the next person in line. Your place is saved, and you'll hear from us if it's your turn.";
+
+document.getElementById('title').textContent = SITE.TITLE;
+document.getElementById('subtitle').textContent = SITE.SUBTITLE;
+document.getElementById('pickup').textContent = SITE.PICKUP;
+document.getElementById('pickup2').textContent = SITE.PICKUP;
+if (Api.demo) document.getElementById('demo').hidden = false;
+document.getElementById('resetDemo').onclick = function () { Api.resetDemo(); localStorage.removeItem('ms_bundle'); localStorage.removeItem('ms_favs'); location.reload(); };
+
+function load() { return Api.call('view').then(function (v) { V = v; render(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
+
+// Item counts per sales floor (fixtures and sold items don't count).
+function floorCounts() { var m = {}; V.items.forEach(function (i) { if (i.status !== 'Sold' && i.kind !== 'fixture') { var f = Sale.floorOf(i.room); if (f) m[f] = (m[f] || 0) + 1; } }); return m; }
+function floorName(k) { var f = Sale.floorInfo(k); return f ? f[1] : k; }
+function inFloor(i, k) { return Sale.floorOf(i.room) === k; }
+var lastFloor = '';
+function render() {
+  var counts = floorCounts(), FL = V.floors || Sale.FLOORS;
+  document.getElementById('tabs').innerHTML = FL.map(function (r) { return '<button data-room="' + r[0] + '" class="' + (room === r[0] ? 'on' : '') + '">' + esc(r[1]) + (counts[r[0]] ? ' <small>(' + counts[r[0]] + ')</small>' : '') + '</button>'; }).join('');
+  document.getElementById('rooms').innerHTML = FL.map(function (r) { var n = counts[r[0]] || 0; return '<button class="roomtile" data-room="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + (n ? n + ' item' + (n > 1 ? 's' : '') : 'coming soon') + '</span></button>'; }).join('');
+  drawHouse(counts);
+  document.getElementById('leftChip').textContent = V.left + ' item' + (V.left === 1 ? '' : 's') + ' still looking for a home';
+  document.getElementById('progTxt').textContent = V.progress + '% of the house lightened. Thank you!';
+  document.getElementById('progBar').style.width = V.progress + '%';
+  document.getElementById('bundleBtn').textContent = 'My bundle (' + bundle.length + ')';
+  document.getElementById('backAll').hidden = true;
+  var onFloor = !!room;
+  document.getElementById('homeGrid').hidden = onFloor; document.getElementById('hero').hidden = onFloor; document.getElementById('dvWrap').hidden = onFloor;
+  document.getElementById('floorPage').hidden = !onFloor;
+  var F = [['all', 'All'], ['price', 'Grab It items'], ['offer', 'Make-an-offer items'], ['new', 'New this week'], ['fav', 'My favorites']];
+  var fh = F.map(function (f) { return '<button data-filt="' + f[0] + '" class="' + (filt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('');
+  var list = V.items.filter(function (i) {
+    if (i.kind === 'fixture') return false;
+    if (room && !inFloor(i, room)) return false;
+    if (filt === 'price') return i.price && i.status !== 'Sold';
+    if (filt === 'offer') return !i.price && i.status !== 'Sold';
+    if (filt === 'new') return i.isNew;
+    if (filt === 'fav') return myFavs[i.id];
+    return true;
+  }).sort(function (a, b) { return (a.status === 'Sold') - (b.status === 'Sold') || b.created - a.created; });
+  var cardsHtml = list.length ? list.map(card).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
+  if (onFloor) {
+    var nm = floorName(room), total = V.items.filter(function (i) { return inFloor(i, room) && i.kind !== 'fixture'; }).length;
+    document.getElementById('sfCrumb').textContent = nm; document.getElementById('sfAdmin').hidden = !Api.demo; document.getElementById('sfArr').href = 'admin.html?floor=' + room; document.getElementById('sfTitle').textContent = nm;
+    var hasChest = Rooms.chestFloor() === room;
+    var sc = Floor.scene(room, V.items, V.chestPos, hasChest, V.decor, { n: (V.floorN || {})[room], flat: (V.flat || {})[room] });
+    if (!total) sc = sc.replace('</div></div>', '<div class="sf-empty"><b>Coming soon</b>Nothing is listed in the ' + esc(nm.toLowerCase()) + ' yet.</div></div></div>');
+    var el = document.getElementById('sfScene'), op = document.getElementById('sfPan'), keepX = op && lastFloor === room ? op.scrollLeft : -1;
+    el.innerHTML = sc;
+    if (keepX >= 0) document.getElementById('sfPan').scrollLeft = keepX;
+    if (lastFloor === room) el.querySelector('.sf-scene').style.animation = 'none';
+    document.getElementById('sfNote').textContent = total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '';
+    document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + list.length + ')';
+    document.getElementById('sfFilters').innerHTML = total ? fh : '';
+    document.getElementById('sfCards').innerHTML = cardsHtml;
+    document.getElementById('cards').innerHTML = '';
+  } else {
+    document.getElementById('listTitle').textContent = 'Fresh finds from around the house';
+    document.getElementById('filters').innerHTML = fh;
+    document.getElementById('count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+    document.getElementById('cards').innerHTML = cardsHtml;
+    document.getElementById('sfScene').innerHTML = ''; document.getElementById('sfCards').innerHTML = '';
+  }
+  var first = onFloor && lastFloor !== room;
+  lastFloor = room;
+  Rooms.decorate();
+  var fid = Rooms.takeFocus();
+  if (onFloor && (first || fid)) Floor.afterDraw(fid);
+}
+function goRoom(k) { room = k; filt = 'all'; lastFloor = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+// House picture: the tilted dollhouse map (dollhouse.js) draws the room tags, dots and zoom.
+function drawHouse(counts) { if (!room) Dollhouse.draw(counts); }
+
+function stateText(i) {
+  if (i.status === 'Offers open' && !i.windowClosed) return '<div class="state"><b>Offer received: open for ' + hoursLeft(i.windowEnds) + ' more for the highest offer.</b>' + OFFER_NOTE + '</div>';
+  if (i.status === 'Offers open') return '<div class="state"><b>Offer window closed. We\'re reviewing offers.</b>Backup offers are still welcome.</div>';
+  if (i.status === 'Pending') return '<div class="state"><b>Pending until ' + Sale.fmt(i.pendingUntil) + ' (subject to change).</b>Still want it? Make a backup offer to get in line.</div>';
+  return '';
+}
+function card(i) {
+  var st = i.status === 'Offers open' ? 'Offers' : i.status;
+  var inB = bundle.indexOf(i.id) >= 0, sold = i.status === 'Sold';
+  return '<article class="card">' +
+    '<div style="position:relative"><button class="ph" data-open="' + i.id + '" aria-label="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="' + esc(i.name) + '" loading="lazy">' : 'Photo coming soon') +
+    (sold ? '<span class="stamp">Sold</span>' : '') + '</button><span class="status st-' + st + '">' + esc(i.status) + '</span>' +
+    '<button class="heart" data-fav="' + i.id + '" aria-label="' + (myFavs[i.id] ? 'Remove from' : 'Add to') + ' my favorites">' + (myFavs[i.id] ? '♥' : '♡') + ' ' + i.favs + '</button></div>' +
+    '<div class="cb"><div class="nm"><h3>' + esc(i.name) + '</h3>' + (i.price ? '<span class="price">' + dollars(i.price) + '</span>' : '<span class="price offer">Make an offer</span>') + '</div>' +
+    (i.size ? '<p class="size">📏 ' + esc(i.size) + '</p>' : '') +
+    (i.quote ? '<p class="quote">“' + esc(i.quote) + '”</p>' : '') +
+    '<div class="meta">' + (i.kind === 'box' ? '<span class="tag" style="background:#3B2412;color:#FFE7B0">🧰 Treasure box</span>' : '') + (i.isNew ? '<span class="tag" style="background:#2E7D4F;color:#fff">New</span>' : '') + '<span class="tag">' + esc(i.roomName) + '</span><span class="tag inv">#' + esc(i.id) + '</span>' + (i.favs >= 2 ? '<span style="color:var(--red)">♥ ' + i.favs + ' people like this</span>' : '') + '</div>' +
+    stateText(i) +
+    (sold ? '' : '<div class="btns">' +
+      (i.price && i.status !== 'Pending' ? '<button class="btn navy" data-grab="' + i.id + '">Grab It at ' + dollars(i.price) + '</button>' : '') +
+      '<button class="btn line" data-offer="' + i.id + '">' + (i.status === 'Pending' ? 'Make a backup offer' : 'Make an offer') + '</button>' +
+      '<button class="btn ' + (inB ? 'green' : 'line') + '" data-bundle="' + i.id + '">' + (inB ? 'In bundle ✓' : 'Add to bundle') + '</button></div>') +
+    '</div></article>';
+}
+
+/* ---------- dialogs ---------- */
+var dlg = document.getElementById('dlg');
+function openDlg(title, body, foot) { document.getElementById('dTitle').textContent = title; document.getElementById('dBody').innerHTML = body; document.getElementById('dFoot').innerHTML = foot || ''; if (!dlg.open) dlg.showModal(); }
+function closeDlg() { dlg.close(); }
+dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.hasAttribute('data-close')) closeDlg(); });
+function saved() { try { return JSON.parse(localStorage.getItem('ms_contact') || '{}'); } catch (e) { return {}; } }
+function contactFields(needName) {
+  var c = saved();
+  return (needName ? '<label>Your name<input id="cName" autocomplete="name" value="' + esc(c.name || '') + '"></label>' : '') +
+    '<div class="two"><label>Phone<input id="cPhone" type="tel" autocomplete="tel" value="' + esc(c.phone || '') + '"></label><label>Email<input id="cEmail" type="email" autocomplete="email" value="' + esc(c.email || '') + '"></label></div>';
+}
+function readContact() { var c = { name: val('cName'), phone: val('cPhone'), email: val('cEmail') }; try { localStorage.setItem('ms_contact', JSON.stringify(c)); } catch (e) {} return c; }
+function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+function fail(e) { var el = document.getElementById('dErr'); if (el) el.textContent = e.message || 'Something went wrong. Please try again.'; busy(false); }
+function busy(on) { document.querySelectorAll('#dFoot .btn').forEach(function (b) { b.disabled = on; }); }
+function done(msg) { openDlg('Thank you!', '<div class="ok">' + msg + '</div>', '<button class="btn navy" data-close>Close</button>'); load(); }
+function itemById(id) { for (var k = 0; k < V.items.length; k++) if (V.items[k].id === id) return V.items[k]; return null; }
+
+function showItem(id) { Rooms.openItem(id); }
+function grabDlg(id) {
+  var i = itemById(id);
+  openDlg('Grab It: ' + i.name, '<p style="margin:0">You\'re taking <b>' + esc(i.name) + '</b> at <b>' + dollars(i.price) + '</b>. It goes Pending for you for 24 hours while we arrange pickup.</p>' +
+    contactFields(true) + '<label>Anything we should know? (optional)<textarea id="cNote"></textarea></label><div class="notice">' + CONTACT_NOTE + '</div><div class="err" id="dErr"></div>',
+    '<button class="btn line" data-close>Cancel</button><button class="btn navy" id="go">Grab It at ' + dollars(i.price) + '</button>');
+  document.getElementById('go').onclick = function () { busy(true); Api.call('grab', { itemId: id, contact: readContact(), note: val('cNote') }).then(function (r) { done('It\'s yours, pending until ' + Sale.fmt(r.pendingUntil) + '. We\'ll reach out soon to set up pickup.'); }).catch(fail); };
+}
+function offerDlg(ids, kind) {
+  var names = kind === 'bulk' ? 'everything we\'re selling, including items not listed yet' : ids.map(function (x) { var i = itemById(x); return i ? esc(i.name) + ' (#' + x + ')' : x; }).join(', ');
+  var pend = kind !== 'bulk' && ids.some(function (x) { var i = itemById(x); return i && i.status === 'Pending'; });
+  openDlg(kind === 'bulk' ? 'Whole-house offer' : (ids.length > 1 ? 'Bundle offer' : 'Make an offer'),
+    '<p style="margin:0">Your offer for: <b>' + names + '</b></p>' +
+    (kind === 'bulk' ? '<div class="notice">Only items we\'re selling are included. Personal belongings and things moving with us aren\'t. Serious inquiries only.</div>' : '') +
+    (pend ? '<div class="notice">' + LINE_NOTE + '</div>' : '') +
+    '<label>Your offer (total, in dollars)<input id="oAmt" type="number" min="1" step="1" inputmode="decimal"></label>' + contactFields(true) +
+    '<label>Anything we should know? (optional)<textarea id="cNote"></textarea></label><div class="notice">' + OFFER_NOTE + '</div><div class="notice">' + CONTACT_NOTE + '</div><div class="err" id="dErr"></div>',
+    '<button class="btn line" data-close>Cancel</button><button class="btn navy" id="go">Send my offer</button>');
+  document.getElementById('go').onclick = function () {
+    busy(true);
+    Api.call('offer', { itemIds: ids, bulk: kind === 'bulk', amount: val('oAmt'), contact: readContact(), note: val('cNote') }).then(function () {
+      if (ids.length > 1) { bundle = []; localStorage.setItem('ms_bundle', '[]'); }
+      done('Your offer is in. You can look it up or raise it any time under "My offers and favorites".');
+    }).catch(fail);
+  };
+}
+function bundleDlg() {
+  var items = bundle.map(itemById).filter(Boolean);
+  openDlg('My bundle', '<div class="notice">Your bundle isn\'t an offer yet. Until you send your offer, anyone can take these items at full price or make their own offer.</div>' +
+    (items.length ? '<div class="blist">' + items.map(function (i) { return '<div class="brow"><span><b>' + esc(i.name) + '</b> #' + i.id + ' · ' + (i.price ? dollars(i.price) : 'Make an offer') + ' · ' + esc(i.status) + '</span><button class="btn line" style="min-height:40px;padding:6px 10px" data-unb="' + i.id + '">Remove</button></div>'; }).join('') + '</div>' : '<p>Your bundle is empty. Tap "Add to bundle" on any item.</p>'),
+    '<button class="btn line" data-close>Keep browsing</button>' + (items.length ? '<button class="btn navy" id="go">Make one offer for all of these</button>' : ''));
+  var g = document.getElementById('go'); if (g) g.onclick = function () { offerDlg(bundle.slice(), 'bundle'); };
+}
+function mineDlg() {
+  openDlg('My offers and favorites', '<p style="margin:0">Enter the phone number or email you used. You\'ll see only your own offers and favorites. Adding it here also keeps your favorites for your next visit and other devices.</p>' + contactFields(false) + '<div class="err" id="dErr"></div><div id="mine"></div>',
+    '<button class="btn line" data-close>Close</button><button class="btn navy" id="go">Look up</button>');
+  document.getElementById('go').onclick = function () {
+    var c = readContact(); busy(true);
+    // Saving the favorites on this device to the contact first, then looking up.
+    var favIds = Object.keys(myFavs);
+    var p = Promise.resolve();
+    if (favIds.length && (c.phone || c.email)) favIds.forEach(function (id) { p = p.then(function () { return Api.call('favorite', { itemId: id, device: deviceId(), contact: c }); }); });
+    p.then(function () { return Api.call('lookup', { phone: c.phone, email: c.email }); }).then(function (r) {
+      busy(false); document.getElementById('dErr').textContent = '';
+      r.favorites.forEach(function (id) { myFavs[id] = 1; }); localStorage.setItem('ms_favs', JSON.stringify(myFavs));
+      var h = '<h3 style="font-size:18px;margin-top:6px">Your offers</h3>';
+      h += r.offers.length ? r.offers.map(function (o) {
+        return '<div class="brow" style="flex-wrap:wrap"><span><b>' + dollars(o.amount) + '</b> ' + (o.kind === 'single' ? '' : '(' + o.kind + ') ') + 'on ' + o.items.map(function (x) { return esc(x.name); }).join(', ') + '<br><small>' + esc(o.status === 'open' ? 'Open' : o.status) + ' · sent ' + Sale.fmt(o.created) + '</small></span>' +
+          (o.status === 'open' ? '<span style="display:flex;gap:6px"><input type="number" min="1" placeholder="New amount" style="width:130px" id="r_' + o.id + '"><button class="btn navy" style="min-height:44px" data-raise="' + o.id + '">Raise</button></span>' : '') + '</div>';
+      }).join('') : '<p>No offers found for that phone or email.</p>';
+      h += '<h3 style="font-size:18px;margin-top:10px">Your favorites</h3>' + (Object.keys(myFavs).length ? Object.keys(myFavs).map(function (id) { var i = itemById(id); return i ? '<div class="brow"><span>' + esc(i.name) + ' #' + id + '</span><span>' + esc(i.status) + '</span></div>' : ''; }).join('') : '<p>No favorites yet.</p>');
+      document.getElementById('mine').innerHTML = h; render();
+    }).catch(fail);
+  };
+}
+function raise(oid) {
+  var c = saved(), amt = val('r_' + oid);
+  Api.call('raise', { offerId: oid, amount: amt, contact: c }).then(function () { document.getElementById('go').click(); }).catch(fail);
+}
+function msgDlg() {
+  openDlg('Message us', contactFields(true) + '<label>Your message<textarea id="mText" placeholder="Ask about an item, a bundle, or pickup"></textarea></label><div class="err" id="dErr"></div>',
+    '<button class="btn line" data-close>Cancel</button><button class="btn navy" id="go">Send message</button>');
+  document.getElementById('go').onclick = function () { busy(true); Api.call('message', { text: val('mText'), contact: readContact() }).then(function () { done('Thanks! We\'ll get back to you soon.'); }).catch(fail); };
+}
+function toggleFav(id) {
+  var on = !myFavs[id];
+  var first = on && !sessionStorage.getItem('ms_favnote');
+  var c = saved();
+  if (on) myFavs[id] = 1; else delete myFavs[id];
+  localStorage.setItem('ms_favs', JSON.stringify(myFavs));
+  Api.call('favorite', { itemId: id, device: deviceId(), on: on, contact: (c.phone || c.email) ? c : null }).then(function (r) { var i = itemById(id); if (i) i.favs = r.count; render(); });
+  render();
+  if (first) {
+    sessionStorage.setItem('ms_favnote', '1');
+    openDlg('Saved to your favorites', '<p style="margin:0">Favorites are saved on this device only. Want to see them (and any offers) on your next visit or another device? Add a phone number or email. It\'s optional.</p>' + contactFields(false) + '<div class="err" id="dErr"></div>',
+      '<button class="btn line" data-close>Not now</button><button class="btn navy" id="go">Save my favorites</button>');
+    document.getElementById('go').onclick = function () {
+      var cc = readContact(); if (!cc.phone && !cc.email) { document.getElementById('dErr').textContent = 'Please enter a phone number or email, or tap Not now.'; return; }
+      busy(true); var p = Promise.resolve();
+      Object.keys(myFavs).forEach(function (x) { p = p.then(function () { return Api.call('favorite', { itemId: x, device: deviceId(), contact: cc }); }); });
+      p.then(function () { closeDlg(); }).catch(fail);
+    };
+  }
+}
+
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('button'); if (!t) return;
+  var d = t.dataset;
+  if (d.room) goRoom(d.room);
+  else if (d.filt) { filt = d.filt; render(); }
+  else if (d.open) showItem(d.open);
+  else if (d.grab) grabDlg(d.grab);
+  else if (d.offer) offerDlg([d.offer], 'single');
+  else if (d.bundle) { var k = bundle.indexOf(d.bundle); if (k >= 0) bundle.splice(k, 1); else bundle.push(d.bundle); localStorage.setItem('ms_bundle', JSON.stringify(bundle)); render(); }
+  else if (d.unb) { bundle.splice(bundle.indexOf(d.unb), 1); localStorage.setItem('ms_bundle', JSON.stringify(bundle)); render(); bundleDlg(); }
+  else if (d.fav) toggleFav(d.fav);
+  else if (d.raise) raise(d.raise);
+});
+document.getElementById('backAll').onclick = function () { room = ''; render(); };
+document.getElementById('sfBack').onclick = function () { room = ''; render(); window.scrollTo({ top: 0 }); };
+document.getElementById('searchForm').onsubmit = function (e) { e.preventDefault(); Rooms.search(document.getElementById('searchBox').value); };
+document.getElementById('bundleBtn').onclick = bundleDlg;
+document.getElementById('mineBtn').onclick = mineDlg;
+document.getElementById('bulkBtn').onclick = function () { offerDlg([], 'bulk'); };
+document.getElementById('msgBtn').onclick = msgDlg;
+document.getElementById('copyLink').onclick = function () { var u = 'https://mustangmovingsale.github.io/', t = this; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { t.textContent = 'Link copied'; }).catch(function () { t.textContent = u; }); };
+Entrance.init(); Trail.init(); document.body.classList.add('has-trail');
+load(); setInterval(load, 120000);
+</script>
+</body>
+</html>

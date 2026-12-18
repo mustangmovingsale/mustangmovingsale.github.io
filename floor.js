@@ -1,0 +1,141 @@
+/* Sales floors (Part 1, Dec 18): each tagged room is a watercolor showroom with the real items cut out
+   of their photos and arranged by the admin. Shared drawing code for the public page and the admin arranger.
+   Placement: x/y = center as % of the host picture, h = height as % of the host picture, rot in degrees. */
+var Floor = (function () {
+  // Backdrop pictures (Gemini, same style as the approved living room). ar = width / height.
+  var ART = {
+    LR: { src: 'img/floor-LR.jpg', ar: 1466 / 592 },
+    KD: { src: 'img/floor-KD.jpg', ar: 1493 / 640 },
+    M: { src: 'img/floor-M.jpg', ar: 1493 / 640 },
+    GS: { src: 'img/floor-GS.jpg', ar: 1493 / 640 },
+    B2: { src: 'img/floor-B2.jpg', ar: 1493 / 640 },
+    O: { src: 'img/floor-O.jpg', ar: 1493 / 640 },
+    G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
+    S: { src: 'img/floor-S.jpg', ar: 1493 / 640 }
+  };
+  var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
+  var CHEST = 'img/chest-closed.png';
+
+  // The original painting (decor painted in) and, Part 4, the empty backdrop the decor pieces sit on.
+  function art(key) { return ART[key] || { src: '', ar: 2.4 }; }
+  function emptyArt(key) { var a = art(key), bg = window.DECOR_DATA && DECOR_DATA.bg && DECOR_DATA.bg[key]; return { src: bg || a.src, ar: a.ar }; }
+  // Room width: k = how many times wider than one section (placements are in % of one section).
+  function kOf(key, n) { return Sale.roomTotal(key, n) / 100; }
+  // The empty backdrop drawn as left part + n copies of the plain middle stretch + right part.
+  function bgHtml(key, n, src) {
+    var sl = Sale.slice(key), a = sl[0], b = sl[1], w = b - a, T = Sale.roomTotal(key, n), parts = [[0, 0, a]], x = a;
+    for (var i = 0; i < n; i++) { parts.push([x, a, b]); x += w; }
+    parts.push([x, b, 100]);
+    return parts.map(function (p) { var W = p[2] - p[1]; return '<div class="bgpart" style="left:' + (p[0] / T * 100) + '%;width:' + (W / T * 100 + 0.08) + '%"><img src="' + esc(src) + '" alt="" draggable="false" style="width:' + (100 / W * 100) + '%;margin-left:' + (-p[1] / W * 100) + '%"></div>'; }).join('');
+  }
+  function pic(i) { return i.cut || i.photos[0] || ''; }
+  function tagText(i) {
+    if (i.kind === 'fixture') return '';
+    if (i.lotOnly && i.status !== 'Sold') return 'Lot only';
+    if (i.status === 'Sold') return 'Sold';
+    if (i.status === 'Pending') return 'Pending';
+    return i.price ? dollars(i.price) : 'Make an offer';
+  }
+  function posStyle(p, extraZ, k) {
+    return 'left:' + (k && k !== 1 ? +(p.px / k).toFixed(3) : p.px) + '%;top:' + p.py + '%;height:' + p.ph + '%;z-index:' + Math.max(1, 60 + (p.pz || 0) + (extraZ || 0)) +
+      ';transform:translate(-50%,-50%) rotate(' + (p.rot || 0) + 'deg)';
+  }
+  function imgTag(src, flip, alt) {
+    return src ? '<img src="' + esc(src) + '" alt="' + esc(alt || '') + '" draggable="false"' + (flip ? ' style="transform:scaleX(-1)"' : '') + '>'
+      : '<span class="nopic">📷</span>';
+  }
+  function onHost(items, host) {
+    return items.filter(function (i) { return i.host === host && i.status !== 'Hidden'; }).sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+  }
+  // One shared sign per collection of small pieces on the same host (like "Dillard's angels $18-$30 each").
+  function signs(list, k) {
+    k = k || 1;
+    var g = {};
+    list.forEach(function (i) { if (i.collection && i.kind === 'item') (g[i.collection] = g[i.collection] || []).push(i); });
+    return Object.keys(g).filter(function (c) { return g[c].length > 1; }).map(function (c) {
+      var L = g[c], x = 0, y = -1e9, ps = L.filter(function (i) { return i.price && i.status !== 'Sold'; }).map(function (i) { return i.price; });
+      L.forEach(function (i) { x += i.px; y = Math.max(y, i.py + i.ph / 2); });
+      var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
+      var pr = ps.length ? (lo === hi ? dollars(lo) : dollars(lo) + '–' + dollars(hi)) + ' each' : 'Make an offer';
+      return '<span class="sf-sign" style="left:' + (x / L.length / k) + '%;top:' + Math.min(96, y + 3) + '%">' + esc(c) + '<br><small>' + pr + ' · tap one</small></span>';
+    }).join('');
+  }
+
+  /* ---------- public drawing ---------- */
+  function pieceHtml(i, all, small, k) {
+    var kids = i.shelf && !i.spots ? onHost(all, i.id) : [];
+    var t = tagText(i), sm = small || i.ph < SMALL;
+    return '<div class="sf-it' + (sm ? ' sm' : '') + (i.shelf ? ' unit' : '') + (i.dsp ? ' dspf' : '') + (i.status === 'Sold' ? ' sold' : '') + '" role="button" tabindex="0" data-sf="' + i.id + '"' +
+      (i.shelf ? ' data-unit="' + i.id + '"' : '') + ' style="' + posStyle(i, 0, k) + '" aria-label="' + esc(i.name + (t ? ', ' + t : '')) + '">' +
+      imgTag(pic(i), i.flip, i.name) + dspSvg(i) +
+      kids.map(function (k) { return pieceHtml(k, all, true); }).join('') + (kids.length ? signs(kids) : '') +
+      (t ? '<span class="ht' + (i.status === 'Sold' ? ' sold' : '') + '">' + esc(t) + '</span>' : '') +
+      (i.shelf ? '<span class="unitbadge">' + (i.spots ? onHost(all, i.id).length : kids.length) + ' on these shelves · tap to look</span>' : '') + '</div>';
+  }
+  function chestHtml(pos, k) {
+    return '<div class="sf-it chest" role="button" tabindex="0" data-chest="1" style="' + posStyle(pos, 0, k) + '" aria-label="Treasure chest">' +
+      '<img src="' + CHEST + '" alt="" draggable="false"><span class="ht">Treasure chest!</span></div>';
+  }
+  function dspSvg(i) { return i.dsp && window.Displays ? Displays.svg(i.dsp) : ''; }
+  // Public room scene. key = floor key (LR, KD, ...). decor = saved decor per floor (Part 4).
+  // opts = { n: room width in sections, flat: { url } one-picture copy for phones }.
+  // Light on phones: one picture per room. The original painting until the room's decor is rearranged,
+  // then the flattened copy the admin page saves; separate decor pieces only as a fallback.
+  function scene(key, items, chestPos, hasChest, decor, opts) {
+    opts = opts || {}; var n = Math.max(1, opts.n || 1), k = kOf(key, n), a = art(key), host = 'F:' + key, list = onHost(items, host);
+    var saved = decor && Array.isArray(decor[key]), bg = '', dec = '';
+    if (opts.flat && opts.flat.url) bg = '<img class="bg" src="' + esc(opts.flat.url) + '" alt="" draggable="false">';
+    else if (!saved && n === 1) bg = a.src ? '<img class="bg" src="' + a.src + '" alt="" draggable="false">' : '';
+    else { bg = bgHtml(key, n, emptyArt(key).src); dec = window.Decor ? Decor.list(key, decor).map(function (p) { return Decor.html(p, false, k); }).join('') : ''; }
+    var chest = hasChest && chestPos && chestPos.host === host ? chestHtml(chestPos, k) : '';
+    return '<div class="sf-pan" id="sfPan"><div class="sf-scene" style="aspect-ratio:' + (a.ar * k) + '">' + bg + dec +
+      list.map(function (i) { return pieceHtml(i, items, false, k); }).join('') + signs(list.filter(function (i) { return i.ph < SMALL; }), k) + chest +
+      '</div></div>';
+  }
+
+  /* ---------- shelving unit close-up (public) ---------- */
+  function unitHtml(u, items) {
+    var kids = onHost(items, u.id);
+    if (u.spots) {
+      // The unit's photo already shows its items: glowing tap areas over the real photo.
+      var n = 0;
+      return '<div class="sf-spotpan"><div class="scene sf-spots"><img class="bg" src="' + esc(u.photos[0] || '') + '" alt="' + esc(u.name) + '">' + kids.map(function (i) {
+        n++; var s = i.status === 'Offers open' ? 'Offers' : i.status;
+        return '<button class="spot st-' + s + '" id="spot_' + i.id + '" data-spot="' + i.id + '" style="left:' + i.px + '%;top:' + i.py + '%;height:' + Math.max(8, i.ph * 1.2) + '%" aria-label="' + esc(i.name + ', ' + i.status) + '">' +
+          '<span class="bd">' + (i.status === 'Sold' ? 'Sold' : n) + '</span></button>';
+      }).join('') + '</div></div>';
+    }
+    return '<div class="sf-unitview"><div class="sf-unitbox">' + imgTag(pic(u), false, u.name) + dspSvg(u) +
+      kids.map(function (k) { return pieceHtml(k, items, false).replace('class="sf-it', 'class="sf-it big'); }).join('') + signs(kids) + '</div></div>';
+  }
+  function openUnit(id, focus) {
+    var u = itemById(id); if (!u) return;
+    var z = document.getElementById('sfZoom');
+    var kids = onHost(V.items, u.id);
+    z.querySelector('.sfz-title').textContent = u.name;
+    z.querySelector('.sfz-sub').textContent = kids.length ? kids.length + ' piece' + (kids.length === 1 ? '' : 's') + ' on these shelves. Tap one to see it up close.' : 'Nothing on these shelves yet.';
+    z.querySelector('.sfz-body').innerHTML = unitHtml(u, V.items) +
+      (kids.length ? '<div class="dlist on">' + kids.map(function (k) { return '<button class="mini" data-item="' + k.id + '">' + (k.photos[0] ? '<img src="' + esc(k.photos[0]) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(k.name) + '<small>' + esc(tagText(k)) + '</small></span></button>'; }).join('') + '</div>' : '');
+    var own = z.querySelector('.sfz-own');
+    own.hidden = u.kind === 'fixture'; own.dataset.item = u.id;
+    own.textContent = 'See the ' + (u.name.length > 34 ? 'shelving unit' : u.name) + (u.price ? ' (' + dollars(u.price) + ')' : '');
+    z.classList.add('on'); document.body.classList.add('sfz-open');
+    if (focus) setTimeout(function () { var s = document.getElementById('spot_' + focus) || z.querySelector('[data-sf="' + focus + '"]'); if (s) { s.classList.add('focus'); s.scrollIntoView({ block: 'center', inline: 'center' }); } }, 80);
+  }
+  function closeUnit() { var z = document.getElementById('sfZoom'); if (z) z.classList.remove('on'); document.body.classList.remove('sfz-open'); }
+
+  // After drawing: start the phone pan a little in, like the approved mockup.
+  function afterDraw(focusId) {
+    var p = document.getElementById('sfPan'); if (!p) return;
+    if (focusId) {
+      var el = p.querySelector('[data-sf="' + focusId + '"]');
+      if (el) { el.classList.add('focus'); setTimeout(function () { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }, 350); return; }
+      var it = itemById(focusId);
+      if (it && it.host && it.host.indexOf('F:') !== 0) { openUnit(it.host, focusId); return; }
+    }
+    if (p.scrollWidth > p.clientWidth) p.scrollLeft = (p.scrollWidth - p.clientWidth) * 0.35;
+  }
+
+  return { dspSvg: dspSvg, emptyArt: emptyArt, kOf: kOf, bgHtml: bgHtml, ART: ART, art: art, pic: pic, SMALL: SMALL, CHEST: CHEST, scene: scene, signs: signs, posStyle: posStyle, imgTag: imgTag, onHost: onHost, tagText: tagText,
+    openUnit: openUnit, closeUnit: closeUnit, afterDraw: afterDraw };
+})();

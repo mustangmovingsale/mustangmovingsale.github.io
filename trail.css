@@ -1,0 +1,11 @@
+.trail{position:fixed;left:50%;bottom:14px;translate:-50% 0;z-index:40;display:flex;align-items:center;gap:8px;background:rgba(255,253,248,.97);border:1.5px solid #E1D3B8;border-radius:999px;padding:6px 8px;box-shadow:0 8px 24px rgba(60,40,10,.22);max-width:calc(100% - 20px)}
+.trail[hidden]{display:none}
+.tr-back{background:#1F3A5F;color:#fff;border:0;border-radius:999px;padding:8px 16px;font-weight:800;font-size:16px;min-height:42px;flex:none}
+.tr-steps{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;font-size:15px}
+.tr-steps button{background:none;border:0;color:#1F3A5F;font-weight:700;font-size:15px;padding:6px 6px;border-radius:8px;text-decoration:underline;text-underline-offset:3px;min-height:40px}
+.tr-steps button:hover{background:#EFE6D6}
+.tr-steps b{color:#1B3A6B;padding:6px 8px}
+.tr-sep{color:#9A8460;font-weight:700}
+.trail .sm{display:none}
+body.has-trail main{padding-bottom:70px}
+@media (max-width:760px){.trail{left:8px;right:8px;translate:none;max-width:none}.tr-steps .old{display:none}.trail .lg{display:none}.trail .sm{display:inline}.tr-back{padding:8px 12px;font-size:15px}.tr-steps,.tr-steps button{font-size:14px}}

@@ -1,0 +1,319 @@
+/* Admin "Room floors" arranger (Part 1, Dec 18; Part 4 adds decor, displays and Straighten).
+   Drag to move, corner to resize, round handle to rotate, Flip, Front/Back, Off the floor.
+   Decor pieces (plants, platforms, stools, rugs, shelves) move, turn, resize, flip or go away the same way;
+   any of them can be marked "Items can sit on it" so dropped items snap onto it and move with it.
+   Shelving units and displays open big so smaller items can be dropped on their shelves.
+   Every change saves right away; the public room shows exactly this arrangement.
+   Uses globals from admin.html: A, call, $, esc, itemOf, render, Cutout, Straighten, Displays, Decor. */
+var Arr = (function () {
+  var floor = 'LR', unit = '', sel = '', drag = null, status = '', decT = null, flatMsg = '', flatT = null;
+
+  function F() { return Sale.floorInfo(floor) || Sale.FLOORS[0]; }
+  function host() { return unit || 'F:' + floor; }
+  function inFloor(i) { return Sale.floorOf(i.room) === floor; }
+  function chestHere() { var b = A.items.filter(function (i) { return i.kind === 'box' && i.status !== 'Hidden'; })[0]; return b && Sale.floorOf(b.room) === floor; }
+  function chestItem() { var p = A.chestPos || {}; return { id: '_chest', name: 'Treasure chest', kind: 'chest', host: p.host || '', px: p.px, py: p.py, ph: p.ph, rot: p.rot, flip: p.flip === 'y' || p.flip === true, pz: p.pz, cut: Floor.CHEST, photos: [Floor.CHEST], shelf: false }; }
+  // Decor for this floor (a working copy; saved as a whole list)
+  function decList() { A.decor = A.decor || {}; if (!Array.isArray(A.decor[floor])) A.decor[floor] = Decor.list(floor, null); return A.decor[floor]; }
+  function isDec(id) { return String(id).indexOf('dc:') === 0; }
+  function decOf(id) { var k = String(id).slice(3), L = decList(); for (var i = 0; i < L.length; i++) if (L[i].id === k) return L[i]; return null; }
+  function decName(p) { return ((Decor.info(p.src) || {}).name) || 'Decor piece'; }
+  function get(id) { return id === '_chest' ? chestItem() : (isDec(id) ? decOf(id) : itemOf(id)); }
+  function placedHere() {
+    var L = A.items.filter(function (i) { return i.host === host() && i.status !== 'Hidden'; });
+    if (!unit && chestHere() && A.chestPos && A.chestPos.host === host()) L.push(chestItem());
+    return L.sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+  }
+  function tray() {
+    var L = A.items.filter(function (i) { return inFloor(i) && !i.host && i.kind !== 'box' && i.status !== 'Hidden' && (!unit || !i.shelf); });
+    if (!unit && chestHere() && !(A.chestPos && A.chestPos.host)) L.unshift(chestItem());
+    return L;
+  }
+  function nOf() { return Math.max(1, (A.floorN || {})[floor] || 1); }
+  function K() { return unit ? 1 : Floor.kOf(floor, nOf()); }
+  function art() { if (unit) { var u = itemOf(unit); return { src: u ? (u.spots ? u.photos[0] : Floor.pic(u)) : '', unit: true }; } return Floor.emptyArt(floor); }
+  function allZ() { return placedHere().map(function (p) { return p.pz || 0; }).concat(unit ? [] : decList().map(function (d) { return d.pz || 0; })); }
+
+  /* ---------- drawing ---------- */
+  function pieceHtml(i) {
+    var kids = !unit && i.shelf && !i.spots ? A.items.filter(function (k) { return k.host === i.id; }) : [];
+    var ghost = unit && itemOf(unit) && itemOf(unit).spots; // tap-spot units: items show as markers
+    return '<div class="ap' + (sel === i.id ? ' sel' : '') + (i.shelf ? ' unit' : '') + (ghost ? ' spot' : '') + (i.status === 'Sold' ? ' sold' : '') + '" data-ap="' + i.id + '" style="' + Floor.posStyle(i, 0, K()) + '" title="' + esc('#' + i.id + ' ' + i.name) + '">' +
+      (ghost ? '<span class="apdot">' + esc(i.id) + '</span>' : Floor.imgTag(Floor.pic(i), i.flip, i.name)) + Floor.dspSvg(i) +
+      kids.map(function (k) { return '<div class="ap kid" style="' + Floor.posStyle(k) + '">' + Floor.imgTag(Floor.pic(k), k.flip) + '</div>'; }).join('') +
+      (!i.cut && i.id !== '_chest' && !ghost ? '<span class="apwarn">No cutout yet</span>' : '') +
+      (sel === i.id ? handles() : '') + '</div>';
+  }
+  function handles() { return '<span class="h-rot" data-h="rot" title="Drag to rotate"></span><span class="h-size" data-h="size" title="Drag to resize"></span>'; }
+  function decHtml(p) { return Decor.html(p, true, K()).replace('class="ap dec', 'class="ap dec' + (sel === 'dc:' + p.id ? ' sel' : '')).replace(/<\/div>$/, (sel === 'dc:' + p.id ? handles() : '') + '</div>'); }
+  function view() {
+    var FL = Sale.FLOORS, a = art(), u = unit ? itemOf(unit) : null, pl = placedHere(), tr = tray();
+    var counts = {}; A.items.forEach(function (i) { if (i.host && i.host.indexOf('F:') === 0) counts[i.host.slice(2)] = (counts[i.host.slice(2)] || 0) + 1; });
+    var h = '<h2>Room floors</h2><p class="small" style="margin-top:-6px">Arrange each room\'s sales floor. Drag a piece to move it, pull the corner to resize, use the round handle to rotate. The plants, platforms, stools, rugs and shelves are pieces too. Changes save as you go, and the public room shows exactly this.</p>' +
+      '<div class="filters">' + FL.map(function (f) { return '<button data-afloor="' + f[0] + '" class="' + (floor === f[0] ? 'on' : '') + '">' + esc(f[1]) + (counts[f[0]] ? ' (' + counts[f[0]] + ')' : '') + '</button>'; }).join('') + '</div>';
+    if (u) h += '<div class="card arr-unithd"><button class="btn line" data-aback="1">‹ Back to the ' + esc(F()[1].toLowerCase()) + ' floor</button><div><b>Shelves: #' + esc(u.id) + ' ' + esc(u.name) + '</b><br><span class="small">' +
+      (u.spots ? 'This unit\'s photo already shows its items, so they appear as tap spots. Drag a marker to where the item sits.' : (u.dsp ? 'Each item has its own cell. Drag to fine-tune, or use Change grid to refit them all.' : 'Drop smaller items onto the shelves, then drag and resize them to sit right.')) + '</span></div>' +
+      (u.dsp ? '<button class="btn gold" data-adsp="' + u.id + '">' + (u.dsp.f === 'own' ? 'Change its shelves' : 'Change grid or frame') + '</button>' : (!u.spots ? '<button class="btn gold" data-aown="' + u.id + '">📚 Fill its shelves</button>' : '')) + '</div>';
+    if (!unit) h += '<div class="row arr-width"><b>Room width</b><button class="btn line" data-awid="-1"' + (nOf() <= 1 ? ' disabled' : '') + ' aria-label="Make the room narrower">−</button>' +
+      '<span>' + nOf() + ' section' + (nOf() === 1 ? '' : 's') + '</span><button class="btn line" data-awid="1"' + (nOf() >= Sale.MAXW ? ' disabled' : '') + ' aria-label="Make the room wider">+</button>' +
+      '<span class="small">Each + adds a stretch of plain wall and floor in the middle, for rows of bookcases or more displays.</span>' +
+      '<span class="small arr-flat" id="arrFlat">' + esc(flatMsg) + '</span></div>';
+    h += barHtml();
+    var ratio = unit ? '' : 'aspect-ratio:' + (a.ar * K()) + ';width:' + (100 * K()) + '%;min-width:' + Math.round(900 * K()) + 'px;';
+    h += '<div class="arr-pan" id="arrPan"><div class="arr-stage' + (unit ? ' unitstage' : '') + '" id="arrStage" style="' + ratio + '">' +
+      (unit ? '<img class="ubg" id="arrBg" src="' + esc(a.src || '') + '" alt="" draggable="false">' + (u && u.dsp ? Displays.svg(u.dsp) : '') : Floor.bgHtml(floor, nOf(), a.src) + decList().map(decHtml).join('')) +
+      pl.map(pieceHtml).join('') + '</div></div>';
+    h += '<h3 style="margin:16px 0 6px">Off the ' + (unit ? 'shelves' : 'floor') + ' (' + tr.length + ')</h3>' +
+      (tr.length ? '<div class="arr-tray">' + tr.map(function (i) {
+        return '<div class="arr-ti" data-at="' + i.id + '" title="Tap to add, or drag onto the ' + (unit ? 'shelves' : 'floor') + '">' + Floor.imgTag(Floor.pic(i), false) +
+          '<span>' + (i.id === '_chest' ? '' : '#' + esc(i.id) + ' ') + esc(i.name) + (i.cut || i.id === '_chest' ? '' : '<em>no cutout</em>') + (i.shelf ? '<em class="u">shelving unit</em>' : '') + '</span></div>';
+      }).join('') + '</div>' : '<p class="small">Everything in this room is ' + (unit ? 'on these shelves or elsewhere.' : 'on the floor or on shelves.') + '</p>');
+    if (!unit) {
+      var units = pl.filter(function (i) { return i.shelf; });
+      if (units.length) h += '<p class="small">Shelving units and displays here: ' + units.map(function (x) { return '<button class="btn line" style="min-height:36px;padding:4px 10px" data-aunit="' + x.id + '">' + esc(x.name) + '</button>'; }).join(' ') + ' (or double-tap one on the floor)</p>';
+      h += '<div class="row"><button class="btn navy" data-adspnew="1">🗄 Build a display here</button></div>';
+      h += '<details class="more arr-decset"' + (A._decOpen ? ' open' : '') + '><summary>Room decor: add a plant, platform, stool, rug or shelf (' + Decor.set().length + ' pieces, shared by every room)</summary>' +
+        '<div class="arr-tray">' + Decor.set().map(function (d, k) { return '<div class="arr-ti" data-adec="' + k + '" title="Tap to add, or drag onto the floor">' + Floor.imgTag(d.src, false) + '<span>' + esc(d.name) + (d.use ? '<em class="u">items can sit on it</em>' : '') + '</span></div>'; }).join('') + '</div>' +
+        '<div class="row"><button class="btn line" data-adecreset="1">Put this room\'s decor back the way it started</button></div></details>';
+    }
+    return h;
+  }
+  function barHtml() {
+    var s = sel ? get(sel) : null, d = isDec(sel);
+    var b = '<div class="arr-bar" id="arrBar">';
+    if (s && d) b += '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(decor)</span></b>' +
+      '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
+      '<button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
+      '<button class="btn ' + (s.use ? 'green' : 'line') + '" data-ause="1">' + (s.use ? '✓ Items can sit on it' : 'Let items sit on it') + '</button>' +
+      '<button class="btn red" data-adecdel="1">Remove</button>';
+    else if (s) b += '<b class="arr-name">#' + esc(s.id === '_chest' ? 'chest' : s.id) + ' ' + esc(s.name) + '</b>' +
+      '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
+      '<button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      (s.id !== '_chest' ? '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' : '') +
+      (s.shelf && !unit ? '<button class="btn navy" data-aunit="' + s.id + '">Open shelves</button>' : '') +
+      (s.dsp ? '<button class="btn gold" data-adsp="' + s.id + '">' + (s.dsp.f === 'own' ? 'Change its shelves' : 'Change grid or frame') + '</button>' : (s.shelf && !s.spots ? '<button class="btn gold" data-aown="' + s.id + '">📚 Fill its shelves</button>' : '')) +
+      (s.id !== '_chest' && !s.dsp ? '<button class="btn gold" data-acut="' + s.id + '">' + (s.cut ? 'Redo cutout' : 'Make cutout') + '</button>' : '') +
+      (s.on ? '<span class="small">Sitting on decor</span>' : '') +
+      '<button class="btn red" data-aoff="' + s.id + '">Off the floor</button>';
+    else b += '<span class="small">Tap a piece to select it (items or decor). Tap a piece in the tray below (or drag it) to put it on the ' + (unit ? 'shelves' : 'floor') + '.</span>';
+    return b + '<span class="arr-status" id="arrStatus">' + esc(status) + '</span></div>';
+  }
+  function draw() { $('main').innerHTML = view(); wire(); }
+
+  function selectPiece(id) {
+    sel = id;
+    document.querySelectorAll('#arrStage [data-ap]').forEach(function (x) {
+      var on = x.dataset.ap === id; x.classList.toggle('sel', on);
+      x.querySelectorAll(':scope>.h-rot,:scope>.h-size').forEach(function (h) { h.remove(); });
+      if (on) x.insertAdjacentHTML('beforeend', handles());
+    });
+    var b = $('arrBar'); if (b) b.outerHTML = barHtml();
+  }
+
+  /* ---------- saving ---------- */
+  function setStatus(t) { status = t; var el = $('arrStatus'); if (el) el.textContent = t; }
+  function save(i) {
+    if (isDec('dc:' + i.id) && decOf('dc:' + i.id) === i) return saveDec();
+    var p = { itemId: i.id, host: i.host, x: i.px, y: i.py, h: i.ph, rot: i.rot || 0, flip: !!i.flip, z: i.pz || 0, on: i.on || '' };
+    setStatus('Saving…');
+    return call('place', p).then(function () { setStatus('Saved ✓'); }).catch(function (e) { setStatus(''); alertBox(e.message); });
+  }
+  function saveDec(moved) {
+    setStatus('Saving…');
+    var f = floor;
+    return call('saveDecor', { floor: f, list: decList(), moved: moved || [] }).then(function () { setStatus('Saved ✓'); A.flat = A.flat || {}; A.flat[f] = null; flatSoon(f); }).catch(function (e) { setStatus(''); alertBox(e.message); });
+  }
+  function setPos(i, o) {
+    Object.keys(o).forEach(function (k) { i[k] = o[k]; });
+    if (i.id === '_chest') { A.chestPos = { host: i.host, px: i.px, py: i.py, ph: i.ph, rot: i.rot, flip: i.flip, pz: i.pz }; }
+  }
+  function defaultH(i) {
+    if (unit) return 22;
+    if (i.id === '_chest') return 18;
+    var hIn = Number(i.h) || 0;
+    if (hIn) return Math.max(5, Math.min(70, hIn / 110 * 100)); // the floor is roughly 9 feet tall
+    return i.shelf ? 45 : 30;
+  }
+  function addTo(id, x, y) {
+    var i = get(id); if (!i) return;
+    var top = allZ().reduce(function (m, z) { return Math.max(m, z); }, 0);
+    setPos(i, { host: host(), px: x, py: y, ph: defaultH(i), rot: 0, flip: false, pz: top + 1, on: '' });
+    sel = id; save(i).then(draw); draw();
+  }
+  function addDecor(k, x, y) {
+    var d = Decor.set()[k]; if (!d) return;
+    var p = { id: Decor.newId(), src: d.src, px: x, py: y, ph: d.ph || 25, rot: 0, flip: false, pz: -1, use: !!d.use, surf: d.surf || 10 };
+    decList().push(p); sel = 'dc:' + p.id; A._decOpen = true; saveDec(); draw();
+  }
+
+  /* ---------- items sitting on decor ---------- */
+  function elRect(id) { var el = document.querySelector('#arrStage [data-ap="' + id + '"]'); return el ? el.getBoundingClientRect() : null; }
+  // After an item is dropped on the floor: if its foot lands on a usable decor piece, it snaps onto that piece's top.
+  function snapOnto(i) {
+    if (unit || isDec(i.id) || i.id === '_chest') return;
+    var r = elRect(i.id), st = stageRect(); if (!r) return;
+    var footX = r.left + r.width / 2, footY = r.bottom, hit = null;
+    decList().filter(function (d) { return d.use; }).sort(function (a, b) { return (b.pz || 0) - (a.pz || 0); }).forEach(function (d) {
+      if (hit) return; var dr = elRect('dc:' + d.id); if (!dr) return;
+      var top = dr.top + dr.height * (d.surf || 10) / 100;
+      if (footX > dr.left && footX < dr.right && footY > dr.top - dr.height * 0.15 && footY < dr.bottom) hit = { d: d, y: top };
+    });
+    if (hit) { setPos(i, { on: hit.d.id, py: +(i.py + (hit.y - footY) / st.height * 100).toFixed(2), pz: Math.max(i.pz || 0, (hit.d.pz || 0) + 1) }); }
+    else if (i.on) setPos(i, { on: '' });
+  }
+  function riders(d) { return A.items.filter(function (x) { return x.on === d.id && x.host === 'F:' + floor; }); }
+
+  /* ---------- pointer handling ---------- */
+  function stageRect() { return $('arrStage').getBoundingClientRect(); }
+  function wire() {
+    var st = $('arrStage'); if (!st) return;
+    st.onpointerdown = function (e) {
+      var hnd = e.target.closest('[data-h]'), el = e.target.closest('[data-ap]');
+      if (!el || el.classList.contains('kid')) { if (sel) selectPiece(''); return; }
+      var id = el.dataset.ap, i = get(id); if (!i) return;
+      e.preventDefault();
+      if (sel !== id) selectPiece(id);
+      var r = stageRect(), pr = el.getBoundingClientRect(), cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2;
+      drag = { id: id, mode: hnd ? hnd.dataset.h : 'move', sx: e.clientX, sy: e.clientY, px: i.px, py: i.py, ph: i.ph, rot: i.rot || 0, r: r, cx: cx, cy: cy,
+        d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, el: el, moved: false,
+        rid: isDec(id) ? riders(i).map(function (x) { return { i: x, px: x.px, py: x.py, el: document.querySelector('#arrStage [data-ap="' + x.id + '"]') }; }) : [] };
+      try { st.setPointerCapture(e.pointerId); } catch (x) {}
+    };
+    st.onpointermove = function (e) {
+      if (!drag) return;
+      var i = get(drag.id), d = drag, dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+      if (d.mode === 'move') {
+        var kk = K(), mx = dx / d.r.width * 100 * kk, my = dy / d.r.height * 100;
+        setPos(i, { px: +(d.px + mx).toFixed(2), py: +(d.py + my).toFixed(2) });
+        d.rid.forEach(function (r) { setPos(r.i, { px: +(r.px + mx).toFixed(2), py: +(r.py + my).toFixed(2) }); if (r.el) r.el.setAttribute('style', Floor.posStyle(r.i, 0, K())); });
+      }
+      else if (d.mode === 'size') setPos(i, { ph: +Math.max(1, d.ph * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / d.d0).toFixed(2) });
+      else if (d.mode === 'rot') {
+        var a = Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180 / Math.PI + 90;
+        if (!e.shiftKey) { var sn = Math.round(a / 45) * 45; if (Math.abs(a - sn) < 5) a = sn; }
+        a = ((a % 360) + 540) % 360 - 180; setPos(i, { rot: +a.toFixed(1) });
+      }
+      d.el.setAttribute('style', Floor.posStyle(i, 0, K()));
+    };
+    var end = function () {
+      if (!drag) return;
+      var d = drag, i = get(d.id); drag = null;
+      if (!d.moved) return;
+      if (isDec(d.id)) saveDec(d.rid.map(function (r) { return { id: r.i.id, px: r.i.px, py: r.i.py }; }));
+      else { if (d.mode === 'move') { snapOnto(i); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) b.outerHTML = barHtml(); }
+      var rb = document.querySelector('[data-arot0]'); if (rb) rb.textContent = Math.round(i.rot || 0) + '° · Level';
+    };
+    st.onpointerup = end; st.onpointercancel = end;
+    st.ondblclick = function (e) { var el = e.target.closest('[data-ap]'); var i = el && get(el.dataset.ap); if (i && i.shelf && !unit) { unit = i.id; sel = ''; draw(); } };
+    // trays: tap to add in the middle, or drag onto the stage
+    document.querySelectorAll('.arr-ti').forEach(function (t) {
+      t.onpointerdown = function (e) {
+        e.preventDefault();
+        var id = t.dataset.at, dk = t.dataset.adec, sx = e.clientX, sy = e.clientY, gh = null;
+        var mv = function (ev) {
+          if (!gh && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) { gh = document.createElement('div'); gh.className = 'arr-ghost'; var im = t.querySelector('img'); if (im) gh.appendChild(im.cloneNode()); document.body.appendChild(gh); }
+          if (gh) { gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; }
+        };
+        var up = function (ev) {
+          removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+          if (gh) gh.remove();
+          var r = stageRect(), go = function (x, y) { x = x * K(); if (dk !== undefined) addDecor(+dk, x, y); else addTo(id, x, y); };
+          if (!gh) { var pan = $('arrPan'), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50; go(Math.min(90, Math.max(10, vx)), unit ? 50 : 55); }
+          else if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) {
+            go((ev.clientX - r.left) / r.width * 100, (ev.clientY - r.top) / r.height * 100);
+            if (dk === undefined) setTimeout(function () { var i = get(id); if (i && !unit) { snapOnto(i); save(i).then(draw); } }, 60);
+          }
+        };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up);
+      };
+    });
+    if (unit) { var bg = $('arrBg'); var fit = function () { st.style.width = bg.offsetWidth + 'px'; }; if (bg.complete) fit(); else bg.onload = fit; }
+    var ds = document.querySelector('.arr-decset'); if (ds) ds.ontoggle = function () { A._decOpen = ds.open; };
+  }
+
+  /* ---------- buttons ---------- */
+  function click(d) {
+    var i = sel ? get(sel) : null;
+    if (d.afloor) { floor = d.afloor; unit = ''; sel = ''; status = ''; draw(); return true; }
+    if (d.aback) { unit = ''; sel = ''; draw(); return true; }
+    if (d.aunit) { unit = d.aunit; sel = ''; draw(); return true; }
+    if (d.aflip && i) { setPos(i, { flip: !i.flip }); save(i); draw(); return true; }
+    if (d.az && i) {
+      var L = allZ(), me = i.pz || 0, k = L.indexOf(me); if (k >= 0) L.splice(k, 1);
+      setPos(i, { pz: Number(d.az) > 0 ? (L.length ? Math.max.apply(null, L) + 1 : 1) : (L.length ? Math.min.apply(null, L) - 1 : 0) });
+      save(i); draw(); return true;
+    }
+    if (d.arot0 && i) { setPos(i, { rot: 0 }); save(i); draw(); return true; }
+    if (d.ause && i && isDec(sel)) { i.use = !i.use; if (!i.use) riders(i).forEach(function (x) { x.on = ''; save(x); }); saveDec(); draw(); return true; }
+    if (d.adecdel && i && isDec(sel)) {
+      var L2 = decList(); L2.splice(L2.indexOf(i), 1); riders(i).forEach(function (x) { x.on = ''; }); sel = ''; saveDec(); draw(); return true;
+    }
+    if (d.adecreset) {
+      if (!confirm('Put the plants, platforms, stools, rugs and shelves in this room back the way they started? Items stay where they are.')) return true;
+      setStatus('Saving…'); call('resetDecor', { floor: floor }).then(function () { A.decor[floor] = Decor.defaults(floor); if (A.flat) A.flat[floor] = null; A.items.forEach(function (x) { if (x.host === 'F:' + floor) x.on = ''; }); sel = ''; status = 'Saved ✓'; draw(); if (nOf() > 1) flatSoon(floor); }).catch(function (e) { alertBox(e.message); });
+      return true;
+    }
+    if (d.astr && i) { straighten(i); return true; }
+    if (d.awid) { setWidth(nOf() + Number(d.awid)); return true; }
+    if (d.adsp) { Build.open({ display: d.adsp }); return true; }
+    if (d.adspnew) { Build.open({ floor: floor }); return true; }
+    if (d.aown) { Build.open({ unit: d.aown }); return true; }
+    if (d.aoff) {
+      var it = get(d.aoff); setStatus('Saving…');
+      call('unplace', { itemId: d.aoff }).then(function () { if (d.aoff === '_chest') A.chestPos = null; else { it.host = ''; it.on = ''; } sel = ''; status = 'Saved ✓'; draw(); }).catch(function (e) { alertBox(e.message); });
+      return true;
+    }
+    if (d.acut) { Cutout.open(d.acut, function (url) { var x = itemOf(d.acut); if (x) x.cut = url; if (tab === 'floors') draw(); else render(); }); return true; }
+    return false;
+  }
+  // Room width: + adds one more stretch of plain wall in the middle; everything to its right moves over.
+  function setWidth(n) {
+    var sl = Sale.slice(floor), w = sl[1] - sl[0], old = nOf(); n = Math.max(1, Math.min(Sale.MAXW, n)); if (n === old) return;
+    var cut = sl[1] + (old - 1) * w - 0.001, shift = (n - old) * w;
+    if (n < old) { var lo = sl[1] + (n - 1) * w, hi = sl[1] + (old - 1) * w, busy = decList().filter(function (p) { return p.px > lo && p.px < hi; });
+      if (busy.length) return alertBox('Move the decor out of the last section first (like the ' + decName(busy[0]).toLowerCase() + ').'); }
+    var list = decList().map(function (p) { var o = {}; for (var q in p) o[q] = p[q]; if (o.px >= cut) o.px = Math.round((o.px + shift) * 100) / 100; return o; });
+    setStatus('Saving…'); var f = floor;
+    call('setWidth', { floor: f, n: n, list: list }).then(function () { return reload(); }).then(function () { setStatus('Saved ✓'); sel = ''; draw(); flatSoon(f); }).catch(function (e) { setStatus(''); alertBox(e.message); });
+  }
+  // One picture per room for phones: the backdrop and decor flattened into a single JPG, saved after changes settle.
+  function flatSoon(f) { clearTimeout(flatT); flatMsg = 'Updating the phone picture…'; var m = $('arrFlat'); if (m) m.textContent = flatMsg; flatT = setTimeout(function () { flatten(f); }, 2500); }
+  function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
+  function flatten(f) {
+    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = (A.decor && Array.isArray(A.decor[f]) ? A.decor[f] : Decor.list(f, null)).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+    var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
+    var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
+    Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(p.src); }))).then(function (ims) {
+      var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), bg = ims[0], bw = bg.naturalWidth, bh = bg.naturalHeight;
+      var parts = [[0, 0, sl[0]]], x = sl[0]; for (var i = 0; i < n; i++) { parts.push([x, sl[0], sl[1]]); x += sl[1] - sl[0]; } parts.push([x, sl[1], 100]);
+      parts.forEach(function (p) { g.drawImage(bg, p[1] / 100 * bw, 0, (p[2] - p[1]) / 100 * bw, bh, p[0] / T * W, 0, (p[2] - p[1]) / T * W + 1, H); });
+      list.forEach(function (p, j) {
+        var im = ims[j + 1], h = p.ph / 100 * H, w = h * im.naturalWidth / im.naturalHeight;
+        g.save(); g.translate(p.px / k / 100 * W, p.py / 100 * H); g.rotate((p.rot || 0) * Math.PI / 180); if (p.flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore();
+      });
+      var data = c.toDataURL('image/jpeg', 0.84);
+      return call('upload', { images: [{ name: 'room-' + f + '.jpg', data: data }] }).then(function (u) { return call('setFlat', { floor: f, url: u.urls[0], sig: n + ':' + list.length }).then(function () { A.flat = A.flat || {}; A.flat[f] = { url: u.urls[0] }; }); });
+    }).then(function () { flatMsg = 'Phone picture updated ✓'; }).catch(function () { flatMsg = 'Phones show the pieces one by one for this room (a picture could not be flattened).'; })
+      .then(function () { var m = $('arrFlat'); if (m && f === floor) m.textContent = flatMsg; });
+  }
+  // Straighten the selected piece's picture (its cutout if it has one, otherwise its main photo).
+  function straighten(i) {
+    var dec = isDec(sel), src = dec ? i.src : (i.cut || i.photos[0]), isCut = dec || !!i.cut;
+    if (!src) return alertBox('This piece has no picture yet.');
+    Straighten.open(src, function (data) {
+      setStatus('Saving…');
+      call('upload', { images: [{ name: (dec ? 'decor-' : 'straight-' + i.id) + (data.indexOf('image/jpeg') > 0 ? '.jpg' : data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] }).then(function (u) {
+        var url = u.urls[0];
+        if (dec) { i.src = url; return saveDec(); }
+        if (isCut) { i.cut = url; return call('updateItem', { id: i.id, cut: url }); }
+        var ph = i.photos.slice(); ph[0] = url; i.photos = ph; return call('updateItem', { id: i.id, photos: ph });
+      }).then(function () { setStatus('Saved ✓'); draw(); }).catch(function (e) { setStatus(''); alertBox(e.message); });
+    }, { title: dec ? decName(i) : '#' + i.id + ' ' + i.name, cut: isCut });
+  }
+  function openFor(id) { var i = itemOf(id); if (!i) return; floor = Sale.floorOf(i.room) || floor; unit = i.host && i.host.indexOf('F:') !== 0 ? i.host : ''; sel = i.host ? id : ''; }
+  function setFloor(k) { if (Sale.floorInfo(k)) { floor = k; unit = ''; sel = ''; } }
+  function openUnit(id) { var i = itemOf(id); if (!i) return; floor = Sale.floorOf(i.room) || floor; unit = id; sel = ''; }
+  return { view: view, wire: wire, draw: draw, click: click, openFor: openFor, setFloor: setFloor, openUnit: openUnit, floor: function () { return floor; } };
+})();

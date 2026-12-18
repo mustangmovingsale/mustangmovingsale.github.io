@@ -1,0 +1,326 @@
+/* Sales-floor pop-ups, item pages, collections, treasure chest and extras.
+   Build plan rules 61-88. Uses globals from index.html: V, room, render, load, itemById,
+   bundle, myFavs, toggleFav, grabDlg, offerDlg, stateText, esc, dollars. */
+var Rooms = (function () {
+  var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var popEl = null, focusId = '', lists = {}, seenChest = false;
+  var CHEST_SVG = '<img class="chestico" src="img/chest-closed.png" alt="">';
+
+  function stCls(s) { return s === 'Offers open' ? 'Offers' : s; }
+  function pill(s) { return '<span class="pill p-' + stCls(s) + '">' + esc(s === 'Offers open' ? 'Offers in' : s) + '</span>'; }
+  function priceTxt(i) { return i.lotOnly ? 'Whole lot only' : (i.price ? dollars(i.price) : 'Make an offer'); }
+  function thumb(i) { return i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
+  function items() { return V ? V.items : []; }
+  function boxes() { return items().filter(function (i) { return i.kind === 'box'; }); }
+  function chestRoom() { var b = boxes(); return b.length ? b[0].room : ''; }
+  function chestFloor() { var r = chestRoom(); return r ? Sale.floorOf(r) : ''; }
+  function onUnit(uid) { return items().filter(function (i) { return i.host === uid && i.kind === 'item'; }); }
+  function takeFocus() { var f = focusId; focusId = ''; return f; }
+
+  /* ---------- recently viewed (rule 79) ---------- */
+  function recent() { try { return JSON.parse(localStorage.getItem('ms_recent') || '[]'); } catch (e) { return []; } }
+  function addRecent(id) { var r = recent().filter(function (x) { return x !== id; }); r.unshift(id); try { localStorage.setItem('ms_recent', JSON.stringify(r.slice(0, 12))); } catch (e) {} }
+
+  /* ---------- after every render ---------- */
+  function decorate() {
+    if (!V) return;
+    // "Just sold" ribbon (rule 75)
+    var rb = document.getElementById('ribbon');
+    if (V.justSold && V.justSold.length) {
+      rb.hidden = false;
+      rb.innerHTML = '<span class="lbl">Just sold</span><span class="run">' + V.justSold.map(function (n) { return '<span>✨ ' + esc(n) + ' found a new home</span>'; }).join('') + '</span>';
+    } else rb.hidden = true;
+    // Treasure chest tile on the room grid (rule 83)
+    var bx = boxes().filter(function (b) { return b.status !== 'Sold'; });
+    var mc = document.getElementById('mapChest'); if (mc) mc.hidden = !bx.length;
+    if (bx.length) {
+      var g = document.getElementById('rooms');
+      g.insertAdjacentHTML('afterbegin', '<button class="roomtile chest" data-chest="1"><b>🧰 Treasure chest</b><span>' + bx.length + ' treasure box' + (bx.length > 1 ? 'es' : '') + '</span></button>');
+    }
+    // Treasure chest card on its room's sales floor (rules 82-83)
+    var host = document.getElementById('sfChest');
+    host.innerHTML = room && room === chestFloor() && bx.length ? '<button class="chestcard" data-chest="1">' + CHEST_SVG + '<span><b>The treasure chest</b><span>' + bx.length + ' treasure box' + (bx.length > 1 ? 'es' : '') + ' of collections sold as a whole. Tap to open.</span></span></button>' : '';
+    // Recently viewed (rule 79)
+    var rv = recent().map(itemById).filter(Boolean);
+    var rh = document.getElementById('recent');
+    rh.hidden = !rv.length;
+    if (rv.length) rh.innerHTML = '<h3 style="font-size:18px;margin:0 0 8px">Recently viewed</h3><div class="strip">' + rv.map(miniHtml).join('') + '</div>';
+  }
+
+  function miniHtml(i) {
+    return '<button class="mini" data-item="' + i.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + priceTxt(i) + ' ' + pill(i.status) + (i.isNew ? ' <span class="pill p-New">New</span>' : '') + '</small></span></button>';
+  }
+
+  /* ---------- preview hang tag for a piece on a sales floor (rule 70) ---------- */
+  function showPop(id, anchor) {
+    closePop();
+    var i = itemById(id); if (!i || !anchor) return;
+    popEl = document.createElement('div'); popEl.className = 'sf-pop';
+    popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<img alt="">') +
+      '<div class="in"><h4>' + esc(i.name) + '</h4><div><b>' + priceTxt(i) + '</b> ' + pill(i.status) + '</div>' +
+      (i.size ? '<div style="font-size:14px;font-weight:600">📏 ' + esc(i.size) + '</div>' : '') +
+      (i.favs >= 2 ? '<div style="color:var(--red);font-weight:700;font-size:14px">♥ ' + i.favs + ' people love this</div>' : '') +
+      '<button class="btn navy" data-item="' + i.id + '">See more</button></div>';
+    document.body.appendChild(popEl);
+    if (innerWidth <= 760) return;
+    var r = anchor.getBoundingClientRect(), pw = popEl.offsetWidth, ph = popEl.offsetHeight;
+    var left = r.right + 8, top = r.top + r.height / 2 - ph / 2;
+    if (left + pw > innerWidth - 8) left = r.left - pw - 8;
+    popEl.style.left = Math.max(8, left) + 'px'; popEl.style.top = Math.max(8, Math.min(top, innerHeight - ph - 8)) + 'px';
+  }
+  function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+
+  /* ---------- open a room centered on an item (rule 64) ---------- */
+  function openAt(id) {
+    var i = itemById(id); if (!i) return;
+    if (dlgOpen()) document.getElementById('sheet').close();
+    var d0 = document.getElementById('dlg'); if (d0.open) d0.close();
+    Floor.closeUnit(); closePop();
+    if (i.kind === 'box') { openBox(id, true); return; }
+    var f = Sale.floorOf(i.room);
+    if (!f || !i.host) { if (f) { goRoom(f); } openItem(id); return; }
+    focusId = id; goRoom(f);
+  }
+  function dlgOpen() { var s = document.getElementById('sheet'); return s && s.open; }
+
+  /* ---------- full item page (rules 62, 65, 72-74, 77, 80) ---------- */
+  var cur = null, vi = 0;
+  function openItem(id) {
+    var i = itemById(id); if (!i) return;
+    if (i.kind === 'box') { openBox(id); return; }
+    closePop(); cur = i; vi = 0; addRecent(id); drawItem();
+    var s = document.getElementById('sheet'); if (!s.open) s.showModal();
+  }
+  function views(i) {
+    var v = i.photos.map(function (u, k) { return { u: u, l: i.labels[k] || (k ? 'Photo ' + (k + 1) : 'Front') }; });
+    return v.length ? v : [{ u: '', l: 'Photo coming soon' }];
+  }
+  function drawItem() {
+    var i = cur, v = views(i), sold = i.status === 'Sold', pend = i.status === 'Pending', inB = bundle.indexOf(i.id) >= 0;
+    var cv = v[vi];
+    var main = cv.u ? '<img src="' + esc(cv.u) + '" alt="' + esc(i.name + ', ' + cv.l) + '">' : '<div class="phc"><span style="font-size:34px">📷</span>Photo coming soon</div>';
+    var thumbs = v.length > 1 ? '<div class="thumbs">' + v.map(function (x, k) { return '<button class="th' + (k === vi ? ' on' : '') + '" data-vi="' + k + '">' + (x.u ? '<img src="' + esc(x.u) + '" alt="">' : '') + esc(x.l) + '</button>'; }).join('') + '</div>' : '';
+    // Peek inside / lights on-off quick switches (rules 72, 74)
+    var quick = v.map(function (x, k) { return /light|lit|door|open|inside/i.test(x.l) && k !== vi ? '<button data-vi="' + k + '">' + (/light|lit/i.test(x.l) ? '💡 ' : '🚪 ') + esc(x.l) + '</button>' : ''; }).join('');
+    var nearby = '';
+    var unit = i.host && i.host.indexOf('F:') !== 0 ? itemById(i.host) : null;
+    if (unit) {
+      var sib = onUnit(unit.id).filter(function (x) { return x.id !== i.id; })
+        .sort(function (a, b) { return (Math.hypot(a.px - i.px, a.py - i.py)) - (Math.hypot(b.px - i.px, b.py - i.py)); }).slice(0, 8);
+      if (sib.length) nearby = '<div class="row"><h4>Nearby on the ' + esc(unit.name) + '</h4><div class="strip">' + sib.map(miniHtml).join('') + '</div></div>';
+    }
+    var col = '';
+    if (i.collection) {
+      var ci = items().filter(function (x) { return x.collection === i.collection && x.kind === 'item'; });
+      if (ci.length > 1) col = '<div class="row"><h4>More from this collection: ' + esc(i.collection) + ' (' + ci.length + ')</h4><div class="strip">' +
+        ci.map(function (x) { return miniHtml(x).replace('class="mini"', 'class="mini' + (x.id === i.id ? ' cur' : '') + '"'); }).join('') +
+        '</div><button class="btn line" style="margin-top:6px" data-coll="' + esc(i.collection) + '">See the whole collection</button></div>';
+    }
+    document.getElementById('sheetBody').innerHTML =
+      '<button class="x2" aria-label="Close" data-shx="1">✕</button>' +
+      '<div class="gal"><div class="main" id="mainPh">' + main + (cv.u ? '<button class="fsv-open" data-full="1" aria-label="See this photo full screen">⛶ Full screen</button>' : '') + (v.length > 1 ? '<button class="nav l" data-vstep="-1" aria-label="Previous photo">‹</button><button class="nav r" data-vstep="1" aria-label="Next photo">›</button>' : '') + '</div>' + thumbs +
+      (quick ? '<div class="quick">' + quick + '</div>' : '') + '</div>' +
+      '<div class="info"><h2>' + esc(i.name) + '</h2><div><span class="price' + (i.price ? '' : ' offer') + '">' + priceTxt(i) + '</span> ' + pill(i.status) + (i.isNew ? ' <span class="pill p-New">New this week</span>' : '') + '</div>' +
+      '<div class="where">Item #' + esc(i.id) + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + (i.collection ? ' · ' + esc(i.collection) : '') + '</div>' +
+      (i.size ? '<div class="size">📏 Size: ' + esc(i.size) + '</div>' : '') +
+      (i.favs >= 1 ? '<div style="color:var(--red);font-weight:700">♥ ' + i.favs + (i.favs === 1 ? ' person loves' : ' people love') + ' this</div>' : '') +
+      (i.quote ? '<p class="quote">“' + esc(i.quote) + '”</p>' : '') +
+      (i.details ? '<p style="margin:0;white-space:pre-wrap">' + esc(i.details) + '</p>' : '') +
+      (i.story ? '<div class="story">' + esc(i.story) + '</div>' : '') +
+      stateText(i) +
+      lotLine(i) +
+      '<div class="acts">' + (sold ? '<div class="ok">This one has found a new home.</div>' : i.lotOnly ? '' :
+        (i.price && !pend ? '<button class="btn navy" data-grab="' + i.id + '">Grab It at ' + dollars(i.price) + '</button>' : '') +
+        '<button class="btn gold" data-offer="' + i.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer') + '</button>' +
+        '<button class="btn ' + (inB ? 'green' : 'line') + '" data-bundle="' + i.id + '">' + (inB ? 'In bundle ✓' : 'Add to bundle') + '</button>') +
+      '<button class="btn line" style="color:var(--red);border-color:var(--red)" data-fav="' + i.id + '">' + (myFavs[i.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>' +
+      (i.host ? '<button class="btn line" data-at="' + i.id + '">' + (unit ? 'See it on the shelves' : 'See it in the room') + '</button>' : '') + '</div>' +
+      nearby + col + '</div>';
+  }
+
+  // Add a lot (Part 4): pieces that belong to a lot. Lot-only pieces can't be bought one at a time.
+  function lotLine(i) {
+    var L = i.lot ? itemById(i.lot) : null; if (!L) return '';
+    if (i.lotOnly) return '<div class="story">This piece is sold only with the whole lot: <b>' + esc(L.name) + '</b>' + (L.price ? ' (' + dollars(L.price) + ')' : '') + '.<br><button class="btn gold" style="margin-top:8px" data-box="' + L.id + '">See the whole lot</button></div>';
+    return L.status === 'Sold' ? '' : '<div class="story">Want them all? This piece is also part of the lot <b>' + esc(L.name) + '</b>' + (L.price ? ' (' + dollars(L.price) + ' for everything)' : '') + '. <button class="btn line" style="margin-top:8px" data-box="' + L.id + '">See the whole lot</button></div>';
+  }
+  /* ---------- whole collection (rule 80) ---------- */
+  function openCollection(name) {
+    var ci = items().filter(function (x) { return x.collection === name && x.kind === 'item'; });
+    var open = ci.filter(function (x) { return x.status !== 'Sold'; });
+    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1"><h2>' + esc(name) + '</h2>' +
+      '<div class="where">' + ci.length + ' pieces · ' + open.length + ' still available · buy one at a time or the whole collection</div>' +
+      '<div class="dlist on" style="padding:0">' + ci.map(miniHtml).join('') + '</div>' +
+      (open.length > 1 ? '<button class="btn gold" data-colloffer="' + esc(name) + '">Make one offer for the whole collection (' + open.length + ' pieces)</button>' : '') + '</div>';
+    var s = document.getElementById('sheet'); if (!s.open) s.showModal();
+  }
+
+  /* ---------- treasure chest (rules 82-88) ---------- */
+  function openChest() {
+    var bx = boxes();
+    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1">' +
+      '<div style="display:flex;gap:14px;align-items:center">' + CHEST_SVG + '<div><h2>The treasure chest</h2><div class="where">Collections sold only as a whole. Pick one to open it.</div></div></div>' +
+      '<div class="boxes">' + bx.map(function (b) {
+        return '<button class="boxrow" data-box="' + b.id + '">' + thumb(b) + '<span style="flex:1"><b>' + esc(b.name) + '</b>' +
+          (b.boxCount ? b.boxCount.toLocaleString() + ' pieces · ' : '') + priceTxt(b) + ' ' + pill(b.status) + '</span><span style="font-size:22px">›</span></button>';
+      }).join('') + '</div></div>';
+    var s = document.getElementById('sheet'); if (!s.open) s.showModal();
+  }
+  function openBox(id, skipAnim) {
+    var b = itemById(id); if (!b) return;
+    addRecent(id);
+    var go = function () { drawBox(b); var s = document.getElementById('sheet'); if (!s.open) s.showModal(); };
+    var key = 'ms_opened_' + id;
+    if (skipAnim || REDUCED || sessionStorage.getItem(key)) { go(); return; }
+    sessionStorage.setItem(key, '1');
+    var s = document.getElementById('sheet'); if (s.open) s.close();
+    var a = document.getElementById('openAnim');
+    var pics = b.photos.slice(0, 5), k = 0;
+    a.querySelector('.sparks').innerHTML = (pics.length ? pics : ['', '', '', '', '']).map(function (p) {
+      var ang = -150 + (k++) * 30, dx = Math.round(Math.cos(ang * Math.PI / 180) * 150), dy = Math.round(Math.sin(ang * Math.PI / 180) * 120) - 40;
+      return '<i class="spark" style="--dx:' + dx + 'px;--dy:' + dy + 'px;--r:' + (k * 9 - 20) + 'deg;' + (p ? 'background-image:url(' + p + ')' : 'background:#FFE7A0') + '"></i>';
+    }).join('');
+    a.querySelector('.lbl2').textContent = b.name;
+    a.classList.add('on'); a.classList.remove('go');
+    var done = false, finish = function () { if (done) return; done = true; a.classList.remove('on', 'go'); go(); };
+    a.onclick = finish;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { a.classList.add('go'); }); });
+    setTimeout(finish, 1600);
+  }
+  function drawBox(b) {
+    var sold = b.status === 'Sold', pend = b.status === 'Pending', v = views(b);
+    cur = b; vi = 0;
+    var gal = b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
+    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1">' +
+      '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
+      '<div class="where">Treasure box #' + esc(b.id) + ' · ' + esc(b.roomName) + ' · sold only as a whole' + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
+      (b.boxNote ? '<div class="story" style="font-style:normal">' + esc(b.boxNote) + '</div>' : '') +
+      (b.quote ? '<p class="quote">“' + esc(b.quote) + '”</p>' : '') + gal +
+      (b.boxLink ? '<a class="btn navy" style="text-align:center;text-decoration:none;display:block" href="' + esc(b.boxLink) + '" target="_blank" rel="noopener">Browse every piece with pictures (opens the full catalog)</a>' : '') +
+      (b.boxList ? '<div class="listbox"><div class="lh"><input id="boxQ" placeholder="Search this lot (title, series, publisher…)" aria-label="Search this lot"><span id="boxN" style="font-weight:600;font-size:14px"></span></div><div class="ltable" id="boxT">Loading the list…</div><div class="more" id="boxMore"></div></div>' : '') +
+      stateText(b) +
+      '<div class="acts">' + (sold ? '<div class="ok">This treasure box has found a new home.</div>' :
+        (b.price && !pend ? '<button class="btn navy" data-grab="' + b.id + '">Grab the whole lot at ' + dollars(b.price) + '</button>' : '') +
+        '<button class="btn gold" data-offer="' + b.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer for the whole lot') + '</button>') +
+      '<button class="btn line" style="color:var(--red);border-color:var(--red)" data-fav="' + b.id + '">' + (myFavs[b.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>' +
+      '<button class="btn line" data-chest="1">← Back to the treasure chest</button></div></div>';
+    if (b.boxList) loadList(b).then(function (L) { boxTable(L, ''); var q = document.getElementById('boxQ'); if (q) { q.oninput = function () { boxTable(L, q.value); }; if (pendingQ) { q.value = pendingQ; pendingQ = ''; boxTable(L, q.value); } } });
+  }
+  var shown = 100, pendingQ = '';
+  function boxTable(L, q) {
+    var t = document.getElementById('boxT'); if (!t) return;
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var rows = words.length ? L.rows.filter(function (r) { var s = r.join(' ').toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); }) : L.rows;
+    if (!t.dataset.q || t.dataset.q !== q) shown = 100; t.dataset.q = q;
+    var keep = L.head.map(function (h, k) { return /^(series|issue|title|variant|publisher|year|notes)$/i.test(h) ? k : -1; }).filter(function (k) { return k >= 0; });
+    t.innerHTML = '<table><thead><tr>' + keep.map(function (k) { return '<th>' + esc(L.head[k]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.slice(0, shown).map(function (r) { return '<tr' + (words.length ? ' class="hit"' : '') + '>' + keep.map(function (k) { return '<td>' + esc(r[k] || '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    document.getElementById('boxN').textContent = (words.length ? rows.length.toLocaleString() + ' match' + (rows.length === 1 ? '' : 'es') : rows.length.toLocaleString() + ' pieces');
+    var m = document.getElementById('boxMore');
+    m.innerHTML = rows.length > shown ? '<button class="btn line" id="moreBtn">Show more (' + (rows.length - shown).toLocaleString() + ' left)</button>' : '';
+    var mb = document.getElementById('moreBtn'); if (mb) mb.onclick = function () { shown += 200; boxTable(L, q); };
+  }
+  function parseCsv(txt) {
+    var rows = [], row = [], f = '', q = false;
+    for (var k = 0; k < txt.length; k++) {
+      var c = txt[k];
+      if (q) { if (c === '"') { if (txt[k + 1] === '"') { f += '"'; k++; } else q = false; } else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && txt[k + 1] === '\n') k++; row.push(f); f = ''; if (row.length > 1 || row[0]) rows.push(row); row = []; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return { head: rows[0] || [], rows: rows.slice(1) };
+  }
+  function loadList(b) {
+    if (lists[b.id]) return lists[b.id];
+    var get = b.boxList.indexOf('drive:') === 0 ? Api.call('boxList', { itemId: b.id }).then(function (r) { return r.text; })
+      : fetch(b.boxList).then(function (r) { if (!r.ok) throw new Error(); return r.text(); });
+    lists[b.id] = get.then(parseCsv)
+      .catch(function () { delete lists[b.id]; return { head: ['List'], rows: [['The list could not load. Please try again.']] }; });
+    return lists[b.id];
+  }
+
+  /* ---------- search (rule 64, 86) ---------- */
+  function search(q) {
+    q = String(q || '').trim(); if (!q) return;
+    var words = q.toLowerCase().split(/\s+/);
+    var hits = items().filter(function (i) {
+      if (i.kind === 'fixture') return false;
+      var s = [i.name, i.collection, i.story, i.details, i.quote, i.roomName, i.labels.join(' ')].join(' ').toLowerCase();
+      return words.every(function (w) { return s.indexOf(w) >= 0; });
+    });
+    var body = document.getElementById('sheetBody');
+    var draw = function (boxHits) {
+      body.innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
+        (hits.length || boxHits.length ? '<div class="results">' +
+          hits.map(function (i) { return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
+          boxHits.map(function (h) { return '<button class="res" data-boxq="' + h.b.id + '" data-q="' + esc(q) + '"><span class="ph2">🧰</span><span style="flex:1"><b>' + h.n.toLocaleString() + ' match' + (h.n === 1 ? '' : 'es') + ' inside the ' + esc(h.b.name) + ' treasure box</b><small>' + esc(h.ex) + '</small></span><span>›</span></button>'; }).join('') +
+          '</div>' : '<p>Nothing matched yet. Try another word, or tap "Surprise me" to wander.</p>') + '</div>';
+      var s = document.getElementById('sheet'); if (!s.open) s.showModal();
+    };
+    draw([]);
+    var bx = boxes().filter(function (b) { return b.boxList; });
+    Promise.all(bx.map(function (b) { return loadList(b).then(function (L) {
+      var m = L.rows.filter(function (r) { var s = r.join(' ').toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); });
+      return m.length ? { b: b, n: m.length, ex: m.slice(0, 3).map(function (r) { return r.slice(0, 2).join(' #'); }).join(', ') + (m.length > 3 ? '…' : '') } : null;
+    }); })).then(function (r) { r = r.filter(Boolean); if (r.length && document.getElementById('sheet').open) draw(r); });
+  }
+
+  /* ---------- surprise me (rule 78) ---------- */
+  function surprise() {
+    var pool = items().filter(function (i) { return i.status !== 'Sold' && i.kind !== 'fixture'; });
+    if (!pool.length) return;
+    openAt(pool[Math.floor(Math.random() * pool.length)].id);
+  }
+
+  /* ---------- clicks ---------- */
+  document.addEventListener('click', function (e) {
+    var p = e.target.closest('[data-sf],[data-chest]');
+    if (p && !p.matches('button')) {
+      if (p.dataset.chest) { closePop(); openChest(); return; }
+      var pi = itemById(p.dataset.sf);
+      if (pi && pi.shelf && !e.target.closest('[data-sf] [data-sf]')) { closePop(); Floor.openUnit(pi.id); }
+      else if (p.closest('.sfz')) openItem(p.dataset.sf);
+      else showPop(p.dataset.sf, p);
+      return;
+    }
+    var t = e.target.closest('button,a');
+    if (!t) { if (popEl && !e.target.closest('.sf-pop')) closePop(); return; }
+    var d = t.dataset;
+    if (d.spot) { e.stopPropagation(); openItem(d.spot); }
+    else if (d.sfzx) Floor.closeUnit();
+    else if (d.popx) closePop();
+    else if (d.item) { e.stopPropagation(); openItem(d.item); }
+    else if (d.at) openAt(d.at);
+    else if (d.chest) { closePop(); openChest(); }
+    else if (d.box) openBox(d.box);
+    else if (d.boxq) { pendingQ = d.q; openBox(d.boxq, true); }
+    else if (d.coll) openCollection(d.coll);
+    else if (d.colloffer) { var ids = items().filter(function (x) { return x.collection === d.colloffer && x.kind === 'item' && x.status !== 'Sold'; }).map(function (x) { return x.id; }); document.getElementById('sheet').close(); offerDlg(ids, 'bundle'); }
+    else if (d.vi !== undefined) { vi = +d.vi; drawItem(); }
+    else if (d.vstep) { var n = views(cur).length; vi = (vi + n + Number(d.vstep)) % n; drawItem(); }
+    else if (d.shx) document.getElementById('sheet').close();
+    else if (d.zoom) Viewer.open([{ u: d.zoom, l: 'Photo' }], 0, t.querySelector('img') ? t.querySelector('img').alt : '');
+    else if (d.surprise) surprise();
+    else if (popEl && !t.closest('.sf-pop')) closePop();
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#mainPh img') || e.target.closest('[data-full]')) { if (cur) Viewer.open(views(cur), vi, cur.name); return; }
+    var pi = e.target.closest('.sf-pop > img'); if (pi) { var b = pi.parentNode.querySelector('[data-item]'), it = b && itemById(b.dataset.item); if (it) { closePop(); Viewer.open(views(it), 0, it.name); } }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closePop(); Floor.closeUnit(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sf],[data-chest]') && !e.target.matches('button')) { e.preventDefault(); e.target.click(); }
+  });
+  document.getElementById('sfZoom').addEventListener('click', function (e) { if (e.target.id === 'sfZoom') Floor.closeUnit(); });
+  // Buttons inside the item page that change data close it first, so the existing dialogs can open.
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('#sheet [data-grab],#sheet [data-offer]'); if (t) document.getElementById('sheet').close();
+  }, true);
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('#sheet [data-bundle],#sheet [data-fav]'); if (t && cur) setTimeout(function () { var i = itemById(cur.id); if (i) { cur = i; if (i.kind === 'box') drawBox(i); else drawItem(); } }, 50);
+  });
+
+  return { chestFloor: chestFloor, takeFocus: takeFocus, decorate: decorate, openItem: openItem, openAt: openAt, search: search, surprise: surprise, openChest: openChest, parseCsv: parseCsv };
+})();
