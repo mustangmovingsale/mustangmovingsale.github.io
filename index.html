@@ -23,6 +23,7 @@ header.top{background:var(--card);border-bottom:1px solid var(--line);position:s
 .tabs button{background:none;border:0;padding:8px 10px;border-radius:8px;white-space:nowrap;color:var(--ink);font-weight:600;font-size:15px}
 .tabs button:hover,.tabs button.on{background:#EFE6D6}
 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (min-width:901px){.actions{margin-left:auto;flex:1 1 auto;justify-content:flex-end}.tabs{order:3;flex-basis:100%;flex-wrap:wrap;overflow:visible;margin:-4px 0 -6px -10px}}
 .btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px;min-height:44px}
 .btn.navy{background:var(--navy);color:#fff}.btn.navy:hover{background:#2B4C78}
 .btn.gold{background:var(--gold);color:var(--goldInk)}.btn.gold:hover{background:#EDB85C}
