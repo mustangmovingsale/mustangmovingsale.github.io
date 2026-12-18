@@ -142,6 +142,7 @@ textarea{min-height:70px}
 </head>
 <body>
 <div id="demo" class="demo" hidden>Preview with sample data. Any password works here. <a href="index.html">Back to the sale page</a></div>
+<div id="signingIn" class="login card" hidden><h2 style="margin-top:0">Opening the admin page…</h2><p style="margin:0">You're already signed in on this device. One moment.</p></div>
 <div id="login" class="login card">
   <h2 style="margin-top:0">Moving sale admin</h2>
   <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
@@ -184,8 +185,12 @@ if (Api.demo) document.getElementById('demo').hidden = false;
 function $(id) { return document.getElementById(id); }
 function call(a, args) { return Api.call(a, args, PW); }
 function signin() {
-  PW = $('pw').value; call('admin').then(function (d) { AdminBar.savePw(PW); A = d; $('login').hidden = true; $('app').hidden = false; AdminBar.adminSignedIn(A); abGo(new URLSearchParams(location.search), true); CutQ.start(); })
-    .catch(function (e) { if (e && e.name !== 'TypeError') AdminBar.clear(); $('pw').value = ''; $('lerr').textContent = e.message; });
+  PW = $('pw').value; call('admin').then(function (d) { AdminBar.savePw(PW); A = d; $('login').hidden = true; $('signingIn').hidden = true; $('app').hidden = false; AdminBar.adminSignedIn(A); abGo(new URLSearchParams(location.search), true); CutQ.start(); })
+    .catch(function (e) {
+      var net = e && e.name === 'TypeError';
+      if (net && $('login').hidden) { $('signingIn').innerHTML = '<h2 style="margin-top:0">Can\'t reach the sale right now</h2><p>Your sign-in is saved. Check the connection, then <button class="btn navy" onclick="location.reload()">Try again</button></p>'; return; }
+      if (!net) AdminBar.clear();
+      $('signingIn').hidden = true; $('login').hidden = false; $('pw').value = ''; $('lerr').textContent = e.message; });
 }
 // Admin bar links and deep links: ?tab=lot|add|alerts|items|offers|people|totals|floors &room=K &ifilt=Pending &q=K4 &edit=K4 &arrange=K4 &floor=KD
 function abGo(q, first) {
@@ -202,7 +207,9 @@ function abGo(q, first) {
   if (tab === 'alerts') call('seen');
 }
 $('signin').onclick = signin; $('pw').onkeydown = function (e) { if (e.key === 'Enter') signin(); };
-if (PW) { $('pw').value = PW; signin(); }
+// Dec 18: one sign-in per device for the whole site. With a saved sign-in, never show the password box
+// unless the saved one stops working (e.g., the password was changed).
+if (PW) { $('login').hidden = true; $('signingIn').hidden = false; $('pw').value = PW; signin(); }
 function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); }); }
 setInterval(function () { if (A) reload(); }, 60000);
 
