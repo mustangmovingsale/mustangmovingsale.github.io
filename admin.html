@@ -179,9 +179,10 @@ textarea{min-height:70px}
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=8"></script>
-<script src="arrange.js?v=5"></script>
+<script src="arrange.js?v=6"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
+<script src="gemedit.js?v=1"></script>
 <script src="adminbar.js?v=3"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
@@ -331,7 +332,7 @@ function editCard(i) {
     '<label>Name<input id="e_name" value="' + esc(i.name) + '"></label><label>Room ' + roomSelect('e_room', i.room) + '</label>' +
     '<label>Price (leave blank for make-an-offer only)<input id="e_price" type="number" value="' + esc(i.price) + '"></label><label>Spot in the room<input id="e_spot" value="' + esc(i.spot) + '"></label>' +
     sizeInputs('e', i) +
-    '<div class="full"><span class="lbl">Photos (the first one is the main picture)</span><div id="e_prev"></div><label>Add more photos<input id="e_photos" type="file" accept="image/*" multiple></label></div>' +
+    '<div class="full"><span class="lbl">Photos (the first one is the main picture)</span>' + (i.photos.length ? '<div class="row" style="margin:0 0 6px"><button class="btn gold" data-gedit="' + esc(i.id) + '" title="Have Gemini edit one of these pictures (like isolating it from the background), free in the Gemini app">✨ Edit a picture with Gemini</button></div>' : '') + '<div id="e_prev"></div><label>Add more photos<input id="e_photos" type="file" accept="image/*" multiple></label></div>' +
     (i.kind !== 'box' ? '<div class="full"><span class="lbl">Cutout for the room floor (the item with its background removed)</span><div class="row" style="margin-top:0">' +
       (i.cut ? '<img class="cutprev" src="' + esc(i.cut) + '" alt="">' : '<span class="small">No cutout yet.</span>') +
       '<button class="btn gold" data-acut="' + i.id + '">' + (i.cut ? 'Redo cutout' : 'Make cutout') + '</button>' + (i.cut ? '<button class="btn line" data-nocut="' + i.id + '">Remove cutout</button>' : '') + '</div></div>' +
@@ -483,6 +484,7 @@ function act(p) { return p.then(reload).catch(function (e) { alertBox(e.message)
 function alertBox(m) { var d = document.createElement('div'); d.className = 'card err'; d.textContent = m; $('main').prepend(d); setTimeout(function () { d.remove(); }, 6000); }
 document.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || !A) return; var d = b.dataset;
+  if (d.gedit) { GEdit.open(d.gedit); return; }
   if (Arr.click(d)) return;
   if (Lot.click(d)) return;
   if (d.golive) { goLiveFlow(d.golive); return; }
