@@ -68,7 +68,47 @@ var Api = (function () {
     A.place(db, { itemId: '_chest', host: 'F:O', x: 76, y: 74, h: 22, z: 5 });
   }
 
+  /* Busy feedback (rule, Dec 18): every button that starts work shows it right away. The clicked button locks and
+     reads "Working…" with a spinner, and a "Working…" badge shows, until all the work it started has finished
+     (chains of saves count as one). Background refreshes that no click started stay silent. */
+  var Busy = (function () {
+    var last = null, lastAt = 0, pending = 0, on = false, held = [], badge = null, t = null;
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button,[role=button],a.btn'); if (b) { last = b; lastAt = Date.now(); } }, true);
+    function css() {
+      if (document.getElementById('busyCss')) return;
+      var st = document.createElement('style'); st.id = 'busyCss';
+      st.textContent = '.is-busy,.is-busy:disabled{position:relative;cursor:progress!important;opacity:1!important;color:#1E3A5F!important;filter:none!important}.is-busy::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:.5em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:busyspin .7s linear infinite}' +
+        '@keyframes busyspin{to{transform:rotate(360deg)}}#busyBadge{position:fixed;right:16px;bottom:16px;z-index:9999;background:#1E3A5F;color:#fff;font-weight:700;font-size:15px;padding:10px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px}' +
+        '#busyBadge i{width:14px;height:14px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:busyspin .7s linear infinite}';
+      document.head.appendChild(st);
+    }
+    function start() {
+      clearTimeout(t); pending++;
+      if (!on && last && Date.now() - lastAt < 1500) {
+        on = true; css();
+        if (!badge) { badge = document.createElement('div'); badge.id = 'busyBadge'; badge.setAttribute('role', 'status'); badge.innerHTML = '<i></i>Working…'; }
+        var dl = document.querySelectorAll('dialog[open]'); (dl.length ? dl[dl.length - 1] : document.body).appendChild(badge); // inside an open window so it isn't dimmed
+        if (last.isConnected && !last.classList.contains('is-busy')) { held.push({ b: last, d: last.disabled }); last.classList.add('is-busy'); last.setAttribute('aria-busy', 'true'); last.disabled = true; }
+      }
+    }
+    function end() {
+      pending = Math.max(0, pending - 1);
+      if (!pending && on) t = setTimeout(function () {
+        if (pending) return; on = false; last = null;
+        held.forEach(function (h) { h.b.classList.remove('is-busy'); h.b.removeAttribute('aria-busy'); h.b.disabled = h.d; }); held = [];
+        if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+      }, 500);
+    }
+    return { start: start, end: end };
+  })();
+
   function call(action, args, pass) {
+    Busy.start();
+    var p = rawCall(action, args, pass);
+    p.then(Busy.end, Busy.end);
+    return p;
+  }
+  function rawCall(action, args, pass) {
     if (demo) {
       return new Promise(function (res, rej) {
         setTimeout(function () {
