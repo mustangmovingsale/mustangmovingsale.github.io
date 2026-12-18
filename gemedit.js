@@ -11,7 +11,8 @@ var GEdit = (function () {
   var ENV = {
     items: function () { return adm() ? (window.A ? A.items : []) : (window.V ? V.items : []); },
     call: function (a, args) { return adm() ? call(a, args) : Api.call(a, args, window.AdminBar ? AdminBar.pw() : ''); },
-    after: function () { return adm() ? reload() : (typeof load === 'function' ? load() : Promise.resolve()); },
+    quiet: function (a, args) { return Api.quiet(a, args, adm() ? PW : (window.AdminBar ? AdminBar.pw() : '')); }, // background saves: no Working badge
+    after: function () { return adm() ? (window.A ? Api.quiet('admin', {}, PW).then(function (d) { A = d; render(); AdminBar.counts(A); }) : Promise.resolve()) : Api.quiet('view').then(function (v) { V = v; render(); }); },
     admin: function () { return adm() ? !!window.A : !!(window.AdminBar && AdminBar.signedIn()); }
   };
   function itemById(id) { var L = ENV.items(); for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
@@ -32,6 +33,8 @@ var GEdit = (function () {
       '.ge-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.ge-cmp figure{margin:0;border:1.5px solid #D9E2EE;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#F1F1F1 0 25%,#fff 0 50%) 0 0/16px 16px}' +
       '.ge-cmp img{width:100%;height:min(280px,34vh);object-fit:contain;display:block}.ge-cmp figcaption{background:#1F3A5F;color:#fff;font-weight:700;padding:6px 10px;font-size:15px}' +
       '.ge-hover{position:fixed;z-index:9990;display:none;white-space:nowrap}.ge-hover button{display:inline-block;margin-left:6px;background:#C9A24B;color:#1F3A5F;border:2px solid #fff;font:700 15px Inter,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}.ge-hover button:hover{background:#E3B95B}' +
+      '#geNote{position:fixed;right:16px;bottom:16px;z-index:9995;background:#1F3A5F;color:#fff;font:700 15px Inter,sans-serif;padding:10px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px)}#geNote.ok{background:#2E6B3F}#geNote.err{background:#A3261A;border-radius:12px}' +
+      '#geNote i{width:14px;height:14px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:busyspin .7s linear infinite;flex:none}@keyframes busyspin{to{transform:rotate(360deg)}}' +
       '.ge-msg{font-weight:700;margin-top:8px}.ge-msg.err{color:#A3261A}.ge-msg.ok{color:#2E6B3F}';
     document.head.appendChild(s);
   }
@@ -131,7 +134,7 @@ var GEdit = (function () {
     if (d.gecopy) { copy(d.gecopy).then(function () { say(d.gecopy === 'img' ? 'Picture copied. Press Ctrl+V in Gemini.' : 'Words copied. Press Ctrl+V in Gemini.'); }, function () { say('!That couldn\'t be copied in this browser.'); }); return; }
     if (d.gepaste) { fromClipboard(false); return; }
     if (d.geagain) { result = null; say(''); draw(); return; }
-    if (d.gekeep) keep(d.gekeep, b);
+    if (d.gekeep) keep(d.gekeep);
   }
   function takeFiles(list) {
     var f = [].slice.call(list || []).filter(function (x) { return /^image\//.test(x.type); })[0];
@@ -147,35 +150,58 @@ var GEdit = (function () {
   }
   // The room cutout: on the admin page the background cutout queue does it; on the sales site it's made right here.
   function makeCut(id, url, local) {
-    if (adm()) { CutQ.add([{ id: id, src: url, local: local }]); return Promise.resolve('The cutout is being made from this picture. The room shows it in a moment.'); }
-    say('Making the cutout (the first time loads the free cutout tool, about 45 MB)…');
+    if (adm()) { CutQ.add([{ id: id, src: url, local: local }]); return Promise.resolve('The cutout is being made from this picture.'); }
+    if (!window.Cutout) note('✂️ Making the room cutout (the first time loads the free cutout tool, about 45 MB)…');
     var lib = window.Cutout ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'cutout.js?v=3'; sc.onload = res; sc.onerror = function () { rej(new Error('The cutout tool could not load.')); }; document.head.appendChild(sc); });
     return lib.then(function () { return Cutout.auto(local); }).then(function (data) {
-      return ENV.call('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] });
-    }).then(function (u) { return ENV.call('updateItem', { id: id, cut: u.urls[0] }); }).then(function () { return 'The room cutout is made from this picture.'; });
+      return ENV.quiet('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] });
+    }).then(function (u) { return ENV.quiet('updateItem', { id: id, cut: u.urls[0] }); }).then(function () { return 'The room cutout is made from this picture.'; });
   }
-  function keep(how, btn) {
-    btn.classList.add('is-busy'); btn.disabled = true;
-    say(how === 'cut' ? 'Saving, then making the cutout…' : 'Saving…');
-    var id = it.id, local = result.data;
-    ENV.call('upload', { images: [result] }).then(function (u) {
+  /* Saving (Dec 18): instant. The new picture shows everywhere the moment you choose; the upload, saving and cutout
+     run in the background with a small note in the corner ("Saving…", then "Saved ✓"). A replaced picture is changed on
+     every item that uses it (a lot reuses its pieces' pictures), so whatever you were looking at changes too. */
+  function keep(how) {
+    var item = it, k = pi, local = result.data, old = item.photos[k], n0 = norm(old);
+    var users = how === 'replace' ? ENV.items().filter(function (x) { return (x.photos || []).some(function (u) { return norm(u) === n0; }); }) : [item];
+    var before = users.map(function (x) { return { id: x.id, photos: x.photos.slice(), labels: (x.labels || []).slice(), kind: x.kind }; });
+    var cutFor = how === 'cut' ? [item.id] : how === 'replace' ? before.filter(function (b) { return b.kind !== 'box' && norm(b.photos[0]) === n0; }).map(function (b) { return b.id; }) : [];
+    // 1. show it now
+    if (how === 'replace') { users.forEach(function (x) { x.photos = x.photos.map(function (u) { return norm(u) === n0 ? local : u; }); }); swapImgs(n0, local); }
+    if (how === 'add') { item.photos.push(local); item.labels = (item.labels || []).concat(['Edited']); }
+    syncEdit(item.id);
+    dlg.close(); result = null;
+    note(how === 'cut' ? '✂️ Making the room cutout from the new picture…' : '💾 Saving the new picture…');
+    // 2. save in the background
+    ENV.quiet('upload', { images: [{ name: 'gemini-' + item.id + '.jpg', data: local }] }).then(function (u) {
       var url = u.urls[0];
-      if (how === 'cut') return makeCut(id, url, local);
-      var photos = it.photos.slice(), labels = it.labels.slice();
-      while (labels.length < photos.length) labels.push('');
-      if (how === 'replace') photos[pi] = url;
-      else { photos.push(url); labels.push('Edited'); }
-      return ENV.call('updateItem', { id: id, photos: photos, labels: labels }).then(function () {
-        if (how === 'replace' && pi === 0 && it.kind !== 'box') return makeCut(id, url, local).then(function (m) { return 'Photo replaced. ' + m; }); // main photo changed: remake the cutout
-        return how === 'replace' ? 'Photo replaced.' : 'Added as a new view.';
+      if (how === 'cut') return url;
+      var steps = before.map(function (b) {
+        var ph = b.photos.slice(), lb = b.labels.slice(); while (lb.length < ph.length) lb.push('');
+        if (how === 'replace') ph = ph.map(function (x) { return norm(x) === n0 ? url : x; }); else { ph.push(url); lb.push('Edited'); }
+        return { action: 'updateItem', args: { id: b.id, photos: ph, labels: lb } };
       });
-    }).then(function (done) {
-      return ENV.after().then(function () {
-        it = itemById(id) || it;
-        if (typeof editing !== 'undefined' && editing === id && it) { editPhotos = it.photos.map(function (u, k) { return { url: u, label: it.labels[k] || '' }; }); if (typeof drawEditPhotos === 'function' && document.getElementById('e_prev')) drawEditPhotos(); }
-        result = null; msgT = done + (pasteOnly ? ' Paste another, or Close.' : ' Want another change? Start again at step 1, or Close.'); draw();
-      });
-    }).catch(function (e) { btn.classList.remove('is-busy'); btn.disabled = false; say('!' + e.message); });
+      return ENV.quiet('batch', { steps: steps }).then(function () { return url; });
+    }).then(function (url) {
+      if (!cutFor.length) return;
+      note('✂️ Saved. Now making the room cutout' + (cutFor.length > 1 ? 's' : '') + '…');
+      return cutFor.reduce(function (pr, cid) { return pr.then(function () { return makeCut(cid, url, local); }); }, Promise.resolve());
+    }).then(function () {
+      note('✓ Saved' + (cutFor.length ? ', cutout made' : '') + '.', 'ok');
+      return ENV.after(true);
+    }).then(function () { syncEdit(item.id); })
+      .catch(function (e) { note('⚠️ The picture didn\'t save: ' + e.message + ' Showing what\'s saved now.', 'err'); ENV.after(true); });
+  }
+  function swapImgs(n0, src) { document.querySelectorAll('img').forEach(function (im) { if (norm(im.getAttribute('src')) === n0 || norm(im.currentSrc) === n0) im.src = src; }); }
+  function syncEdit(id) {
+    var x = itemById(id);
+    if (x && typeof editing !== 'undefined' && editing === id) { editPhotos = x.photos.map(function (u, k) { return { url: u, label: (x.labels || [])[k] || '' }; }); if (typeof drawEditPhotos === 'function' && document.getElementById('e_prev')) drawEditPhotos(); }
+  }
+  var noteEl = null, noteT = null;
+  function note(t, kind) {
+    if (!noteEl) { noteEl = document.createElement('div'); noteEl.id = 'geNote'; noteEl.setAttribute('role', 'status'); }
+    var host = document.querySelector('dialog[open]') || document.body; if (noteEl.parentNode !== host) host.appendChild(noteEl);
+    noteEl.className = kind || ''; noteEl.innerHTML = (kind ? '' : '<i></i>') + '<span></span>'; noteEl.querySelector('span').textContent = t;
+    clearTimeout(noteT); if (kind) noteT = setTimeout(function () { if (noteEl) noteEl.remove(); }, kind === 'err' ? 15000 : 5000);
   }
   /* ---------- "✨ Edit picture" on any item picture (admins only) ---------- */
   var hb = null, hImg = null, hT = null;
