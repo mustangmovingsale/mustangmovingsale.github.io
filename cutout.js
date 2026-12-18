@@ -94,7 +94,25 @@ var Cutout = (function () {
   }
 
   /* ---------- background removal ---------- */
+  // Keep the cutout tool (bgr/, ~53 MB) in a permanent browser store, so it downloads once per computer.
+  // Bump BGR_VER whenever the files in bgr/ are replaced: the old copy is then dropped and the new one saved.
+  var BGR_VER = 'ms-bgr-v1', hooked = false;
+  function keepTool() {
+    if (hooked || !window.caches || !window.fetch) return; hooked = true;
+    var base = new URL('bgr/', location.href).href, real = window.fetch.bind(window);
+    caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^ms-bgr-/.test(k) && k !== BGR_VER) caches.delete(k); }); }).catch(function () {});
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : input && input.url;
+      if (!url || String(url).indexOf(base) !== 0 || (init && init.method && init.method !== 'GET')) return real(input, init);
+      return caches.open(BGR_VER).then(function (c) {
+        return c.match(url).then(function (hit) {
+          return hit || real(input, init).then(function (r) { if (r && r.ok) c.put(url, r.clone()).catch(function () {}); return r; });
+        });
+      }).catch(function () { return real(input, init); });
+    };
+  }
   function loadLib() {
+    keepTool();
     if (window.ImglyRemoveBackground) return Promise.resolve();
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'bgr/bgremove.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
