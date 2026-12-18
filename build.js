@@ -110,24 +110,26 @@ var Build = (function () {
   }
   function msg(t, cls) { var m = document.getElementById('bMsg'); if (m) { m.className = cls || ''; m.textContent = t; } }
   // Place every item in its cell (in order), sized to fit.
-  function fill(id, L, d) {
-    var chain = Promise.resolve();
+  function fill(id, L, d, first) { // one trip for every placement (Dec 18 speed-up); first = steps to run before them
     return Promise.all(L.map(function (i) { return Displays.aspect(Floor.pic(i)); })).then(function (ars) {
-      var S = spots(d, L, ars), n = L.length;
+      var S = spots(d, L, ars), steps = (first || []).slice();
       L.forEach(function (i, k) {
         var p = S[k];
-        if (p) chain = chain.then(function () { msg('Placing ' + (k + 1) + ' of ' + n + '…'); return call('place', { itemId: i.id, host: id, x: p.px, y: p.py, h: p.ph, rot: 0, flip: false, z: 1 }); });
-        else if (i.host === id) chain = chain.then(function () { return call('unplace', { itemId: i.id }); });
+        if (p) steps.push({ action: 'place', args: { itemId: i.id, host: id, x: p.px, y: p.py, h: p.ph, rot: 0, flip: false, z: 1 } });
+        else if (i.host === id) steps.push({ action: 'unplace', args: { itemId: i.id } });
       });
-      return chain;
+      msg('Placing ' + L.length + ' items…');
+      return steps.length ? call('batch', { steps: steps }) : null;
     });
   }
   // Undo cutouts for everything on this display: the original photos come back, then the grid re-fits them.
   function noCuts() {
-    var L = current().filter(function (i) { return i.cut; }), n = 0, chain = Promise.resolve(), bt = dlg.querySelector('[data-bnocut]');
-    if (bt) { bt.disabled = true; bt.textContent = 'Restoring full photos… 0 of ' + L.length; }
-    L.forEach(function (i) { chain = chain.then(function () { msg('Restoring full photo ' + (++n) + ' of ' + L.length + '…'); if (bt) bt.textContent = 'Restoring full photos… ' + n + ' of ' + L.length; return call('updateItem', { id: i.id, cut: '' }).then(function () { i.cut = ''; }); }); });
-    chain.then(function () { typed = false; draw(); msg('Full photos are back, and the grid now fits them.', 'ok'); }).catch(function (e) { if (bt) { bt.disabled = false; bt.textContent = '↩ Use the full photos (remove cutouts)'; } msg(e.message, 'err'); });
+    var L = current().filter(function (i) { return i.cut; }), bt = dlg.querySelector('[data-bnocut]');
+    if (bt) { bt.disabled = true; bt.textContent = 'Restoring ' + L.length + ' full photos…'; }
+    msg('Restoring ' + L.length + ' full photos…');
+    call('batch', { steps: L.map(function (i) { return { action: 'updateItem', args: { id: i.id, cut: '' } }; }) })
+      .then(function () { L.forEach(function (i) { i.cut = ''; }); typed = false; draw(); msg('Full photos are back, and the grid now fits them.', 'ok'); })
+      .catch(function (e) { if (bt) { bt.disabled = false; bt.textContent = '↩ Use the full photos (remove cutouts)'; } msg(e.message, 'err'); });
   }
   function go() {
     var d = dspNow(), F = Displays.frameOf(d), u = o.display ? itemOf(o.display) : null, L = current();
@@ -139,7 +141,7 @@ var Build = (function () {
       if (!L.length) { btn.disabled = false; msg('Pick what goes in it first.', 'err'); return; }
       var fl = o.floor || Sale.floorOf(L[0].room), room = L[0].room;
       p = call('addItem', { kind: 'fixture', room: room, name: (document.getElementById('bName').value || 'Display').trim(), shelf: true, cut: F.src, photos: [F.src], labels: ['Display'], dsp: d })
-        .then(function (r) { return call('place', { itemId: r.id, host: 'F:' + fl, x: 50, y: 55, h: F.ar > 1.2 ? 30 : 55, rot: 0, flip: false, z: 5 }).then(function () { return fill(r.id, L, d); }).then(function () { return r.id; }); });
+        .then(function (r) { return fill(r.id, L, d, [{ action: 'place', args: { itemId: r.id, host: 'F:' + fl, x: 50, y: 55, h: F.ar > 1.2 ? 30 : 55, rot: 0, flip: false, z: 5 } }]).then(function () { return r.id; }); });
     }
     p.then(function (id) { return reload().then(function () { dlg.close(); Arr.openUnit(id); tab = 'floors'; editing = null; render(); window.scrollTo(0, 0); }); })
       .catch(function (e) { btn.disabled = false; msg(e.message, 'err'); });

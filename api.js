@@ -120,6 +120,7 @@ var Api = (function () {
             else if (action === 'seen') { db.log.forEach(function (n) { n.seen = true; }); out = { ok: true }; }
             else if (action === 'upload') out = { ok: true, urls: (args.images || []).map(function (im) { return im.data; }) };
             else if (action === 'uploadList') out = { ok: true, url: 'data:text/csv;charset=utf-8,' + encodeURIComponent(args.text || '') };
+            else if (action === 'batch') out = ((args || {}).steps || []).map(function (st) { var f = Sale.adminActions[st.action]; if (!f) throw new Error('Unknown action in batch.'); return f(db, st.args || {}, now); });
             else if (Sale.buyerActions[action]) out = Sale.buyerActions[action](db, args || {}, now);
             else if (Sale.adminActions[action]) out = Sale.adminActions[action](db, args || {}, now);
             else throw new Error('Unknown action');

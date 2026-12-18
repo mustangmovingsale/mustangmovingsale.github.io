@@ -278,8 +278,9 @@ var Lot = (function () {
     if (d.lmerge !== undefined) { var m = +d.lmerge, a = G[m - 1], b = G[m]; a.photos = a.photos.concat(b.photos).sort(function (x, y) { return P[x].time - P[y].time; }); G.splice(m, 1); sel = -1; draw(); return true; }
     if (d.lsave) { keep(); saveAll(); return true; }
     if (d.lcuts) { cutAll(); return true; }
-    if (d.lnocut) { var s2 = saved, k = 0, ch = Promise.resolve(); s2.ids.forEach(function (id) { ch = ch.then(function () { s2.cutMsg = 'Restoring full photo ' + (++k) + ' of ' + s2.ids.length + '…'; var m = $('lotCutMsg'); if (m) m.textContent = s2.cutMsg; return call('updateItem', { id: id, cut: '' }); }); });
-      ch.then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
+    if (d.lnocut) { var s2 = saved; s2.cutMsg = 'Restoring the full photos on all ' + s2.ids.length + ' items…'; draw();
+      call('batch', { steps: s2.ids.map(function (id) { return { action: 'updateItem', args: { id: id, cut: '' } }; }) })
+        .then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
     if (d.lbuild) { Build.open({ items: saved.ids, floor: Sale.floorOf(saved.room) }); return true; }
     if (d.lnew) { P = []; G = []; saved = null; note = ''; S.coll = ''; draw(); return true; }
     return false;
@@ -288,15 +289,15 @@ var Lot = (function () {
   /* ---------- saving: photos into the sale's storage, then the items ---------- */
   function msg(t, c) { var m = $('lotMsg'); if (m) { m.className = c || ''; m.textContent = t; } }
   function uploadPhotos(list) { // list of P indexes -> urls (already-stored Google Photos copies are reused)
-    var out = {}, todo = list.filter(function (k) { if (P[k].url) { out[k] = P[k].url; return false; } return true; }), chain = Promise.resolve(), done = 0;
-    for (var i = 0; i < todo.length; i += 6) (function (part) {
-      chain = chain.then(function () {
+    var out = {}, todo = list.filter(function (k) { if (P[k].url) { out[k] = P[k].url; return false; } return true; }), lanes = [Promise.resolve(), Promise.resolve()], done = 0;
+    for (var i = 0, n = 0; i < todo.length; i += 6, n++) (function (part, L) { // two uploads at a time
+      lanes[L] = lanes[L].then(function () {
         return call('upload', { images: part.map(function (k) { return { name: P[k].name.replace(/\.[^.]+$/, '') + '.jpg', data: P[k].full }; }) }).then(function (r) {
           part.forEach(function (k, j) { out[k] = r.urls[j]; }); done += part.length; msg('Copying photos into the sale: ' + done + ' of ' + todo.length + '…');
         });
       });
-    })(todo.slice(i, i + 6));
-    return chain.then(function () { return out; });
+    })(todo.slice(i, i + 6), n % 2);
+    return Promise.all(lanes).then(function () { return out; });
   }
   function saveAll() {
     if (!S.coll.trim()) return msg('Please give the collection a name.', 'err');
@@ -312,14 +313,15 @@ var Lot = (function () {
           photos: G.slice(0, 12).map(function (g) { return U[g.main]; }), labels: G.slice(0, 12).map(function (g, n) { return g.name || S.coll + ' ' + (n + 1); }),
           boxNote: G.length + ' pieces, sold together' + (mode === 'both' ? ' (or one at a time)' : '') + '. Tap any piece in the room to see it up close.' }).then(function (r) { lotId = r.id; });
       });
-      G.forEach(function (g, n) {
-        chain = chain.then(function () {
-          msg('Adding item ' + (n + 1) + ' of ' + G.length + '…');
+      chain = chain.then(function () { // every item in one trip (Dec 18 speed-up)
+        msg('Adding ' + G.length + ' items…');
+        var steps = G.map(function (g, n) {
           var ph = g.photos.slice().sort(function (a, b) { return (b === g.main) - (a === g.main) || P[a].time - P[b].time; });
-          return call('addItem', { kind: 'item', room: S.room, name: (g.name || S.coll.trim() + ' ' + (n + 1)).trim(), price: mode === 'whole' ? '' : (g.price !== '' ? g.price : S.price),
+          return { action: 'addItem', args: { kind: 'item', room: S.room, name: (g.name || S.coll.trim() + ' ' + (n + 1)).trim(), price: mode === 'whole' ? '' : (g.price !== '' ? g.price : S.price),
             collection: S.coll.trim(), story: S.story, photos: ph.map(function (k) { return U[k]; }), labels: ph.map(function (k, j) { return j ? 'Photo ' + (j + 1) : 'Front'; }),
-            lot: lotId, lotOnly: mode === 'whole' }).then(function (r) { ids.push(r.id); g.saved = r.id; });
+            lot: lotId, lotOnly: mode === 'whole' } };
         });
+        return call('batch', { steps: steps }).then(function (rs) { rs.forEach(function (r, n) { ids.push(r.id); G[n].saved = r.id; }); });
       });
       return chain;
     }).then(function () {
@@ -330,16 +332,18 @@ var Lot = (function () {
   }
   // Cutouts for the whole lot, one after another, right here in the browser.
   function cutAll() {
-    var s = saved; if (!s || s.cutting) return; s.cutting = true; var n = 0, bad = 0, chain = Promise.resolve();
+    var s = saved; if (!s || s.cutting) return; s.cutting = true; var n = 0, bad = 0, chain = Promise.resolve(), ups = [], done = [];
     var say = function (t) { s.cutMsg = t; var m = $('lotCutMsg'); if (m) m.textContent = t; };
     s.ids.forEach(function (id) {
       chain = chain.then(function () {
         say('Making cutout ' + (n + 1) + ' of ' + s.ids.length + '… (the first one also downloads the cutout tool)');
         return Cutout.auto(s.local[id] || (itemOf(id) || { photos: [] }).photos[0]).then(function (data) {
-          return call('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] }).then(function (u) { return call('updateItem', { id: id, cut: u.urls[0] }); });
+          // the upload runs while the next cutout is being made; all the items are saved together at the end
+          ups.push(call('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] }).then(function (u) { done.push({ action: 'updateItem', args: { id: id, cut: u.urls[0] } }); }).catch(function () { bad++; }));
         }).catch(function () { bad++; }).then(function () { n++; });
       });
     });
+    chain = chain.then(function () { say('Saving the cutouts…'); return Promise.all(ups); }).then(function () { return done.length ? call('batch', { steps: done }) : null; });
     chain.then(function () { s.cutting = false; s.cutDone = true; say('Cutouts done: ' + (n - bad) + ' of ' + n + '.' + (bad ? ' ' + bad + ' need a hand: open them in Items and tap Make cutout.' : ' Check the edges on the room floor; Redo cutout touches any up.')); return reload(); }).then(function () { if (tab === 'lot') draw(); });
   }
 
