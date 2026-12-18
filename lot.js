@@ -2,9 +2,11 @@
    1. Counts the pictures, reads when each was taken, and groups them into items: a pause between shots = next item.
    2. Guesses each item's main photo: a face looking straight ahead, otherwise the clearest centered shot. One tap changes it.
    3. Drag strays between items (or use the ⋯ menu on a phone). 4. Choose how the lot sells, name, room, prices.
+   Joined photos (Dec 18): photos that are 2 pictures side by side are found after loading; tick which to split and tap
+   which half gets a cutout (split.js). After saving, cutouts are made in the background (CutQ).
    Photos are copied into the sale site's storage. Uses globals from admin.html: A, call, $, esc, render, reload, tab. */
 var Lot = (function () {
-  var P = [], G = [], gap = 20, autoGap = 20, busy = '', mode = 'each', saved = null, sel = -1, note = '';
+  var P = [], G = [], gap = 20, autoGap = 20, busy = '', mode = 'each', saved = null, sel = -1, note = '', finding = 0;
   var S = { coll: '', room: '', price: '', lotPrice: '', story: '' };
 
   /* ---------- 1. bringing pictures in ---------- */
@@ -26,7 +28,7 @@ var Lot = (function () {
     });
     chain.then(function () {
       busy = ''; note = (P.length - start) + ' picture' + (P.length - start === 1 ? '' : 's') + ' came in' + (skipped ? ' (' + skipped + ' could not be opened in this browser, like iPhone HEIC files: save them as JPG first)' : '') + '.';
-      regroup(true); draw();
+      regroup(true); draw(); findJoins(start);
     });
   }
   function setBusy(t) { busy = t; var b = $('lotBusy'); if (b) b.textContent = t; else draw(); }
@@ -142,6 +144,19 @@ var Lot = (function () {
     G = NG; sel = -1;
   }
 
+  /* ---------- joined photos (2 pictures side by side) ---------- */
+  function findJoins(from) {
+    var list = []; for (var k = from; k < P.length; k++) if (!P[k].gone && !P[k].je) list.push(k);
+    if (!list.length) return;
+    finding++; var n = 0, chain = Promise.resolve();
+    list.forEach(function (k) {
+      chain = chain.then(function () { return Joins.detect(P[k].thumb).then(function (j) { if (j) P[k].je = { key: String(k), thumb: P[k].thumb, j: j, on: false, half: '' }; n++; if (n % 5 === 0) setBusy('Checking for joined photos: ' + n + ' of ' + list.length + '…'); }); });
+    });
+    chain.then(function () { finding--; busy = ''; draw(); });
+  }
+  function joins() { return order().map(function (k) { return P[k].je; }).filter(Boolean); }
+  function isSplit(k) { return !!(P[k].je && P[k].je.on); }
+
   /* ---------- drawing ---------- */
   function view() {
     var h = '<h2>Add a lot</h2><p class="small" style="margin-top:-6px">Bring in a whole set of pictures at once (like 90 pictures of 30 angels, 3 views each). They are sorted into items by when each was taken: a pause between shots means the next item.</p>';
@@ -156,7 +171,9 @@ var Lot = (function () {
     h += '<div class="card"><div class="row" style="margin:0;justify-content:space-between"><b>' + live + ' picture' + (live === 1 ? '' : 's') + ' → ' + G.length + ' item' + (G.length === 1 ? '' : 's') + '</b>' +
       '<label class="lot-gap">Next item after a pause of <b id="gapV">' + gap + ' sec</b><input type="range" id="lotGap" min="2" max="240" value="' + gap + '"></label>' +
       (gap !== autoGap ? '<button class="btn line" data-lauto="1">Back to my guess (' + autoGap + ' sec)</button>' : '') + '</div>' +
+      (finding ? '<p class="small" style="margin:6px 0 0">Checking for photos that are 2 pictures side by side…</p>' : '') +
       '<p class="small" style="margin:6px 0 0">Check each item. ★ = main photo (my guess: a face looking straight ahead, otherwise the clearest centered shot). <b>Tap a photo to make it the main one.</b> Drag a stray photo onto the item it belongs to, or onto “New item”. On a phone, use ⋯.</p></div>';
+    h += Joins.panel(joins(), live);
     h += '<div class="lot-groups" id="lotGroups">' + G.map(groupHtml).join('') +
       '<div class="lot-g lot-new" data-lg="new"><b>＋ New item</b><span class="small">Drop a photo here to start a new item</span></div></div>';
     h += settingsHtml();
@@ -168,7 +185,7 @@ var Lot = (function () {
       (n ? '<button class="lot-mini" data-lmerge="' + n + '" title="Join this item with the one before it">⤴ Join with item ' + n + '</button>' : '') + '</div>' +
       '<div class="lot-ph">' + g.photos.map(function (k) {
         var p = P[k];
-        return '<div class="lot-t' + (k === g.main ? ' main' : '') + (k === sel ? ' sel' : '') + '" data-lp="' + k + '"><img src="' + esc(p.thumb) + '" alt="" draggable="false">' + (k === g.main ? '<span class="lot-star">★ Main</span>' : '') +
+        return '<div class="lot-t' + (k === g.main ? ' main' : '') + (k === sel ? ' sel' : '') + '" data-lp="' + k + '"><img src="' + esc(p.thumb) + '" alt="" draggable="false">' + (k === g.main ? '<span class="lot-star">★ Main</span>' : '') + (P[k].je ? '<span class="jn-badge" title="' + (isSplit(k) ? 'Will be split into 2 pictures' + (P[k].je.half ? '; cutout from the ' + (P[k].je.half === 'L' ? 'left' : 'right') + ' half' : '') : 'Looks like 2 pictures side by side') + '">' + (isSplit(k) ? '✂ Split' + (P[k].je.half ? ' ' + P[k].je.half : '') : '2 in 1?') + '</span>' : '') +
           '<button class="lot-more" data-lmenu="' + k + '" aria-label="More for this photo">⋯</button></div>';
       }).join('') + '</div>' +
       (sel >= 0 && g.photos.indexOf(sel) >= 0 ? menuHtml(sel, n) : '') +
@@ -178,7 +195,7 @@ var Lot = (function () {
   function menuHtml(k, n) {
     return '<div class="lot-menu"><button class="btn line" data-lmain="' + k + '">★ Main photo</button><button class="btn line" data-lsplit="' + k + '">Start a new item here</button>' +
       '<select data-lmove="' + k + '" aria-label="Move to item"><option value="">Move to item…</option>' + G.map(function (g, m) { return m === n ? '' : '<option value="' + m + '">Item ' + (m + 1) + '</option>'; }).join('') + '<option value="new">A new item</option></select>' +
-      '<button class="btn line" data-lstr="' + k + '">📐 Straighten</button><button class="btn red" data-ldel="' + k + '">Remove</button></div>';
+      (isSplit(k) ? '' : '<button class="btn line" data-ljoin="' + k + '">↔ Cut into 2 pictures</button>') + '<button class="btn line" data-lstr="' + k + '">📐 Straighten</button><button class="btn red" data-ldel="' + k + '">Remove</button></div>';
   }
   function settingsHtml() {
     var C = {}; A.items.forEach(function (i) { if (i.collection) C[i.collection] = 1; });
@@ -196,9 +213,8 @@ var Lot = (function () {
   function savedHtml() {
     var s = saved;
     return '<div class="card"><h3 style="margin-top:0">Added ✓</h3><p>' + s.ids.length + ' item' + (s.ids.length === 1 ? '' : 's') + ' (#' + esc(s.ids[0]) + (s.ids.length > 1 ? ' to #' + esc(s.ids[s.ids.length - 1]) : '') + ')' + (s.lot ? ' and the lot #' + esc(s.lot) : '') + ' in the ' + esc(Sale.roomName(s.room).toLowerCase()) + '.</p>' +
-      '<div class="row"><button class="btn gold" data-lcuts="1"' + (s.cutting ? ' disabled' : '') + '>✂️ Make cutouts for all ' + s.ids.length + '</button>' +
-      (s.cutDone ? '<button class="btn line" data-lnocut="1">↩ Undo cutouts (use full photos)</button>' : '') + '<button class="btn navy" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
-      '<p class="small" id="lotCutMsg">' + esc(s.cutMsg || 'Cutouts are made here in your browser (free). The first one downloads the cutout tool once. You can keep working in another tab.') + '</p></div>';
+      '<div class="row">' + (s.cutDone ? '<button class="btn line" data-lnocut="1">↩ Undo cutouts (use full photos)</button>' : '') + '<button class="btn navy" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
+      '<p class="small" id="lotCutMsg">' + esc(s.cutMsg || '') + '</p></div>';
   }
   function roomSelect(id, cur) { return '<select id="' + id + '"><option value="">Pick a room</option>' + A.rooms.map(function (r) { return '<option value="' + r[0] + '"' + (cur === r[0] ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('') + '</select>'; }
   function draw() { if (tab !== 'lot') return; $('main').innerHTML = view(); wire(); }
@@ -222,6 +238,7 @@ var Lot = (function () {
         else addFiles(Array.prototype.slice.call(e.dataTransfer.files || []));
       };
     }
+    Joins.wire($('joinPanel'), joins(), draw);
     var gs = $('lotGap'); if (gs) gs.oninput = function () { gap = +gs.value; $('gapV').textContent = gap + ' sec'; clearTimeout(gs._t); gs._t = setTimeout(function () { regroup(false); draw(); }, 250); };
     document.querySelectorAll('[name=lotMode]').forEach(function (r) { r.onchange = function () { keep(); mode = r.value; draw(); }; });
     ['lotColl', 'lotRoom', 'lotPrice', 'lotLotPrice', 'lotStory'].forEach(function (id) { var e = $(id); if (e) e.oninput = e.onchange = keep; });
@@ -274,10 +291,10 @@ var Lot = (function () {
     if (d.lmain !== undefined) { setMain(+d.lmain); return true; }
     if (d.lsplit !== undefined) { split(+d.lsplit); return true; }
     if (d.ldel !== undefined) { var n = groupOf(+d.ldel); P[+d.ldel].gone = true; G[n].photos.splice(G[n].photos.indexOf(+d.ldel), 1); if (!G[n].photos.length) G.splice(n, 1); else if (G[n].main === +d.ldel) G[n].main = bestOf(G[n]); sel = -1; draw(); return true; }
+    if (d.ljoin !== undefined) { var pj = P[+d.ljoin]; sel = -1; if (pj.je) { pj.je.on = true; draw(); return true; } Joins.guess(pj.thumb).then(function (j) { pj.je = { key: d.ljoin, thumb: pj.thumb, j: j, on: true, half: '' }; draw(); }); return true; }
     if (d.lstr !== undefined) { var p = P[+d.lstr]; Straighten.open(p.full || p.url, function (data) { p.full = data; p.url = ''; p.thumb = data; draw(); }, { title: 'photo ' + p.name }); return true; }
     if (d.lmerge !== undefined) { var m = +d.lmerge, a = G[m - 1], b = G[m]; a.photos = a.photos.concat(b.photos).sort(function (x, y) { return P[x].time - P[y].time; }); G.splice(m, 1); sel = -1; draw(); return true; }
     if (d.lsave) { keep(); saveAll(); return true; }
-    if (d.lcuts) { cutAll(); return true; }
     if (d.lnocut) { var s2 = saved; s2.cutMsg = 'Restoring the full photos on all ' + s2.ids.length + ' items…'; draw();
       call('batch', { steps: s2.ids.map(function (id) { return { action: 'updateItem', args: { id: id, cut: '' } }; }) })
         .then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
@@ -299,52 +316,81 @@ var Lot = (function () {
     })(todo.slice(i, i + 6), n % 2);
     return Promise.all(lanes).then(function () { return out; });
   }
+  // The photos of one item in order (main first), with split photos expanded into [cutout-or-left half, other half, original].
+  function expand(g) {
+    var out = [], n = 0;
+    g.photos.slice().sort(function (a, b) { return (b === g.main) - (a === g.main) || P[a].time - P[b].time; }).forEach(function (k, j) {
+      n++;
+      if (isSplit(k) && P[k].hv) {
+        var first = P[k].je.half === 'R' ? 1 : 0, names = Joins.viewLabels(j === 0, 'Photo ' + n);
+        out.push({ k: P[k].hv[first], l: names[0], half: !!P[k].je.half }, { k: P[k].hv[1 - first], l: names[1] }, { k: k, l: names[2] });
+      } else out.push({ k: k, l: j ? 'Photo ' + n : 'Front', joined: !!P[k].je });
+    });
+    return out;
+  }
+  // Cut every ticked photo into its 2 halves (kept as hidden extra pictures so they upload with the rest).
+  function makeHalves() {
+    var list = []; G.forEach(function (g) { g.photos.forEach(function (k) { if (isSplit(k) && !P[k].hv) list.push(k); }); });
+    var n = 0;
+    return list.reduce(function (p, k) {
+      return p.then(function () { return Joins.halves(P[k].full || P[k].url, P[k].je.j); }).then(function (hv) {
+        var base = P[k].name.replace(/\.[^.]+$/, '');
+        P.push({ id: P[k].id + 'L', name: base + '-left.jpg', time: P[k].time, thumb: hv[0], full: hv[0], url: '', gone: true });
+        P.push({ id: P[k].id + 'R', name: base + '-right.jpg', time: P[k].time, thumb: hv[1], full: hv[1], url: '', gone: true });
+        P[k].hv = [P.length - 2, P.length - 1]; n++; msg('Cutting joined photos in two: ' + n + ' of ' + list.length + '…');
+      });
+    }, Promise.resolve());
+  }
   function saveAll() {
     if (!S.coll.trim()) return msg('Please give the collection a name.', 'err');
     if (!S.room) return msg('Please pick a room.', 'err');
-    var btn = document.querySelector('[data-lsave]'); btn.disabled = true;
-    var all = [], ids = [], lotId = '';
-    G.forEach(function (g) { g.photos.slice().sort(function (a, b) { return (b === g.main) - (a === g.main); }).forEach(function (k) { all.push(k); }); });
-    uploadPhotos(all).then(function (U) {
+    var btn = document.querySelector('[data-lsave]'); Joins.busyBtn(btn, true);
+    var ids = [], lotId = '', X = [];
+    makeHalves().then(function () {
+      X = G.map(expand);
+      var all = []; X.forEach(function (x) { x.forEach(function (v) { all.push(v.k); }); });
+      return uploadPhotos(all);
+    }).then(function (U) {
       var chain = Promise.resolve();
       if (mode !== 'each') chain = chain.then(function () {
         msg('Adding the lot…');
         return call('addItem', { kind: 'box', room: S.room, name: S.coll.trim() + ' (whole lot)', price: S.lotPrice, collection: '', story: S.story,
-          photos: G.slice(0, 12).map(function (g) { return U[g.main]; }), labels: G.slice(0, 12).map(function (g, n) { return g.name || S.coll + ' ' + (n + 1); }),
+          photos: X.slice(0, 12).map(function (x) { return U[x[0].k]; }), labels: G.slice(0, 12).map(function (g, n) { return g.name || S.coll + ' ' + (n + 1); }),
           boxNote: G.length + ' pieces, sold together' + (mode === 'both' ? ' (or one at a time)' : '') + '. Tap any piece in the room to see it up close.' }).then(function (r) { lotId = r.id; });
       });
       chain = chain.then(function () { // every item in one trip (Dec 18 speed-up)
         msg('Adding ' + G.length + ' items…');
         var steps = G.map(function (g, n) {
-          var ph = g.photos.slice().sort(function (a, b) { return (b === g.main) - (a === g.main) || P[a].time - P[b].time; });
           return { action: 'addItem', args: { kind: 'item', room: S.room, name: (g.name || S.coll.trim() + ' ' + (n + 1)).trim(), price: mode === 'whole' ? '' : (g.price !== '' ? g.price : S.price),
-            collection: S.coll.trim(), story: S.story, photos: ph.map(function (k) { return U[k]; }), labels: ph.map(function (k, j) { return j ? 'Photo ' + (j + 1) : 'Front'; }),
+            collection: S.coll.trim(), story: S.story, photos: X[n].map(function (v) { return U[v.k]; }), labels: X[n].map(function (v) { return v.l; }),
             lot: lotId, lotOnly: mode === 'whole' } };
         });
         return call('batch', { steps: steps }).then(function (rs) { rs.forEach(function (r, n) { ids.push(r.id); G[n].saved = r.id; }); });
       });
-      return chain;
-    }).then(function () {
-      var local = {}; G.forEach(function (g) { local[g.saved] = P[g.main].full || P[g.main].url; });
-      saved = { ids: ids, lot: lotId, room: S.room, local: local }; return reload();
-    }).then(function () { tab = 'lot'; draw(); window.scrollTo(0, 0); })
-      .catch(function (e) { btn.disabled = false; msg(e.message, 'err'); });
-  }
-  // Cutouts for the whole lot, one after another, right here in the browser.
-  function cutAll() {
-    var s = saved; if (!s || s.cutting) return; s.cutting = true; var n = 0, bad = 0, chain = Promise.resolve(), ups = [], done = [];
-    var say = function (t) { s.cutMsg = t; var m = $('lotCutMsg'); if (m) m.textContent = t; };
-    s.ids.forEach(function (id) {
-      chain = chain.then(function () {
-        say('Making cutout ' + (n + 1) + ' of ' + s.ids.length + '… (the first one also downloads the cutout tool)');
-        return Cutout.auto(s.local[id] || (itemOf(id) || { photos: [] }).photos[0]).then(function (data) {
-          // the upload runs while the next cutout is being made; all the items are saved together at the end
-          ups.push(call('upload', { images: [{ name: 'cutout-' + id + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] }).then(function (u) { done.push({ action: 'updateItem', args: { id: id, cut: u.urls[0] } }); }).catch(function () { bad++; }));
-        }).catch(function () { bad++; }).then(function () { n++; });
+      return chain.then(function () { return U; });
+    }).then(function (U) {
+      // Background cutouts: the picked half where one was tapped, otherwise the main photo (never a joined photo that wasn't split).
+      var jobs = [], skipped = 0;
+      G.forEach(function (g, n) {
+        var pick = X[n].filter(function (v) { return v.half; })[0], v = pick || X[n][0];
+        if (!pick && (isSplit(g.main) || v.joined)) { skipped++; return; }
+        jobs.push({ id: g.saved, src: U[v.k], local: P[v.k].full || '' });
       });
-    });
-    chain = chain.then(function () { say('Saving the cutouts…'); return Promise.all(ups); }).then(function () { return done.length ? call('batch', { steps: done }) : null; });
-    chain.then(function () { s.cutting = false; s.cutDone = true; say('Cutouts done: ' + (n - bad) + ' of ' + n + '.' + (bad ? ' ' + bad + ' need a hand: open them in Items and tap Make cutout.' : ' Check the edges on the room floor; Redo cutout touches any up.')); return reload(); }).then(function () { if (tab === 'lot') draw(); });
+      saved = { ids: ids, lot: lotId, room: S.room, cutting: jobs.length > 0, skipped: skipped,
+        cutMsg: jobs.length ? 'Making cutouts for ' + jobs.length + ' item' + (jobs.length === 1 ? '' : 's') + ' in the background while this admin page is open. If you close it, they pick up where they left off next time you open it.' + (skipped ? ' ' + skipped + ' with a joined photo and no cutout half picked were skipped.' : '') : 'No cutouts to make.' };
+      saved.jobs = jobs;
+      return reload();
+    }).then(function () { tab = 'lot'; draw(); window.scrollTo(0, 0); CutQ.add(saved.jobs); saved.jobs = null; })
+      .catch(function (e) { Joins.busyBtn(btn, false); msg(e.message, 'err'); });
+  }
+  // Called by the background cutouts (split.js).
+  function cutsSaved() { if (saved && tab === 'lot' && !document.querySelector('#main input:focus')) { var m = $('lotCutMsg'); if (m) m.textContent = CutQ.status() || saved.cutMsg; } }
+  function cutsDone(q) {
+    if (!saved || !saved.cutting) return;
+    var ok = q.done - (q.bad || 0);
+    saved.cutting = false; saved.cutDone = true;
+    saved.cutMsg = 'Cutouts done: ' + ok + ' of ' + q.done + '.' + (q.bad ? ' ' + q.bad + ' need a hand: open them in Items and tap Make cutout.' : ' Check the edges on the room floor; Redo cutout touches any up.') + (saved.skipped ? ' ' + saved.skipped + ' with a joined photo and no cutout half picked were skipped.' : '');
+    if (tab === 'lot') draw();
   }
 
   /* ---------- Google Photos (Picker API) ---------- */
@@ -431,9 +477,9 @@ var Lot = (function () {
     }
     return chain.then(function () {
       gfetch('https://photospicker.googleapis.com/v1/sessions/' + GP.session.id, { method: 'DELETE' }).catch(function () {});
-      busy = ''; GP.msg = ''; GP.show = false; note = (P.length - start) + ' pictures came in from Google Photos.'; regroup(true); draw();
+      busy = ''; GP.msg = ''; GP.show = false; note = (P.length - start) + ' pictures came in from Google Photos.'; regroup(true); draw(); findJoins(start);
     }).catch(function (e) { busy = ''; GP.msg = 'Copying stopped: ' + e.message; draw(); });
   }
 
-  return { view: view, wire: wire, click: click, draw: draw };
+  return { view: view, wire: wire, click: click, draw: draw, cutsSaved: cutsSaved, cutsDone: cutsDone };
 })();

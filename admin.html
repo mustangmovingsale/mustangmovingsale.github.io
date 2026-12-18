@@ -160,14 +160,15 @@ textarea{min-height:70px}
 </div>
 
 <script src="logic.js"></script>
-<script src="api.js?v=4"></script>
-<script src="floor.js?v=4"></script>
+<script src="api.js?v=5"></script>
+<script src="floor.js?v=5"></script>
 <script src="decor/decor-data.js?v=1"></script>
 <script src="decor.js?v=1"></script>
 <script src="displays.js?v=2"></script>
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=6"></script>
-<script src="lot.js?v=4"></script>
+<script src="split.js?v=1"></script>
+<script src="lot.js?v=5"></script>
 <script src="arrange.js?v=3"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
@@ -178,7 +179,7 @@ if (Api.demo) document.getElementById('demo').hidden = false;
 function $(id) { return document.getElementById(id); }
 function call(a, args) { return Api.call(a, args, PW); }
 function signin() {
-  PW = $('pw').value; call('admin').then(function (d) { sessionStorage.setItem('ms_pw', PW); A = d; $('login').hidden = true; $('app').hidden = false; render(); })
+  PW = $('pw').value; call('admin').then(function (d) { sessionStorage.setItem('ms_pw', PW); A = d; $('login').hidden = true; $('app').hidden = false; render(); CutQ.start(); })
     .catch(function (e) { $('lerr').textContent = e.message; });
 }
 $('signin').onclick = signin; $('pw').onkeydown = function (e) { if (e.key === 'Enter') signin(); };
@@ -213,7 +214,7 @@ function alerts() {
 function items() {
   var F = [['active', 'Active'], ['Offers open', 'Offers open'], ['Pending', 'Pending'], ['Available', 'Available'], ['Sold', 'Sold'], ['Hidden', 'Hidden'], ['all', 'All']];
   var list = A.items.filter(function (i) { return ifilt === 'all' || (ifilt === 'active' ? i.status !== 'Sold' && i.status !== 'Hidden' : i.status === ifilt); });
-  var h = '<h2>Items <span class="small">(' + list.length + ')</span></h2><div class="row" style="margin:0 0 8px"><input id="i_q" type="search" placeholder="Search name or # (K4)" style="flex:1;min-width:160px">' + roomSelect('i_room', '').replace('Pick a room', 'All rooms') + '<button class="btn navy" data-tab="add">+ Add item</button></div><div class="filters">' + F.map(function (f) { return '<button data-ifilt="' + f[0] + '" class="' + (ifilt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+  var h = '<h2>Items <span class="small">(' + list.length + ')</span></h2><div class="row" style="margin:0 0 8px"><input id="i_q" type="search" placeholder="Search name or # (K4)" style="flex:1;min-width:160px">' + roomSelect('i_room', '').replace('Pick a room', 'All rooms') + '<button class="btn navy" data-tab="add">+ Add item</button><button class="btn gold" data-jfix="1">✂ Split joined photos</button></div><div class="filters">' + F.map(function (f) { return '<button data-ifilt="' + f[0] + '" class="' + (ifilt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
   if (!list.length) return h + '<div class="card">No items here.</div>';
   return h + list.map(function (i) {
     if (editing === i.id) return editCard(i);
@@ -236,7 +237,7 @@ function items() {
     if (i.offers.length && i.status !== 'Pending') x += '<button class="btn red" data-declineall="' + i.id + '">Accept none (back to Available)</button>';
     if (i.status === 'Sold') x += '<span>Sold for <b>$' + i.soldPrice + '</b> ' + when(i.soldAt) + '</span><button class="btn line" data-relist="' + i.id + '">Put back for sale</button>';
     if (i.status === 'Available' || i.status === 'Offers open') x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
-    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
+    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
   }).join('');
@@ -406,6 +407,7 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || !A) return; var d = b.dataset;
   if (Arr.click(d)) return;
   if (Lot.click(d)) return;
+  if (d.jfix) { Joins.openFix(d.jone ? '#' + d.jone : undefined); return; }
   if (d.tab) { tab = d.tab; editing = null; render(); if (tab === 'alerts') call('seen'); }
   else if (d.act === 'seen') act(call('seen'));
   else if (d.ifilt) { ifilt = d.ifilt; render(); }

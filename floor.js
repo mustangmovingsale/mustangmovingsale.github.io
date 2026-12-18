@@ -110,7 +110,7 @@ var Floor = (function () {
   }
   function openUnit(id, focus) {
     var u = itemById(id); if (!u) return;
-    var z = document.getElementById('sfZoom');
+    var z = document.getElementById('sfZoom'), was = z.classList.contains('on');
     var kids = onHost(V.items, u.id);
     z.querySelector('.sfz-title').textContent = u.name;
     z.querySelector('.sfz-sub').textContent = kids.length ? kids.length + ' piece' + (kids.length === 1 ? '' : 's') + ' on these shelves. Tap one to see it up close.' : 'Nothing on these shelves yet.';
@@ -119,10 +119,16 @@ var Floor = (function () {
     var own = z.querySelector('.sfz-own');
     own.hidden = u.kind === 'fixture'; own.dataset.item = u.id;
     own.textContent = 'See the ' + (u.name.length > 34 ? 'shelving unit' : u.name) + (u.price ? ' (' + dollars(u.price) + ')' : '');
-    z.classList.add('on'); document.body.classList.add('sfz-open');
+    z.classList.add('on'); document.body.classList.add('sfz-open'); z.scrollTop = 0;
+    if (!was && window.FS) FS.opened();
     if (focus) setTimeout(function () { var s = document.getElementById('spot_' + focus) || z.querySelector('[data-sf="' + focus + '"]'); if (s) { s.classList.add('focus'); s.scrollIntoView({ block: 'center', inline: 'center' }); } }, 80);
   }
-  function closeUnit() { var z = document.getElementById('sfZoom'); if (z) z.classList.remove('on'); document.body.classList.remove('sfz-open'); }
+  // byBack: closed by the browser's Back button (its history step is already gone).
+  function closeUnit(byBack) {
+    var z = document.getElementById('sfZoom'); if (!z || !z.classList.contains('on')) return;
+    z.classList.remove('on'); document.body.classList.remove('sfz-open');
+    if (!byBack && window.FS) FS.closed();
+  }
 
   // After drawing: start the phone pan a little in, like the approved mockup.
   function afterDraw(focusId) {

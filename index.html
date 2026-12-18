@@ -107,6 +107,7 @@ textarea{min-height:80px}
 <link rel="stylesheet" href="entrance.css">
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="trail.css?v=2">
+<link rel="stylesheet" href="fullscreen.css?v=1">
 </head>
 <body class="outside">
 <div id="demo" class="demo" hidden>Preview with sample items. Nothing here is real yet, and your actions stay on this device. <button class="backlink" id="resetDemo" style="min-height:0;padding:0 6px">Reset sample</button> · <a href="admin.html">Open the admin preview</a></div>
@@ -206,20 +207,20 @@ textarea{min-height:80px}
     <div class="cards two" id="sfCards"></div>
   </section>
 </main>
-<div class="sfz" id="sfZoom" role="dialog" aria-label="Shelves close-up"><div class="sfz-card"><div class="sfz-hd"><div><h3 class="sfz-title"></h3><p class="sfz-sub"></p></div><div class="btns2"><button class="btn line sfz-own" data-item="">See this piece</button><button class="btn navy" data-sfzx="1">Close ✕</button></div></div><div class="sfz-body"></div></div></div>
+<div class="sfz" id="sfZoom" role="dialog" aria-label="Shelves close-up"><div class="sfz-card"><div class="sfz-hd"><div><h3 class="sfz-title"></h3><p class="sfz-sub"></p></div><div class="btns2"><button class="btn line sfz-own" data-item="">See this piece</button><button class="btn navy" data-sfzx="1">← Back to the room</button></div></div><div class="sfz-body"></div></div></div>
 
 <dialog id="sheet" class="sheet" aria-label="Item details"><div class="body" id="sheetBody"></div></dialog>
 <div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
 <script src="logic.js"></script>
-<script src="api.js?v=4"></script>
-<script src="floor.js?v=4"></script>
+<script src="api.js?v=5"></script>
+<script src="floor.js?v=5"></script>
 <script src="decor/decor-data.js?v=1"></script>
 <script src="decor.js?v=1"></script>
 <script src="displays.js?v=2"></script>
-<script src="viewer.js"></script>
-<script src="rooms.js?v=3"></script>
+<script src="viewer.js?v=2"></script>
+<script src="rooms.js?v=4"></script>
 <script src="dollhouse.js?v=6"></script>
 <script src="entrance.js?v=6"></script>
 <script src="trail.js?v=2"></script>

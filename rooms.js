@@ -1,6 +1,29 @@
 /* Sales-floor pop-ups, item pages, collections, treasure chest and extras.
    Build plan rules 61-88. Uses globals from index.html: V, room, render, load, itemById,
    bundle, myFavs, toggleFav, grabDlg, offerDlg, stateText, esc, dollars. */
+/* Full-screen views (Dec 18): a display (shelving unit) and an item page each fill the screen with nothing competing.
+   Close, Esc, or the browser's / phone's Back button returns to where you were (one Back per view). */
+var FS = (function () {
+  var skip = 0;
+  function opened() { try { history.pushState({ msfs: Date.now() }, ''); } catch (e) {} }
+  function closed() { if (history.state && history.state.msfs) { skip++; history.back(); } }
+  window.addEventListener('popstate', function () {
+    if (skip) { skip--; return; }
+    var v = document.querySelector('dialog.fsv[open]'), s = document.getElementById('sheet'), z = document.getElementById('sfZoom');
+    if (v) { v._fsPop = 1; v.close(); }
+    else if (s && s.open) { s._fsPop = 1; s.close(); }
+    else if (z && z.classList.contains('on')) Floor.closeUnit(true);
+  });
+  // A dialog that should take a Back step: opening adds one, closing (any way) removes it.
+  function track(d) {
+    if (!d || d._fsTracked) return; d._fsTracked = 1;
+    var show = d.showModal.bind(d);
+    d.showModal = function () { var was = d.open; show(); if (!was) opened(); };
+    d.addEventListener('close', function () { if (d._fsPop) { d._fsPop = 0; return; } closed(); });
+  }
+  return { opened: opened, closed: closed, track: track };
+})();
+
 var Rooms = (function () {
   var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var popEl = null, focusId = '', lists = {}, seenChest = false;
@@ -117,7 +140,7 @@ var Rooms = (function () {
         '</div><button class="btn line" style="margin-top:6px" data-coll="' + esc(i.collection) + '">See the whole collection</button></div>';
     }
     document.getElementById('sheetBody').innerHTML =
-      '<button class="x2" aria-label="Close" data-shx="1">✕</button>' +
+      '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button>' +
       '<div class="gal"><div class="main" id="mainPh">' + main + (cv.u ? '<button class="fsv-open" data-full="1" aria-label="See this photo full screen">⛶ Full screen</button>' : '') + (v.length > 1 ? '<button class="nav l" data-vstep="-1" aria-label="Previous photo">‹</button><button class="nav r" data-vstep="1" aria-label="Next photo">›</button>' : '') + '</div>' + thumbs +
       (quick ? '<div class="quick">' + quick + '</div>' : '') + '</div>' +
       '<div class="info"><h2>' + esc(i.name) + '</h2><div><span class="price' + (i.price ? '' : ' offer') + '">' + priceTxt(i) + '</span> ' + pill(i.status) + (i.isNew ? ' <span class="pill p-New">New this week</span>' : '') + '</div>' +
@@ -148,7 +171,7 @@ var Rooms = (function () {
   function openCollection(name) {
     var ci = items().filter(function (x) { return x.collection === name && x.kind === 'item'; });
     var open = ci.filter(function (x) { return x.status !== 'Sold'; });
-    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1"><h2>' + esc(name) + '</h2>' +
+    document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>' + esc(name) + '</h2>' +
       '<div class="where">' + ci.length + ' pieces · ' + open.length + ' still available · buy one at a time or the whole collection</div>' +
       '<div class="dlist on" style="padding:0">' + ci.map(miniHtml).join('') + '</div>' +
       (open.length > 1 ? '<button class="btn gold" data-colloffer="' + esc(name) + '">Make one offer for the whole collection (' + open.length + ' pieces)</button>' : '') + '</div>';
@@ -158,7 +181,7 @@ var Rooms = (function () {
   /* ---------- treasure chest (rules 82-88) ---------- */
   function openChest() {
     var bx = boxes();
-    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1">' +
+    document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<div style="display:flex;gap:14px;align-items:center">' + CHEST_SVG + '<div><h2>The treasure chest</h2><div class="where">Collections sold only as a whole. Pick one to open it.</div></div></div>' +
       '<div class="boxes">' + bx.map(function (b) {
         return '<button class="boxrow" data-box="' + b.id + '">' + thumb(b) + '<span style="flex:1"><b>' + esc(b.name) + '</b>' +
@@ -191,7 +214,7 @@ var Rooms = (function () {
     var sold = b.status === 'Sold', pend = b.status === 'Pending', v = views(b);
     cur = b; vi = 0;
     var gal = b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
-    document.getElementById('sheetBody').innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1">' +
+    document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
       '<div class="where">Treasure box #' + esc(b.id) + ' · ' + esc(b.roomName) + ' · sold only as a whole' + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
       (b.boxNote ? '<div class="story" style="font-style:normal">' + esc(b.boxNote) + '</div>' : '') +
@@ -252,7 +275,7 @@ var Rooms = (function () {
     });
     var body = document.getElementById('sheetBody');
     var draw = function (boxHits) {
-      body.innerHTML = '<button class="x2" aria-label="Close" data-shx="1">✕</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
+      body.innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
         (hits.length || boxHits.length ? '<div class="results">' +
           hits.map(function (i) { return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
           boxHits.map(function (h) { return '<button class="res" data-boxq="' + h.b.id + '" data-q="' + esc(q) + '"><span class="ph2">🧰</span><span style="flex:1"><b>' + h.n.toLocaleString() + ' match' + (h.n === 1 ? '' : 'es') + ' inside the ' + esc(h.b.name) + ' treasure box</b><small>' + esc(h.ex) + '</small></span><span>›</span></button>'; }).join('') +
@@ -281,8 +304,7 @@ var Rooms = (function () {
       if (p.dataset.chest) { closePop(); openChest(); return; }
       var pi = itemById(p.dataset.sf);
       if (pi && pi.shelf && !e.target.closest('[data-sf] [data-sf]')) { closePop(); Floor.openUnit(pi.id); }
-      else if (p.closest('.sfz')) openItem(p.dataset.sf);
-      else showPop(p.dataset.sf, p);
+      else { closePop(); openItem(p.dataset.sf); }
       return;
     }
     var t = e.target.closest('button,a');
@@ -313,7 +335,20 @@ var Rooms = (function () {
     if (e.key === 'Escape') { closePop(); Floor.closeUnit(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sf],[data-chest]') && !e.target.matches('button')) { e.preventDefault(); e.target.click(); }
   });
-  document.getElementById('sfZoom').addEventListener('click', function (e) { if (e.target.id === 'sfZoom') Floor.closeUnit(); });
+  FS.track(document.getElementById('sheet'));
+  // Hang-tag preview (rule 70) on computers: hover a piece on the floor for a moment; a click opens it full screen.
+  var hoverT = null, leaveT = null;
+  if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.addEventListener('mouseover', function (e) {
+      if (e.target.closest('.sf-pop')) { clearTimeout(leaveT); return; }
+      var p = e.target.closest('.sf-pan [data-sf]'), it = p && itemById(p.dataset.sf);
+      clearTimeout(hoverT);
+      if (!it || it.shelf || it.kind === 'fixture') { if (popEl) { clearTimeout(leaveT); leaveT = setTimeout(closePop, 350); } return; }
+      clearTimeout(leaveT);
+      if (popEl && popEl.dataset.for === it.id) return;
+      hoverT = setTimeout(function () { showPop(it.id, p); if (popEl) popEl.dataset.for = it.id; }, 300);
+    });
+  }
   // Buttons inside the item page that change data close it first, so the existing dialogs can open.
   document.addEventListener('click', function (e) {
     var t = e.target.closest('#sheet [data-grab],#sheet [data-offer]'); if (t) document.getElementById('sheet').close();

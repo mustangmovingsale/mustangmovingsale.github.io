@@ -7,7 +7,7 @@ var Viewer = (function () {
     dlg.innerHTML = '<div class="fsv-top"><div class="fsv-t"></div><button class="fsv-x" aria-label="Close full screen">✕ Close</button></div>' +
       '<div class="fsv-stage"><img alt=""><button class="fsv-nav l" aria-label="Previous photo">‹</button><button class="fsv-nav r" aria-label="Next photo">›</button></div>' +
       '<div class="fsv-bar"></div>';
-    document.body.appendChild(dlg);
+    document.body.appendChild(dlg); if (window.FS) FS.track(dlg);
     var img = dlg.querySelector('img'), stage = dlg.querySelector('.fsv-stage');
     dlg.addEventListener('click', function (e) {
       if (e.target.closest('.fsv-x')) return close();

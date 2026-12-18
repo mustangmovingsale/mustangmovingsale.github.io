@@ -134,7 +134,8 @@ var Api = (function () {
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.error) throw new Error(j.error); return j; });
   }
-  return { call: call, demo: demo, resetDemo: function () { localStorage.removeItem('ms_demo_db4'); } };
+  // quiet: background work (like cutouts made while the page is open) that no button started, so no Busy badge.
+  return { call: call, quiet: rawCall, demo: demo, resetDemo: function () { localStorage.removeItem('ms_demo_db4'); } };
 })();
 
 function deviceId() {
