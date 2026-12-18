@@ -168,23 +168,37 @@ textarea{min-height:70px}
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
-<script src="lot.js?v=5"></script>
+<script src="lot.js?v=6"></script>
 <script src="arrange.js?v=3"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
+<script src="adminbar.js?v=1"></script>
 <script>
-var PW = sessionStorage.getItem('ms_pw') || '', A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
+var PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
 if (Api.demo) document.getElementById('demo').hidden = false;
 function $(id) { return document.getElementById(id); }
 function call(a, args) { return Api.call(a, args, PW); }
 function signin() {
-  PW = $('pw').value; call('admin').then(function (d) { sessionStorage.setItem('ms_pw', PW); A = d; $('login').hidden = true; $('app').hidden = false; render(); CutQ.start(); })
-    .catch(function (e) { $('lerr').textContent = e.message; });
+  PW = $('pw').value; call('admin').then(function (d) { AdminBar.savePw(PW); A = d; $('login').hidden = true; $('app').hidden = false; AdminBar.adminSignedIn(A); abGo(new URLSearchParams(location.search), true); CutQ.start(); })
+    .catch(function (e) { if (e && e.name !== 'TypeError') AdminBar.clear(); $('pw').value = ''; $('lerr').textContent = e.message; });
+}
+// Admin bar links and deep links: ?tab=lot|add|alerts|items|offers|people|totals|floors &room=K &ifilt=Pending &q=K4 &edit=K4 &arrange=K4 &floor=KD
+function abGo(q, first) {
+  var t = q.get('tab'), rm = q.get('room'), ed = q.get('edit'), ar = q.get('arrange'), fl = q.get('floor');
+  if (rm) { lastRoom = rm; if (Lot.setRoom) Lot.setRoom(rm); }
+  editing = null;
+  if (ed && itemOf(ed)) { var ei = itemOf(ed); tab = 'items'; ifilt = 'all'; iq = String(ed).toLowerCase(); iroom = ''; editing = ed; editPhotos = ei.photos.map(function (u, k) { return { url: u, label: ei.labels[k] || '' }; }); }
+  else if (ar && itemOf(ar)) { Arr.openFor(ar); tab = 'floors'; }
+  else if (fl) { Arr.setFloor(fl); tab = 'floors'; }
+  else if (t) { tab = t; if (q.get('ifilt')) ifilt = q.get('ifilt'); iq = (q.get('q') || '').toLowerCase(); if (q.get('q')) iroom = ''; }
+  if (first) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  render(); window.scrollTo(0, 0);
+  if (tab === 'alerts') call('seen');
 }
 $('signin').onclick = signin; $('pw').onkeydown = function (e) { if (e.key === 'Enter') signin(); };
 if (PW) { $('pw').value = PW; signin(); }
-function reload() { return call('admin').then(function (d) { A = d; render(); }); }
+function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); }); }
 setInterval(function () { if (A) reload(); }, 60000);
 
 function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no name)') + '</b> ' + (c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(fmtPhone(c.phone)) + '</a> ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''); }
@@ -197,6 +211,7 @@ function render() {
   var unseen = A.log.filter(function (n) { return !n.seen; }).length;
   $('nBadge').hidden = !unseen; $('nBadge').textContent = unseen;
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
+  AdminBar.adminTabChanged(tab);
   var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, people: people, totals: totals, floors: Arr.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();

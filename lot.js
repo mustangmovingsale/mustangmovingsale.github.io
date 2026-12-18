@@ -481,5 +481,5 @@ var Lot = (function () {
     }).catch(function (e) { busy = ''; GP.msg = 'Copying stopped: ' + e.message; draw(); });
   }
 
-  return { view: view, wire: wire, click: click, draw: draw, cutsSaved: cutsSaved, cutsDone: cutsDone };
+  return { view: view, wire: wire, click: click, draw: draw, cutsSaved: cutsSaved, cutsDone: cutsDone, setRoom: function (r) { S.room = r; } };
 })();

@@ -15,6 +15,7 @@ h1,h2,h3{font-family:'Libre Caslon Text',Georgia,serif;margin:0;color:var(--ink)
 a{color:var(--navy)}
 .wrap{max-width:1360px;margin:0 auto;padding:0 20px}
 header.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+body.ab-on header.top{top:var(--abh,0px)}
 .toprow{display:flex;align-items:center;gap:16px;padding:12px 0;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand b{font-family:'Libre Caslon Text',Georgia,serif;font-size:20px;letter-spacing:.5px;line-height:1.1}
@@ -223,6 +224,7 @@ textarea{min-height:80px}
 <script src="rooms.js?v=4"></script>
 <script src="dollhouse.js?v=6"></script>
 <script src="entrance.js?v=6"></script>
+<script src="adminbar.js?v=1"></script>
 <script src="trail.js?v=2"></script>
 <script>
 var V = null, room = '', filt = 'all', bundle = [], myFavs = {};
@@ -238,7 +240,16 @@ document.getElementById('pickup2').textContent = SITE.PICKUP;
 if (Api.demo) document.getElementById('demo').hidden = false;
 document.getElementById('resetDemo').onclick = function () { Api.resetDemo(); localStorage.removeItem('ms_bundle'); localStorage.removeItem('ms_favs'); location.reload(); };
 
-function load() { return Api.call('view').then(function (v) { V = v; render(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
+// Deep link (admin bar "Back to the sales site"): ?room=KD&item=K4 opens that room and item.
+var deep = (function () { var q = new URLSearchParams(location.search), r = q.get('room') || '', it = q.get('item') || ''; return r || it ? { room: r, item: it } : null; })();
+function applyDeep() {
+  if (!deep) return; var d = deep; deep = null;
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  Entrance.goIn(true);
+  if (d.room && Sale.floorInfo(d.room)) goRoom(d.room);
+  if (d.item) setTimeout(function () { Rooms.openItem(d.item); }, 400);
+}
+function load() { return Api.call('view').then(function (v) { V = v; render(); applyDeep(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
 
 // Item counts per sales floor (fixtures and sold items don't count).
 function floorCounts() { var m = {}; V.items.forEach(function (i) { if (i.status !== 'Sold' && i.kind !== 'fixture') { var f = Sale.floorOf(i.room); if (f) m[f] = (m[f] || 0) + 1; } }); return m; }
@@ -453,6 +464,7 @@ document.getElementById('bulkBtn').onclick = function () { offerDlg([], 'bulk');
 document.getElementById('msgBtn').onclick = msgDlg;
 document.getElementById('copyLink').onclick = function () { var u = 'https://mustangmovingsale.github.io/', t = this; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { t.textContent = 'Link copied'; }).catch(function () { t.textContent = u; }); };
 Entrance.init(); Trail.init(); document.body.classList.add('has-trail');
+AdminBar.init();
 load(); setInterval(load, 120000);
 </script>
 </body>
