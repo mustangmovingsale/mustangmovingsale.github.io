@@ -35,7 +35,12 @@ nav button.on{background:#fff;color:var(--navy)}
 .thumb{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center}
 .it h3{margin:0;font-size:18px}
 .pill{display:inline-block;border-radius:7px;padding:1px 8px;font-size:13px;font-weight:700;margin-right:6px}
-.p-Available{background:#E3EFE2;color:#24452A}.p-Offers{background:#FFF0CC;color:#5C3D00}.p-Pending{background:#DDE7F5;color:#1F3A5F}.p-Sold{background:#F6DAD6;color:#7A1E14}.p-Hidden{background:#E6E6E6;color:#333}
+.p-Available{background:#E3EFE2;color:#24452A}.p-Offers{background:#FFF0CC;color:#5C3D00}.p-Pending{background:#DDE7F5;color:#1F3A5F}.p-Sold{background:#F6DAD6;color:#7A1E14}.p-Hidden{background:#E6E6E6;color:#333}.p-Draft{background:#EDE3F7;color:#3E1F66}
+.editbn .drs{flex-basis:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed #E3A946;padding-top:6px;font-size:15px}.editbn .drs span{flex:none;min-width:0}
+.drstrip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#F5EEFB;border:1.5px solid #B99AD8;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#3E1F66}
+.apdraft{position:absolute;left:2px;top:2px;background:#EDE3F7;color:#3E1F66;font:700 11px Inter,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.arr-ti em.dr{color:#3E1F66}
+.glv{position:fixed;inset:0;z-index:9000;background:rgba(20,30,50,.45);display:flex;align-items:center;justify-content:center;padding:16px}.glv .card{max-width:520px;width:100%;margin:0}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--ink2)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
@@ -164,7 +169,7 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=2"></script>
+<script src="logic.js?v=3"></script>
 <script src="api.js?v=5"></script>
 <script src="floor.js?v=5"></script>
 <script src="decor/decor-data.js?v=1"></script>
@@ -173,11 +178,11 @@ textarea{min-height:70px}
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
-<script src="lot.js?v=7"></script>
-<script src="arrange.js?v=4"></script>
+<script src="lot.js?v=8"></script>
+<script src="arrange.js?v=5"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
-<script src="adminbar.js?v=2"></script>
+<script src="adminbar.js?v=3"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -217,7 +222,7 @@ function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no n
 function fmtPhone(p) { p = String(p); return p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p; }
 function when(t) { if (!t) return ''; var f = Sale.fmt(t), sec = ('0' + new Date(Number(t)).getSeconds()).slice(-2); return f.replace(/ (AM|PM)$/, ':' + sec + ' $1'); }
 function itemOf(id) { for (var i = 0; i < A.items.length; i++) if (A.items[i].id === id) return A.items[i]; return null; }
-function pill(s) { return '<span class="pill p-' + (s === 'Offers open' ? 'Offers' : s) + '">' + esc(s) + '</span>'; }
+function pill(s, i) { if (i && i.draft) return '<span class="pill p-Draft">Draft</span>' + (s === 'Hidden' ? '<span class="pill p-Hidden">Hidden</span>' : ''); return '<span class="pill p-' + (s === 'Offers open' ? 'Offers' : s) + '">' + esc(s) + '</span>'; }
 
 function render() {
   var unseen = A.log.filter(function (n) { return !n.seen; }).length;
@@ -238,10 +243,39 @@ function drawEditBanner() {
   var b = $('editBanner'); if (!editRoom) { b.hidden = true; return; }
   var f = Sale.floorInfo(editRoom), nm = f ? f[1] : editRoom, cur = tab === 'floors' ? Arr.floor() : '';
   b.hidden = false;
+  var dr = draftsIn(editRoom), drn = dr.filter(function (i) { return i.kind !== 'box'; }).length || dr.length;
   b.innerHTML = '<div class="in"><span>✏️ Edit mode: ' + esc(nm) + '. Changes save as you go.</span>' +
     (tab !== 'floors' || (cur && cur !== editRoom) ? '<button class="btn line" data-editback="1">🧱 Back to arranging the ' + esc(nm.toLowerCase()) + '</button>' : '') +
     '<a class="btn navy" href="index.html?room=' + encodeURIComponent(editRoom) + (Api.demo ? '&demo=1' : '') + '" title="Leave edit mode and see the room as buyers do">✅ Done: back to the room</a>' +
-    '<button class="btn line" data-editoff="1" title="Stay on the admin page without edit mode">Exit edit mode</button></div>';
+    '<button class="btn line" data-editoff="1" title="Stay on the admin page without edit mode">Exit edit mode</button>' +
+    (dr.length ? '<div class="drs"><span>📝 ' + drn + ' draft item' + (drn === 1 ? '' : 's') + ' in this room (buyers can\'t see ' + (drn === 1 ? 'it' : 'them') + ' yet):</span><button class="btn green" data-golive="' + esc(dr.map(function (i) { return i.id; }).join(',')) + '">🟢 Put ' + (drn === 1 ? 'it' : 'them') + ' on sale</button><button class="btn line" data-ifilt="draft" data-tab="items">See the drafts</button></div>' : '') + '</div>';
+}
+// Drafts whose room is on this sales floor (lot boxes included).
+function draftsIn(fl) { return A.items.filter(function (i) { return i.draft && Sale.floorOf(i.room) === fl; }); }
+// Put drafts on sale (Dec 18). A lot goes live whole: its box and all its pieces. Pieces not placed on the floor yet are counted first.
+function goLiveFlow(idStr) {
+  var want = {}; idStr.split(',').forEach(function (id) { var it = itemOf(id); if (!it) return; want[id] = 1; if (it.lot) want[it.lot] = 1; });
+  Object.keys(want).forEach(function (id) { var it = itemOf(id); if (it && it.kind === 'box') A.items.forEach(function (x) { if (x.lot === id) want[x.id] = 1; }); });
+  var all = Object.keys(want).map(itemOf).filter(function (x) { return x && x.draft; });
+  if (!all.length) return alertBox('Those are already on sale.');
+  var off = all.filter(function (x) { return x.kind !== 'box' && Sale.floorOf(x.room) && !x.host; });
+  var n = all.filter(function (x) { return x.kind !== 'box'; }).length, box = all.filter(function (x) { return x.kind === 'box'; })[0];
+  var go = function () { return act(call('goLive', { ids: all.map(function (x) { return x.id; }) })); };
+  if (!off.length) return go();
+  var fl = Sale.floorOf(off[0].room), fnm = ((Sale.floorInfo(fl) || [])[1] || '').toLowerCase();
+  var d = document.createElement('div'); d.className = 'glv'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+  d.innerHTML = '<div class="card"><h3 style="margin-top:0">' + off.length + ' of ' + n + ' piece' + (n === 1 ? '' : 's') + ' ' + (off.length === 1 ? 'isn\'t' : 'aren\'t') + ' on the ' + esc(fnm) + ' floor yet</h3>' +
+    '<p>' + (box ? 'Putting <b>' + esc(box.name) + '</b> on sale lists the lot and all ' + n + ' pieces. ' : '') + 'Pieces that aren\'t placed won\'t show on the sales floor; buyers find them only in the room\'s list' + (box ? ' and in the lot' : '') + '.</p>' +
+    '<div class="small" style="margin-bottom:8px">Not placed: ' + off.slice(0, 8).map(function (x) { return '#' + esc(x.id) + ' ' + esc(x.name); }).join(', ') + (off.length > 8 ? ' and ' + (off.length - 8) + ' more' : '') + '</div>' +
+    '<div class="row"><button class="btn navy" data-glv="place">🧱 Place them first</button><button class="btn green" data-glv="list">🟢 List anyway</button><button class="btn line" data-glv="no">Cancel</button></div></div>';
+  document.body.appendChild(d);
+  d.onclick = function (e) {
+    var b = e.target.closest('[data-glv]'); if (!b && e.target !== d) return;
+    var v = b ? b.dataset.glv : 'no'; e.stopPropagation();
+    if (v === 'list') { go().then(function () { d.remove(); }); return; }
+    d.remove();
+    if (v === 'place') { Arr.setFloor(fl); tab = 'floors'; editing = null; render(); window.scrollTo(0, 0); }
+  };
 }
 function alerts() {
   var h = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Notifications</h2><button class="btn line" data-act="seen">Mark all read</button></div><div class="card">';
@@ -250,14 +284,16 @@ function alerts() {
 }
 
 function items() {
-  var F = [['active', 'Active'], ['Offers open', 'Offers open'], ['Pending', 'Pending'], ['Available', 'Available'], ['Sold', 'Sold'], ['Hidden', 'Hidden'], ['all', 'All']];
-  var list = A.items.filter(function (i) { return ifilt === 'all' || (ifilt === 'active' ? i.status !== 'Sold' && i.status !== 'Hidden' : i.status === ifilt); });
-  var h = '<h2>Items <span class="small">(' + list.length + ')</span></h2><div class="row" style="margin:0 0 8px"><input id="i_q" type="search" placeholder="Search name or # (K4)" style="flex:1;min-width:160px">' + roomSelect('i_room', '').replace('Pick a room', 'All rooms') + '<button class="btn navy" data-tab="add">+ Add item</button><button class="btn gold" data-jfix="1">✂ Split joined photos</button></div><div class="filters">' + F.map(function (f) { return '<button data-ifilt="' + f[0] + '" class="' + (ifilt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+  var F = [['active', 'Active'], ['Offers open', 'Offers open'], ['Pending', 'Pending'], ['Available', 'Available'], ['Sold', 'Sold'], ['draft', 'Draft'], ['Hidden', 'Hidden'], ['all', 'All']];
+  var nd = A.items.filter(function (i) { return i.draft; }).length;
+  var list = A.items.filter(function (i) { return ifilt === 'all' || (ifilt === 'draft' ? i.draft : !i.draft && (ifilt === 'active' ? i.status !== 'Sold' && i.status !== 'Hidden' : i.status === ifilt)); });
+  var h = '<h2>Items <span class="small">(' + list.length + ')</span></h2><div class="row" style="margin:0 0 8px"><input id="i_q" type="search" placeholder="Search name or # (K4)" style="flex:1;min-width:160px">' + roomSelect('i_room', '').replace('Pick a room', 'All rooms') + '<button class="btn navy" data-tab="add">+ Add item</button><button class="btn gold" data-jfix="1">✂ Split joined photos</button></div><div class="filters">' + F.map(function (f) { return '<button data-ifilt="' + f[0] + '" class="' + (ifilt === f[0] ? 'on' : '') + '">' + f[1] + (f[0] === 'draft' && nd ? ' (' + nd + ')' : '') + '</button>'; }).join('') + '</div>' +
+    (ifilt === 'draft' && list.length ? '<p class="small" style="margin:0 0 8px">Drafts are saved but not on the site yet. Place them in their room and fix names and prices, then tap 🟢 Put it on sale.</p>' : '');
   if (!list.length) return h + '<div class="card">No items here.</div>';
   return h + list.map(function (i) {
     if (editing === i.id) return editCard(i);
     var x = '<div class="card it" data-q="' + esc((i.id + ' ' + i.name + ' ' + i.collection).toLowerCase()) + '" data-room="' + i.room + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') + '<div>';
-    x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + pill(i.status) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only') + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
+    x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + pill(i.status, i) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only') + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
       '<div class="small">' + [i.lot ? (i.lotOnly ? 'Sold only with lot #' : 'Also in lot #') + esc(i.lot) : '', i.dsp ? 'Display (' + esc(Displays.frame(i.dsp.f).name) + ', ' + i.dsp.c + '×' + i.dsp.r + ')' : '', i.kind === 'box' ? 'Treasure box' + (i.boxCount ? ' (' + i.boxCount + ' pieces)' : '') : '', i.collection ? 'Collection: ' + esc(i.collection) : '', placeText(i), i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's')].filter(Boolean).join(' · ') + '</div>';
     if (i.status === 'Offers open') x += '<div class="small">Window ' + (Number(i.windowEnds) > A.now ? 'closes ' : 'closed ') + when(i.windowEnds) + '</div>';
     if (i.status === 'Pending' && i.pending) {
@@ -274,7 +310,9 @@ function items() {
     x += '<div class="row">';
     if (i.offers.length && i.status !== 'Pending') x += '<button class="btn red" data-declineall="' + i.id + '">Accept none (back to Available)</button>';
     if (i.status === 'Sold') x += '<span>Sold for <b>$' + i.soldPrice + '</b> ' + when(i.soldAt) + '</span><button class="btn line" data-relist="' + i.id + '">Put back for sale</button>';
-    if (i.status === 'Available' || i.status === 'Offers open') x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
+    if (i.draft) { var lb = i.lot ? itemOf(i.lot) : null;
+      x += '<button class="btn green" data-golive="' + esc(i.id) + '" title="Show it to buyers' + (i.kind === 'box' || lb ? ', together with every piece of the lot' : '') + '">🟢 Put ' + (i.kind === 'box' ? 'the lot' : (lb ? 'its lot #' + esc(lb.id) : 'it')) + ' on sale</button>'; }
+    else if (i.status === 'Available' || i.status === 'Offers open') x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
     x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
@@ -447,10 +485,11 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || !A) return; var d = b.dataset;
   if (Arr.click(d)) return;
   if (Lot.click(d)) return;
+  if (d.golive) { goLiveFlow(d.golive); return; }
   if (d.jfix) { Joins.openFix(d.jone ? '#' + d.jone : undefined); return; }
   if (d.editback) { Arr.setFloor(editRoom); tab = 'floors'; editing = null; render(); window.scrollTo(0, 0); return; }
   if (d.editoff) { editRoom = ''; render(); return; }
-  if (d.tab) { tab = d.tab; editing = null; render(); if (tab === 'alerts') call('seen'); }
+  if (d.tab) { tab = d.tab; if (d.ifilt) ifilt = d.ifilt; editing = null; render(); if (tab === 'alerts') call('seen'); }
   else if (d.act === 'seen') act(call('seen'));
   else if (d.ifilt) { ifilt = d.ifilt; render(); }
   else if (d.accept) { if (confirm('Accept this offer? The item(s) go Pending for 24 hours.')) act(call('accept', { offerId: d.accept })); }

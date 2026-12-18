@@ -34,6 +34,9 @@ var Sale = (function () {
 
   function empty() { return { items: [], displays: [], offers: [], contacts: [], favs: [], log: [], meta: { counters: {}, seq: 0 } }; }
   function isOn(v) { return v === true || v === 'y' || v === 'TRUE' || v === 1; }
+  // Drafts (Dec 18): saved but not on the site yet. Separate from items hidden on purpose (status Hidden).
+  function isDraft(it) { return !!it && isOn(it.draft); }
+  function listed(it) { return it.status !== 'Hidden' && !isDraft(it); }
 
   // Old "Displays" (photo + tap spots) become shelving units: a display-only fixture whose picture already
   // shows its items (spots mode). The items keep their spots, now as placements on that unit.
@@ -110,7 +113,7 @@ var Sale = (function () {
 
   // Rules 14, 16, 29: Grab It takes it at the set price; item goes Pending for 24 hours.
   function grab(db, a, now) {
-    var it = item(db, a.itemId); if (!it || it.status === 'Hidden' || it.kind === 'fixture') err('That item is no longer listed.');
+    var it = item(db, a.itemId); if (!it || !listed(it) || it.kind === 'fixture') err('That item is no longer listed.');
     if (isOn(it.lotOnly)) err('This piece is sold only as part of its whole lot.');
     if (!(num(it.price) > 0)) err('This item takes offers only.');
     if (it.status === 'Sold') err('Sorry, this item has sold.');
@@ -132,13 +135,13 @@ var Sale = (function () {
   function makeOffer(db, a, now) {
     var amount = money(a.amount);
     if (!(amount > 0)) err('Please enter your offer amount.');
-    var list = a.bulk ? db.items.filter(function (i) { return i.status !== 'Sold' && i.status !== 'Hidden' && i.kind !== 'fixture' && !isOn(i.lotOnly); }).map(function (i) { return i.id; })
+    var list = a.bulk ? db.items.filter(function (i) { return i.status !== 'Sold' && listed(i) && i.kind !== 'fixture' && !isOn(i.lotOnly); }).map(function (i) { return i.id; })
       : ids(Array.isArray(a.itemIds) ? a.itemIds.join(',') : a.itemIds);
     var seen = {}; list = list.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
     if (!list.length) err('Please pick at least one item.');
     list.forEach(function (id) {
       var it = item(db, id);
-      if (!it || it.status === 'Hidden' || it.kind === 'fixture') err('One of those items is no longer listed.');
+      if (!it || !listed(it) || it.kind === 'fixture') err('One of those items is no longer listed.');
       if (it.status === 'Sold') err(it.name + ' has already sold. Please remove it and try again.');
       if (!a.bulk && isOn(it.lotOnly)) err(it.name + ' is sold only as part of its whole lot.');
     });
@@ -169,7 +172,7 @@ var Sale = (function () {
 
   // Rules 38-41: favorites. Device-based, contact optional.
   function favorite(db, a, now) {
-    var it = item(db, a.itemId); if (!it) err('That item is no longer listed.');
+    var it = item(db, a.itemId); if (!it || isDraft(it)) err('That item is no longer listed.');
     var dev = String(a.device || '').slice(0, 64); if (!dev) err('Missing device id.');
     var c = null;
     if (a.contact && (a.contact.phone || a.contact.email)) c = useContact(db, a.contact, now, false);
@@ -205,7 +208,7 @@ var Sale = (function () {
   /* ---------- What the public sees (no amounts, no contact info) ---------- */
   function publicView(db, now) {
     var WEEK = 7 * DAY;
-    var items = db.items.filter(function (i) { return i.status !== 'Hidden'; }).map(function (it) {
+    var items = db.items.filter(listed).map(function (it) {
       var open = openOffersOn(db, it.id);
       return {
         id: it.id, room: it.room, roomName: roomName(it.room), name: it.name, price: num(it.price) > 0 ? num(it.price) : null,
@@ -225,7 +228,7 @@ var Sale = (function () {
     });
     var cols = {}; items.forEach(function (i) { if (i.collection && i.kind === 'item') cols[i.collection] = (cols[i.collection] || 0) + 1; });
     // Rule 75: recent sales for the "just sold" ribbon (names only, no buyers, no prices).
-    var justSold = db.items.filter(function (i) { return i.status === 'Sold' && num(i.soldAt) > now - 14 * DAY; })
+    var justSold = db.items.filter(function (i) { return i.status === 'Sold' && !isDraft(i) && num(i.soldAt) > now - 14 * DAY; })
       .sort(function (a, b) { return num(b.soldAt) - num(a.soldAt); }).slice(0, 8).map(function (i) { return i.name; });
     var forSale = items.filter(function (i) { return i.kind !== 'fixture'; });
     var total = forSale.length, sold = forSale.filter(function (i) { return i.status === 'Sold'; }).length;
@@ -260,7 +263,8 @@ var Sale = (function () {
       kind: kindOf(a), collection: String(a.collection || '').trim(), story: a.story || '', display: '', sx: '', sy: '',
       shelf: a.shelf ? 'y' : '', spots: a.spots ? 'y' : '', cut: a.cut || '', host: '', px: '', py: '', ph: '', rot: '', flip: '', pz: '',
       boxLink: a.boxLink || '', boxList: a.boxList || '', boxCount: num(a.boxCount) || '', boxNote: a.boxNote || '',
-      w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '', noChest: a.noChest ? 'y' : '' };
+      w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '', noChest: a.noChest ? 'y' : '',
+      draft: a.draft ? 'y' : '' };
     db.items.push(it);
     return { ok: true, id: it.id };
   }
@@ -290,7 +294,20 @@ var Sale = (function () {
     if (a.photos !== undefined) it.photos = strs(a.photos).join(',');
     if (a.hidden === true && it.status !== 'Sold') it.status = 'Hidden';
     if (a.hidden === false && it.status === 'Hidden') { it.status = 'Available'; }
+    if (a.draft !== undefined) it.draft = a.draft ? 'y' : '';
     return { ok: true };
+  }
+  // Dec 18: put drafts on sale. A lot box brings all its pieces; a piece brings its whole lot (box + other pieces),
+  // so buyers never see a piece whose lot is still a draft.
+  function goLive(db, a, now) {
+    var want = {}, list = strs(Array.isArray(a.ids) ? a.ids : a.ids || a.id);
+    list.forEach(function (id) { var it = item(db, id); if (!it) return; want[it.id] = 1; if (it.lot) want[it.lot] = 1; });
+    Object.keys(want).forEach(function (id) { var it = item(db, id); if (it && it.kind === 'box') db.items.forEach(function (x) { if (x.lot === it.id) want[x.id] = 1; }); });
+    var done = [];
+    Object.keys(want).forEach(function (id) { var it = item(db, id); if (it && isDraft(it)) { it.draft = ''; it.created = now; done.push(it.id); } });
+    if (!done.length) err('Those are already on sale.');
+    note(db, now, 'live', 'You put ' + done.length + ' item' + (done.length === 1 ? '' : 's') + ' on sale: ' + done.join(', ') + '.', done);
+    return { ok: true, ids: done };
   }
 
   // Rules 61, 67: display photos and tap spots.
@@ -489,8 +506,9 @@ var Sale = (function () {
     var pendOffers = {}; pend.forEach(function (i) { pendOffers[i.pendingOffer] = 1; });
     var pendDollars = Object.keys(pendOffers).reduce(function (s, id) { var o = offer(db, id); return s + (o ? num(o.amount) : 0); }, 0);
     return {
-      listed: db.items.filter(function (i) { return i.status !== 'Hidden' && i.kind !== 'fixture'; }).length,
-      available: db.items.filter(function (i) { return i.status === 'Available'; }).length,
+      listed: db.items.filter(function (i) { return listed(i) && i.kind !== 'fixture'; }).length,
+      available: db.items.filter(function (i) { return i.status === 'Available' && !isDraft(i); }).length,
+      drafts: db.items.filter(isDraft).length,
       offersOpen: db.items.filter(function (i) { return i.status === 'Offers open'; }).length,
       soldCount: sold.length, soldDollars: money(sold.reduce(function (s, i) { return s + num(i.soldPrice); }, 0)),
       pendingCount: pend.length, pendingDollars: money(pendDollars)
@@ -507,7 +525,7 @@ var Sale = (function () {
         photos: ids(it.photos), labels: labelsOf(it.labels), kind: kindOf(it), collection: it.collection || '', story: it.story || '',
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz), boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: it.boxCount || '', boxNote: it.boxNote || '',
-        lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '',
+        lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '', draft: isDraft(it),
         status: it.status, windowEnds: it.windowEnds, pendingUntil: it.pendingUntil, soldPrice: it.soldPrice, soldAt: it.soldAt,
         created: it.created, pending: p ? offerOut(db, p) : null, offers: open, favCount: favs.length,
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
@@ -531,7 +549,7 @@ var Sale = (function () {
   var buyerActions = { grab: grab, offer: makeOffer, raise: raiseOffer, favorite: favorite, lookup: lookup, message: message };
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
-    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat };
+    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive };
 
   return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };

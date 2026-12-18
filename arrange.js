@@ -11,7 +11,8 @@ var Arr = (function () {
   function F() { return Sale.floorInfo(floor) || Sale.FLOORS[0]; }
   function host() { return unit || 'F:' + floor; }
   function inFloor(i) { return Sale.floorOf(i.room) === floor; }
-  function chestHere() { var b = A.items.filter(function (i) { return i.kind === 'box' && i.status !== 'Hidden'; })[0]; return b && Sale.floorOf(b.room) === floor; }
+  // The chest sits in the room of the first box buyers can see that is kept in the chest (same rule as the sales site).
+  function chestHere() { var b = A.items.filter(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; })[0]; return b && Sale.floorOf(b.room) === floor; }
   function chestItem() { var p = A.chestPos || {}; return { id: '_chest', name: 'Treasure chest', kind: 'chest', host: p.host || '', px: p.px, py: p.py, ph: p.ph, rot: p.rot, flip: p.flip === 'y' || p.flip === true, pz: p.pz, cut: Floor.CHEST, photos: [Floor.CHEST], shelf: false }; }
   // Decor for this floor (a working copy; saved as a whole list)
   function decList() { A.decor = A.decor || {}; if (!Array.isArray(A.decor[floor])) A.decor[floor] = Decor.list(floor, null); return A.decor[floor]; }
@@ -41,7 +42,7 @@ var Arr = (function () {
     return '<div class="ap' + (sel === i.id ? ' sel' : '') + (i.shelf ? ' unit' : '') + (ghost ? ' spot' : '') + (i.status === 'Sold' ? ' sold' : '') + '" data-ap="' + i.id + '" style="' + Floor.posStyle(i, 0, K()) + '" title="' + esc('#' + i.id + ' ' + i.name) + '">' +
       (ghost ? '<span class="apdot">' + esc(i.id) + '</span>' : Floor.imgTag(Floor.pic(i), i.flip, i.name)) + Floor.dspSvg(i) +
       kids.map(function (k) { return '<div class="ap kid" style="' + Floor.posStyle(k) + '">' + Floor.imgTag(Floor.pic(k), k.flip) + '</div>'; }).join('') +
-      (!i.cut && i.id !== '_chest' && !ghost ? '<span class="apwarn">No cutout yet</span>' : '') +
+      (!i.cut && i.id !== '_chest' && !ghost ? '<span class="apwarn">No cutout yet</span>' : '') + (i.draft ? '<span class="apdraft">Draft</span>' : '') +
       (sel === i.id ? handles() : '') + '</div>';
   }
   function handles() { return '<span class="h-rot" data-h="rot" title="Drag to rotate"></span><span class="h-size" data-h="size" title="Drag to resize"></span>'; }
@@ -58,6 +59,8 @@ var Arr = (function () {
       '<span>' + nOf() + ' section' + (nOf() === 1 ? '' : 's') + '</span><button class="btn line" data-awid="1"' + (nOf() >= Sale.MAXW ? ' disabled' : '') + ' aria-label="Make the room wider">+</button>' +
       '<span class="small">Each + adds a stretch of plain wall and floor in the middle, for rows of bookcases or more displays.</span>' +
       '<span class="small arr-flat" id="arrFlat">' + esc(flatMsg) + '</span></div>';
+    if (!unit && editRoom !== floor) { var dr = A.items.filter(function (i) { return i.draft && inFloor(i); }), drn = dr.filter(function (i) { return i.kind !== 'box'; }).length || dr.length;
+      if (dr.length) h += '<div class="drstrip"><span>📝 ' + drn + ' draft item' + (drn === 1 ? '' : 's') + ' in this room (buyers can\'t see ' + (drn === 1 ? 'it' : 'them') + ' yet)</span><button class="btn green" data-golive="' + esc(dr.map(function (i) { return i.id; }).join(',')) + '">🟢 Put ' + (drn === 1 ? 'it' : 'them') + ' on sale</button></div>'; }
     h += barHtml();
     var ratio = unit ? '' : 'aspect-ratio:' + (a.ar * K()) + ';width:' + (100 * K()) + '%;min-width:' + Math.round(900 * K()) + 'px;';
     h += '<div class="arr-pan" id="arrPan"><div class="arr-stage' + (unit ? ' unitstage' : '') + '" id="arrStage" style="' + ratio + '">' +
@@ -66,7 +69,7 @@ var Arr = (function () {
     h += '<h3 style="margin:16px 0 6px">Off the ' + (unit ? 'shelves' : 'floor') + ' (' + tr.length + ')</h3>' +
       (tr.length ? '<div class="arr-tray">' + tr.map(function (i) {
         return '<div class="arr-ti" data-at="' + i.id + '" title="Tap to add, or drag onto the ' + (unit ? 'shelves' : 'floor') + '">' + Floor.imgTag(Floor.pic(i), false) +
-          '<span>' + (i.id === '_chest' ? '' : '#' + esc(i.id) + ' ') + esc(i.name) + (i.cut || i.id === '_chest' ? '' : '<em>no cutout</em>') + (i.shelf ? '<em class="u">shelving unit</em>' : '') + '</span></div>';
+          '<span>' + (i.id === '_chest' ? '' : '#' + esc(i.id) + ' ') + esc(i.name) + (i.cut || i.id === '_chest' ? '' : '<em>no cutout</em>') + (i.draft ? '<em class="dr">draft, not on sale yet</em>' : '') + (i.shelf ? '<em class="u">shelving unit</em>' : '') + '</span></div>';
       }).join('') + '</div>' : '<p class="small">Everything in this room is ' + (unit ? 'on these shelves or elsewhere.' : 'on the floor or on shelves.') + '</p>');
     if (!unit) {
       var units = pl.filter(function (i) { return i.shelf; });

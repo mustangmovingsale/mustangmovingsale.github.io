@@ -6,7 +6,10 @@
    which half gets a cutout (split.js). After saving, cutouts are made in the background (CutQ).
    Photos are copied into the sale site's storage. Uses globals from admin.html: A, call, $, esc, render, reload, tab. */
 var Lot = (function () {
-  var P = [], G = [], gap = 20, autoGap = 20, busy = '', mode = 'each', saved = null, sel = -1, note = '', finding = 0;
+  var P = [], G = [], gap = 20, autoGap = 20, busy = '', mode = 'each', saved = null, sel = -1, note = '', finding = 0, loads = [], queued = false;
+  // Pictures still coming in (folder reading or Google Photos copying). Save waits for these (Dec 18).
+  function track(p) { loads.push(p); var done = function () { loads.splice(loads.indexOf(p), 1); }; p.then(done, done); return p; }
+  function whenLoaded() { return loads.length ? Promise.all(loads.map(function (p) { return p.catch(function () {}); })).then(whenLoaded) : Promise.resolve(); }
   var S = { coll: '', room: '', price: '', lotPrice: '', story: '', chest: true };
 
   /* ---------- 1. bringing pictures in ---------- */
@@ -17,6 +20,7 @@ var Lot = (function () {
     saved = null; var n = 0, skipped = 0, start = P.length;
     busy = 'Reading ' + files.length + ' pictures…'; draw();
     var chain = Promise.resolve();
+    track(new Promise(function (res) { setTimeout(function () { chain.then(res, res); }, 0); }));
     files.forEach(function (f) {
       chain = chain.then(function () {
         return Promise.all([exifTime(f), decode(f)]).then(function (r) {
@@ -209,12 +213,16 @@ var Lot = (function () {
       (mode !== 'each' ? '<label>Price for the whole lot (blank = make an offer)<input id="lotLotPrice" type="number" min="0" inputmode="decimal" value="' + esc(S.lotPrice) + '"></label>' : '') +
       (mode !== 'each' ? '<label class="chk full"><input type="checkbox" id="lotChest"' + (S.chest ? ' checked' : '') + '> 🧰 Put this lot in the treasure chest (you can take it out or put it back later from Items)</label>' : '') +
       '<label class="full">Story note (optional, shown on each piece)<input id="lotStory" value="' + esc(S.story) + '" placeholder="Most of our angels came from Dillard\'s."></label></div>' +
-      '<div class="row"><button class="btn green" data-lsave="1">Add ' + G.length + ' item' + (G.length === 1 ? '' : 's') + (mode !== 'each' ? ' and the lot' : '') + '</button><span id="lotMsg"></span></div></div>';
+      '<div class="row"><button class="btn green' + (queued ? ' is-busy' : '') + '" data-lsave="1"' + (queued ? ' disabled aria-busy="true"' : '') + '>💾 Save as draft (not on the site yet)</button><span id="lotMsg">' + (queued ? 'Waiting for the pictures to finish copying, then saving…' : '') + '</span></div>' +
+      '<p class="small" style="margin:6px 0 0">Saves ' + G.length + ' item' + (G.length === 1 ? '' : 's') + (mode !== 'each' ? ' and the lot box' : '') + ' as drafts: hidden from buyers until you tap 🟢 Put it on sale. You can place them in the room and change names and prices first.</p></div>';
   }
   function savedHtml() {
-    var s = saved;
-    return '<div class="card"><h3 style="margin-top:0">Added ✓</h3><p>' + s.ids.length + ' item' + (s.ids.length === 1 ? '' : 's') + ' (#' + esc(s.ids[0]) + (s.ids.length > 1 ? ' to #' + esc(s.ids[s.ids.length - 1]) : '') + ')' + (s.lot ? ' and the lot #' + esc(s.lot) : '') + ' in the ' + esc(Sale.roomName(s.room).toLowerCase()) + '.</p>' +
-      '<div class="row">' + (s.cutDone ? '<button class="btn line" data-lnocut="1">↩ Undo cutouts (use full photos)</button>' : '') + '<button class="btn navy" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
+    var s = saved, all = s.ids.concat(s.lot ? [s.lot] : []), still = all.filter(function (id) { var x = itemOf(id); return x && x.draft; }).length, fl = Sale.floorOf(s.room);
+    var live = !still;
+    return '<div class="card"><h3 style="margin-top:0">' + (live ? 'On sale ✓' : 'Saved as drafts ✓') + '</h3><p>' + s.ids.length + ' item' + (s.ids.length === 1 ? '' : 's') + ' (#' + esc(s.ids[0]) + (s.ids.length > 1 ? ' to #' + esc(s.ids[s.ids.length - 1]) : '') + ')' + (s.lot ? ' and the lot #' + esc(s.lot) : '') + ' in the ' + esc(Sale.roomName(s.room).toLowerCase()) + '. ' +
+      (live ? 'Buyers can see them now.' : '<b>Not on the site yet.</b> They wait in the room\'s edit tray, so you can place them on the sales floor and fix names and prices first.') + '</p>' +
+      '<div class="row">' + (!live && fl ? '<button class="btn navy" data-lplace="1">🧱 Place them in the room</button>' : '') + (!live ? '<button class="btn green" data-golive="' + esc(all.join(',')) + '">🟢 Put it on sale</button>' : '') +
+      (s.cutDone ? '<button class="btn line" data-lnocut="1">↩ Undo cutouts (use full photos)</button>' : '') + '<button class="btn line" data-lbuild="1">🗄 Build a display with them</button><button class="btn line" data-lnew="1">Add another lot</button></div>' +
       '<p class="small" id="lotCutMsg">' + esc(s.cutMsg || '') + '</p></div>';
   }
   function roomSelect(id, cur) { return '<select id="' + id + '"><option value="">Pick a room</option>' + A.rooms.map(function (r) { return '<option value="' + r[0] + '"' + (cur === r[0] ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('') + '</select>'; }
@@ -296,7 +304,10 @@ var Lot = (function () {
     if (d.ljoin !== undefined) { var pj = P[+d.ljoin]; sel = -1; if (pj.je) { pj.je.on = true; draw(); return true; } Joins.guess(pj.thumb).then(function (j) { pj.je = { key: d.ljoin, thumb: pj.thumb, j: j, on: true, half: '' }; draw(); }); return true; }
     if (d.lstr !== undefined) { var p = P[+d.lstr]; Straighten.open(p.full || p.url, function (data) { p.full = data; p.url = ''; p.thumb = data; draw(); }, { title: 'photo ' + p.name }); return true; }
     if (d.lmerge !== undefined) { var m = +d.lmerge, a = G[m - 1], b = G[m]; a.photos = a.photos.concat(b.photos).sort(function (x, y) { return P[x].time - P[y].time; }); G.splice(m, 1); sel = -1; draw(); return true; }
-    if (d.lsave) { keep(); saveAll(); return true; }
+    if (d.lsave) { keep(); if (queued) return true;
+      if (loads.length) { queued = true; draw(); whenLoaded().then(function () { queued = false; keep(); draw(); if (G.length) saveAll(); }); return true; }
+      saveAll(); return true; }
+    if (d.lplace) { Arr.setFloor(Sale.floorOf(saved.room)); tab = 'floors'; render(); window.scrollTo(0, 0); return true; }
     if (d.lnocut) { var s2 = saved; s2.cutMsg = 'Restoring the full photos on all ' + s2.ids.length + ' items…'; draw();
       call('batch', { steps: s2.ids.map(function (id) { return { action: 'updateItem', args: { id: id, cut: '' } }; }) })
         .then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
@@ -356,7 +367,7 @@ var Lot = (function () {
       var chain = Promise.resolve();
       if (mode !== 'each') chain = chain.then(function () {
         msg('Adding the lot…');
-        return call('addItem', { kind: 'box', room: S.room, name: S.coll.trim() + ' (whole lot)', price: S.lotPrice, collection: '', story: S.story, noChest: !S.chest,
+        return call('addItem', { kind: 'box', draft: true, room: S.room, name: S.coll.trim() + ' (whole lot)', price: S.lotPrice, collection: '', story: S.story, noChest: !S.chest,
           photos: X.slice(0, 12).map(function (x) { return U[x[0].k]; }), labels: G.slice(0, 12).map(function (g, n) { return g.name || S.coll + ' ' + (n + 1); }),
           boxNote: G.length + ' pieces, sold together' + (mode === 'both' ? ' (or one at a time)' : '') + '. Tap any piece in the room to see it up close.' }).then(function (r) { lotId = r.id; });
       });
@@ -365,7 +376,7 @@ var Lot = (function () {
         var steps = G.map(function (g, n) {
           return { action: 'addItem', args: { kind: 'item', room: S.room, name: (g.name || S.coll.trim() + ' ' + (n + 1)).trim(), price: mode === 'whole' ? '' : (g.price !== '' ? g.price : S.price),
             collection: S.coll.trim(), story: S.story, photos: X[n].map(function (v) { return U[v.k]; }), labels: X[n].map(function (v) { return v.l; }),
-            lot: lotId, lotOnly: mode === 'whole' } };
+            lot: lotId, lotOnly: mode === 'whole', draft: true } };
         });
         return call('batch', { steps: steps }).then(function (rs) { rs.forEach(function (r, n) { ids.push(r.id); G[n].saved = r.id; }); });
       });
@@ -455,8 +466,9 @@ var Lot = (function () {
   // Copy the picked photos into the sale's storage (on the Google script), and keep small previews here for sorting.
   function bring(items) {
     if (!items.length) { GP.msg = 'No pictures were picked.'; draw(); return; }
-    GP.msg = items.length + ' pictures picked. Copying them into the sale…'; draw(); saved = null;
+    GP.msg = items.length + ' pictures picked. Copying them into the sale…'; saved = null; draw();
     var start = P.length, chain = Promise.resolve(), n = 0;
+    track(new Promise(function (res) { setTimeout(function () { chain.then(res, res); }, 0); }));
     var meta = function (m) { return { id: m.id, baseUrl: m.mediaFile.baseUrl, filename: m.mediaFile.filename || '' }; };
     if (Api.demo) { // preview: no Google script yet, so the page fetches the pictures itself
       items.forEach(function (m) { chain = chain.then(function () {

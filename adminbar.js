@@ -81,6 +81,7 @@ var AdminBar = (function () {
       h += chip(adminHref('tab=alerts'), '🔔', counts.alerts, 'new', 'alerts', 'See new notifications');
       h += chip(adminHref('tab=items&ifilt=' + encodeURIComponent('Offers open')), '💬', counts.offers, counts.offers === 1 ? 'offer open' : 'offers open', 'items:Offers open', 'See items with open offers');
       h += chip(adminHref('tab=items&ifilt=Pending'), '⏳', counts.pending, 'pending', 'items:Pending', 'See pending sales');
+      if (counts.drafts) h += chip(adminHref('tab=items&ifilt=draft'), '📝', counts.drafts, counts.drafts === 1 ? 'draft' : 'drafts', 'items:draft', 'See drafts: saved but not on the site yet');
     }
     h += '<span class="ab-sep"></span><button class="ab-out" data-about="1" title="Sign out of admin on this device">🚪 Sign out</button></div>';
     bar.innerHTML = h;
@@ -150,7 +151,8 @@ var AdminBar = (function () {
     counts = {
       alerts: (A.log || []).filter(function (n) { return !n.seen; }).length,
       offers: t.offersOpen != null ? t.offersOpen : (A.items || []).filter(function (i) { return i.status === 'Offers open'; }).length,
-      pending: t.pendingCount != null ? t.pendingCount : (A.items || []).filter(function (i) { return i.status === 'Pending'; }).length
+      pending: t.pendingCount != null ? t.pendingCount : (A.items || []).filter(function (i) { return i.status === 'Pending'; }).length,
+      drafts: t.drafts != null ? t.drafts : (A.items || []).filter(function (i) { return i.draft; }).length
     };
   }
   function refreshCounts() {
