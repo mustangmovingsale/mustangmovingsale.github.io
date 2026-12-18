@@ -45,7 +45,7 @@ var Dollhouse = (function () {
     h += '<button data-dvgo="shop" class="' + (L === 'shop' ? 'on' : '') + '">🔍 <span class="lg">The </span>shop</button>';
 
     el.bar.innerHTML = h;
-    el.hint.textContent = L === 'property' ? 'Tap the house or the shop to zoom in, or tap a room tag.' : L === 'room' ? 'Opening the room…' : 'Tap a tagged room to step inside.';
+    el.hint.textContent = L === 'property' ? 'Tap a room to step inside, or tap the shop to zoom in.' : L === 'room' ? 'Opening the room…' : 'Tap a tagged room to step inside.';
   }
   function tagHtml(code, n, i) {
     var name = (window.floorName ? floorName(code) : code);
@@ -90,7 +90,7 @@ var Dollhouse = (function () {
       var r = el.stage.getBoundingClientRect(), p = [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100];
       var L = view.level, hit = '';
       ORDER.forEach(function (c) { if (!hit && inQuad(p, A[c].q)) hit = c; });
-      if (L === 'property') { if (inQuad(p, A.S.q)) go('shop'); else if (inQuad(p, A.house.q)) go('house'); return; }
+      if (L === 'property') { if (inQuad(p, A.S.q)) go('shop'); else if (hit && hit !== 'S') openRoom(hit); else if (inQuad(p, A.house.q)) go('house'); return; } // Dec 18: house rooms open in one click; the shop still zooms first
       if (L === 'shop') { if (hit === 'S') openRoom('S'); else go('property'); return; }
       if (L === 'house') {
         if (hit) openRoom(hit);
