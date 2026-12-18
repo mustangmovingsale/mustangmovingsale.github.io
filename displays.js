@@ -80,8 +80,21 @@ var Displays = (function () {
     }
     return out;
   }
+  // Best grid for n pictures in this frame (one per cubby): tries every column count and keeps the one that
+  // shows the pictures biggest, given their usual shape (median width / height). Fewer empty cells wins a tie.
+  function best(d, ars) {
+    var n = ars.length; if (!n) return null;
+    var a = ars.slice().sort(function (x, y) { return x - y; })[Math.floor(n / 2)] || 1, top = null;
+    for (var c = 1; c <= Math.min(30, n); c++) {
+      var r = Math.ceil(n / c); if (r > 30) continue;
+      var t = { f: d.f, m: 'cells', c: c, r: r, src: d.src, ar: d.ar, in: d.in }, m = dims(t);
+      var ph = Math.min((m.rh - m.bt) * 0.88, 0.86 * (m.cw - m.dw) * m.F.ar / a), empty = c * r - n;
+      if (!top || ph > top.ph + 0.01 || (Math.abs(ph - top.ph) <= 0.01 && empty < top.empty)) top = { c: c, r: r, ph: ph, empty: empty };
+    }
+    return top;
+  }
   function aspect(src) {
     return new Promise(function (res) { if (!src) return res(0.75); var im = new Image(); im.onload = function () { res(im.naturalWidth / im.naturalHeight || 1); }; im.onerror = function () { res(0.75); }; im.src = src; });
   }
-  return { frameOf: frameOf, isRows: isRows, pack: pack, FRAMES: function () { return FRAMES; }, frame: frame, setFrames: setFrames, grid: grid, cells: cells, svg: svg, fit: fit, aspect: aspect };
+  return { frameOf: frameOf, isRows: isRows, pack: pack, FRAMES: function () { return FRAMES; }, frame: frame, setFrames: setFrames, grid: grid, cells: cells, svg: svg, fit: fit, best: best, aspect: aspect };
 })();

@@ -2,7 +2,7 @@
    and each item's cutout is placed in its own cell. The whole display then sits on the room's sales floor
    as one piece that can be moved, turned and resized while full. Uses globals from admin.html. */
 var Build = (function () {
-  var own = null, dlg = null, o = {}, fr = 'cubby', cols = 6, rows = 3, picks = [], coll = '', mode = '';
+  var own = null, dlg = null, o = {}, fr = 'cubby', cols = 6, rows = 3, picks = [], coll = '', mode = '', typed = false;
 
   function el(h) { var d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; }
   function ensure() {
@@ -12,7 +12,8 @@ var Build = (function () {
     dlg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
       if (d.bx) dlg.close();
-      else if (d.bfr) { fr = d.bfr; mode = ''; draw(); }
+      else if (d.bfr) { fr = d.bfr; mode = ''; typed = false; draw(); }
+      else if (d.bfit) { typed = false; prev(); }
       else if (d.bmode) { mode = d.bmode; draw(); }
       else if (d.bgo) go();
     });
@@ -22,12 +23,12 @@ var Build = (function () {
     return A.items.filter(function (i) { return coll && i.collection === coll && i.kind === 'item' && i.status !== 'Hidden'; });
   }
   function open(opts) {
-    ensure(); o = opts || {}; coll = '';
+    ensure(); o = opts || {}; coll = ''; typed = false;
     var u = o.display ? itemOf(o.display) : null;
     mode = ''; own = null;
     if (o.unit) { var un = itemOf(o.unit); own = { src: Floor.pic(un), ar: 0, in: [8, 8, 92, 92] }; fr = 'own'; rows = 5; mode = 'rows'; u = null; o.display = o.unit; }
     if (u && u.dsp && u.dsp.f === 'own') own = { src: u.dsp.src, ar: u.dsp.ar, in: u.dsp.in.slice() };
-    if (u && u.dsp) { fr = u.dsp.f; cols = u.dsp.c; rows = u.dsp.r; mode = u.dsp.m || ''; }
+    if (u && u.dsp) { fr = u.dsp.f; cols = u.dsp.c; rows = u.dsp.r; mode = u.dsp.m || ''; typed = true; }
     else if (o.items) { var n = o.items.length; cols = Math.min(8, Math.ceil(Math.sqrt(n * 1.6))); rows = Math.ceil(n / cols); coll = ''; }
     else if (!own) { var c = collections(); coll = c[0] || ''; }
     draw(); dlg.showModal();
@@ -46,7 +47,7 @@ var Build = (function () {
       '<span class="lbl" style="margin-top:12px">2. How things sit</span><div class="row" style="margin-top:0">' +
         '<button class="btn ' + (rowsMode() ? 'line' : 'navy') + '" data-bmode="cells">One per cubby</button><button class="btn ' + (rowsMode() ? 'navy' : 'line') + '" data-bmode="rows">Side by side on shelves (books)</button></div>' +
       (rowsMode() ? '<span class="lbl" style="margin-top:12px">3. Number of shelves</span><div class="row" style="margin-top:0"><input id="bShelves" type="number" min="1" max="30" value="' + rows + '" style="width:90px" aria-label="Number of shelves"><span class="small" id="bCells">Items stand side by side, then fill the next shelf down.</span></div>'
-        : '<span class="lbl" style="margin-top:12px">3. Type the grid (columns x rows)</span><div class="row" style="margin-top:0"><input id="bGrid" value="' + cols + 'x' + rows + '" style="width:110px" inputmode="text" aria-label="Grid, like 5x8"><span class="small" id="bCells">' + cells + ' cells</span></div>') +
+        : '<span class="lbl" style="margin-top:12px">3. Type the grid (columns x rows)</span><div class="row" style="margin-top:0"><input id="bGrid" value="' + cols + 'x' + rows + '" style="width:110px" inputmode="text" aria-label="Grid, like 5x8"><span class="small" id="bCells">' + cells + ' cells</span><button class="btn line" data-bfit="1" title="Pick the grid that shows these pictures biggest">Best fit</button></div><p class="small" style="margin:4px 0 0">Starts at the grid that shows the pictures biggest. Type your own to change it.</p>') +
       (u && !(own && !u.dsp) ? '' : '<span class="lbl" style="margin-top:12px">4. What goes in it</span>' +
         '<select id="bColl">' + (own ? '<option value="">What\'s on its shelves now</option>' : '') + (o.items ? '<option value="">The ' + o.items.length + ' items you just added</option>' : '') + C.map(function (c) { return '<option' + (c === coll ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + (C.length || o.items ? '' : '<option value="">No collections in this room yet</option>') + '</select>' +
         (own ? '' : '<label style="margin-top:12px">Name for the display<input id="bName" value="' + esc(nameGuess()) + '"></label>')) +
@@ -55,8 +56,8 @@ var Build = (function () {
     document.getElementById('bBody').innerHTML = h;
     var sh = document.getElementById('bShelves'); if (sh) sh.oninput = function () { rows = Math.max(1, Math.min(30, +sh.value || 1)); prev(); };
     var g = document.getElementById('bGrid');
-    if (g) g.oninput = function () { var m = g.value.match(/(\d+)\s*[x×*,\s]\s*(\d+)/i); if (m) { cols = Math.max(1, Math.min(30, +m[1])); rows = Math.max(1, Math.min(30, +m[2])); document.getElementById('bCells').textContent = cols * rows + ' cells'; prev(); } };
-    var bc = document.getElementById('bColl'); if (bc) bc.onchange = function () { coll = bc.value; var n = document.getElementById('bName'); if (n) n.value = nameGuess(); prev(); };
+    if (g) g.oninput = function () { var m = g.value.match(/(\d+)\s*[x×*,\s]\s*(\d+)/i); if (m) { typed = true; cols = Math.max(1, Math.min(30, +m[1])); rows = Math.max(1, Math.min(30, +m[2])); document.getElementById('bCells').textContent = cols * rows + ' cells'; prev(); } };
+    var bc = document.getElementById('bColl'); if (bc) bc.onchange = function () { coll = bc.value; typed = false; var n = document.getElementById('bName'); if (n) n.value = nameGuess(); prev(); };
     prev();
   }
   function rowsMode() { return Displays.isRows({ f: fr, m: mode }); }
@@ -80,7 +81,14 @@ var Build = (function () {
     if (own) wireBox();
     var LL = Displays.isRows(d) ? L : L.slice(0, cols * rows);
     Promise.all(LL.map(function (i) { return Displays.aspect(Floor.pic(i)); })).then(function (ars) {
-      var k = document.getElementById('bKids'); if (!k) return; var S = spots(d, LL, ars), off = S.filter(function (x) { return !x; }).length;
+      var k = document.getElementById('bKids'); if (!k) return;
+      if (!typed && !Displays.isRows(d) && !own && L.length) { // first look: size the grid to the pictures
+        typed = true;
+        var all = L.length === LL.length ? Promise.resolve(ars) : Promise.all(L.map(function (i) { return Displays.aspect(Floor.pic(i)); }));
+        all.then(function (A2) { var b = Displays.best(d, A2); if (b) { cols = b.c; rows = b.r; var g = document.getElementById('bGrid'); if (g) g.value = cols + 'x' + rows; var bcl = document.getElementById('bCells'); if (bcl) bcl.textContent = cols * rows + ' cells'; } prev(); });
+        return;
+      }
+      var S = spots(d, LL, ars), off = S.filter(function (x) { return !x; }).length;
       if (off && w) w.textContent = LL.length + ' items: ' + off + ' don\'t fit and stay off the shelves until you add a shelf or a bigger frame.';
       k.innerHTML = ars.map(function (ar, n) { var p = S[n], i = LL[n]; return p ? '<div class="b-kid" style="left:' + p.px + '%;top:' + p.py + '%;height:' + p.ph + '%"><img src="' + esc(Floor.pic(i)) + '" alt=""></div>' : ''; }).join('');
     });
