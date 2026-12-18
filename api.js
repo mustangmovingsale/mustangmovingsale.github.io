@@ -1,12 +1,12 @@
 /* Talks to the Google script, or runs a self-contained demo when no script address is set. */
 var SITE = {
   // Filled in at setup: the Google Apps Script web app address on Debbie's account.
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwpP_YNuhfX3mQIroBCy4Uz9aytHPBNbU4iWgnHAB26BQ1BOPShxEZlrdAeDPcbjnok0w/exec',
   TITLE: 'Shop Our House',
   SUBTITLE: 'Richard & Debbie are moving to Mazatlán',
   PICKUP: 'Pickup by appointment in Mustang, OK (near SW 54th & Cemetery Rd)',
   // Google Photos picker (Add a lot): the OAuth Client ID from the one-time setup on Debbie's Google account.
-  GOOGLE_CLIENT_ID: ''
+  GOOGLE_CLIENT_ID: '205191138982-9iad3oau4s4i21ges65s7lh8dp8inmme.apps.googleusercontent.com'
 };
 
 var Api = (function () {
