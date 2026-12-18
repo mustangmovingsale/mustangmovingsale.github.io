@@ -124,9 +124,10 @@ var Build = (function () {
   }
   // Undo cutouts for everything on this display: the original photos come back, then the grid re-fits them.
   function noCuts() {
-    var L = current().filter(function (i) { return i.cut; }), n = 0, chain = Promise.resolve();
-    L.forEach(function (i) { chain = chain.then(function () { msg('Restoring full photo ' + (++n) + ' of ' + L.length + '…'); return call('updateItem', { id: i.id, cut: '' }).then(function () { i.cut = ''; }); }); });
-    chain.then(function () { typed = false; draw(); msg('Full photos are back, and the grid now fits them.', 'ok'); }).catch(function (e) { msg(e.message, 'err'); });
+    var L = current().filter(function (i) { return i.cut; }), n = 0, chain = Promise.resolve(), bt = dlg.querySelector('[data-bnocut]');
+    if (bt) { bt.disabled = true; bt.textContent = 'Restoring full photos… 0 of ' + L.length; }
+    L.forEach(function (i) { chain = chain.then(function () { msg('Restoring full photo ' + (++n) + ' of ' + L.length + '…'); if (bt) bt.textContent = 'Restoring full photos… ' + n + ' of ' + L.length; return call('updateItem', { id: i.id, cut: '' }).then(function () { i.cut = ''; }); }); });
+    chain.then(function () { typed = false; draw(); msg('Full photos are back, and the grid now fits them.', 'ok'); }).catch(function (e) { if (bt) { bt.disabled = false; bt.textContent = '↩ Use the full photos (remove cutouts)'; } msg(e.message, 'err'); });
   }
   function go() {
     var d = dspNow(), F = Displays.frameOf(d), u = o.display ? itemOf(o.display) : null, L = current();
