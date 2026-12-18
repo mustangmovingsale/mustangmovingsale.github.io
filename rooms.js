@@ -210,13 +210,42 @@ var Rooms = (function () {
     requestAnimationFrame(function () { requestAnimationFrame(function () { a.classList.add('go'); }); });
     setTimeout(finish, 1600);
   }
+  function lotPieces(b) { return items().filter(function (x) { return x.lot === b.id && x.kind === 'item'; }).sort(function (a, c) { return String(a.id).localeCompare(String(c.id), undefined, { numeric: true }); }); }
+  // Price and the usual buttons for one piece, shown under its photo in the full-screen viewer.
+  function pieceInfo(i) {
+    return function () {
+      var it = itemById(i.id) || i, sold = it.status === 'Sold', pend = it.status === 'Pending', inB = bundle.indexOf(it.id) >= 0, h = '';
+      h += '<span class="fi-name">#' + esc(it.id) + ' ' + esc(it.name) + '</span><span class="fi-price">' + priceTxt(it) + '</span>' + pill(it.status);
+      if (it.size) h += '<span class="fi-note">📏 ' + esc(it.size) + '</span>';
+      if (sold) h += '<span class="fi-note">Found a new home</span>';
+      else if (it.lotOnly) h += '<span class="fi-note">Sold only with the whole lot</span>';
+      else {
+        if (it.price && !pend) h += '<button class="btn navy" data-grab="' + it.id + '">Grab It at ' + dollars(it.price) + '</button>';
+        h += '<button class="btn gold" data-offer="' + it.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer') + '</button>';
+        h += '<button class="btn line" data-stay="1" data-bundle="' + it.id + '">' + (inB ? '✓ In my bundle (tap to remove)' : '+ Add to bundle') + '</button>';
+      }
+      h += '<button class="btn line" data-stay="1" data-fav="' + it.id + '">' + (myFavs[it.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>';
+      h += '<button class="btn line" data-item="' + it.id + '">See all details</button>';
+      return h;
+    };
+  }
+  function openPieces(boxId, startId) {
+    var b = itemById(boxId); if (!b) return;
+    var pcs = lotPieces(b).filter(function (i) { return i.photos[0]; });
+    var k = 0; pcs.forEach(function (i, j) { if (i.id === startId) k = j; });
+    Viewer.open(pcs.map(function (i) { return { u: i.photos[0], l: i.name, info: pieceInfo(i) }; }), k, b.name);
+  }
   function drawBox(b) {
     var sold = b.status === 'Sold', pend = b.status === 'Pending', v = views(b);
     cur = b; vi = 0;
-    var gal = b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
+    // Dec 18: when the lot's pieces are listed, the strip shows every piece with its price; tapping one opens them all
+    // full screen with Previous/Next, the price, and Grab It / offer / bundle / details for each.
+    var pcs = lotPieces(b);
+    var gal = pcs.length ? '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' :
+      b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
-      '<div class="where">Treasure box #' + esc(b.id) + ' · ' + esc(b.roomName) + ' · sold only as a whole' + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
+      '<div class="where">Treasure box #' + esc(b.id) + ' · ' + esc(b.roomName) + (pcs.some(function (i) { return !i.lotOnly; }) ? ' · buy the whole lot or one piece at a time' : ' · sold only as a whole') + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
       (b.boxNote ? '<div class="story" style="font-style:normal">' + esc(b.boxNote) + '</div>' : '') +
       (b.quote ? '<p class="quote">“' + esc(b.quote) + '”</p>' : '') + gal +
       (b.boxLink ? '<a class="btn navy" style="text-align:center;text-decoration:none;display:block" href="' + esc(b.boxLink) + '" target="_blank" rel="noopener">Browse every piece with pictures (opens the full catalog)</a>' : '') +
@@ -323,6 +352,7 @@ var Rooms = (function () {
     else if (d.vi !== undefined) { vi = +d.vi; drawItem(); }
     else if (d.vstep) { var n = views(cur).length; vi = (vi + n + Number(d.vstep)) % n; drawItem(); }
     else if (d.shx) document.getElementById('sheet').close();
+    else if (d.piece) openPieces(d.lotof, d.piece);
     else if (d.zoom) {
       // Dec 18: open the whole row of photos so Previous/Next steps through them without closing.
       var row = t.parentNode, sibs = row ? [].slice.call(row.querySelectorAll('[data-zoom]')) : [t];
