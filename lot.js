@@ -51,7 +51,7 @@ var Lot = (function () {
     return new Promise(function (res) {
       var url = URL.createObjectURL(f), im = new Image();
       im.onload = function () {
-        var mk = function (m, q) { var s = Math.min(1, m / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+        var mk = function (m, q) { var s = Math.min(1, m / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); var g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); if (/png|webp|gif|avif/i.test(f.type)) { var d = g.getImageData(0, 0, c.width, c.height).data; for (var k = 3; k < d.length; k += 400) if (d[k] < 250) { var w = c.toDataURL('image/webp', q + 0.05); return w.indexOf('data:image/webp') === 0 ? w : c.toDataURL('image/png'); } } return c.toDataURL('image/jpeg', q); };
         var out = { full: mk(1600, 0.85), thumb: mk(360, 0.8) }; URL.revokeObjectURL(url); res(out);
       };
       im.onerror = function () { URL.revokeObjectURL(url); res(null); };

@@ -202,11 +202,12 @@ textarea{min-height:70px}
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=7"></script>
 <script src="split.js?v=1"></script>
-<script src="lot.js?v=8"></script>
-<script src="arrange.js?v=16"></script>
+<script src="lot.js?v=9"></script>
+<script src="arrange.js?v=17"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
-<script src="gemedit.js?v=5"></script>
+<script src="pic.js?v=1"></script>
+<script src="gemedit.js?v=6"></script>
 <script src="sign.js?v=1"></script>
 <script src="adminbar.js?v=3"></script>
 <script>
@@ -562,18 +563,7 @@ function wireAdd() {
 }
 
 // Photos are turned upright (the browser applies the camera's rotation) and shrunk to 1600 px before upload.
-function shrink(file) {
-  return new Promise(function (res) {
-    var img = new Image(), url = URL.createObjectURL(file);
-    img.onload = function () {
-      var m = 1600, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, m / Math.max(w, h));
-      var c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      res({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', 0.85) });
-    };
-    img.src = url;
-  });
-}
+function shrink(file) { return Pic.prep(file, 1600); } // Dec 19: keeps see-through pictures see-through (pic.js)
 
 function offers() {
   var h = '<h2>All offers (newest first)</h2><div class="card" style="overflow-x:auto"><table><tr><th>Sent</th><th>Kind</th><th>Items</th><th>Amount</th><th>Buyer</th><th>Status</th></tr>';

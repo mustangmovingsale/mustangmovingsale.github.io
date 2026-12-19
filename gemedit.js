@@ -139,7 +139,7 @@ var GEdit = (function () {
   function takeFiles(list) {
     var f = [].slice.call(list || []).filter(function (x) { return /^image\//.test(x.type); })[0];
     if (!f) { say('!That wasn\'t a picture. In Gemini, right-click the new picture and choose Copy image.'); return; }
-    shrink(f).then(function (data) { result = { name: 'gemini-' + it.id + '.jpg', data: data }; msgT = 'Got it. Compare them below and choose what to do.'; draw(); });
+    Pic.prep(f, 1600).then(function (r) { result = { name: 'gemini-' + it.id + Pic.ext(r.data), data: r.data, alpha: r.alpha }; msgT = 'Got it. Compare them below and choose what to do.'; draw(); });
   }
   function shrink(file) {
     return new Promise(function (res, rej) {
@@ -161,7 +161,7 @@ var GEdit = (function () {
      run in the background with a small note in the corner ("Saving…", then "Saved ✓"). A replaced picture is changed on
      every item that uses it (a lot reuses its pieces' pictures), so whatever you were looking at changes too. */
   function keep(how) {
-    var item = it, k = pi, local = result.data, old = item.photos[k], n0 = norm(old);
+    var item = it, k = pi, local = result.data, alpha = !!result.alpha, upName = result.name || ('gemini-' + it.id + '.jpg'), old = item.photos[k], n0 = norm(old);
     var users = how === 'replace' ? ENV.items().filter(function (x) { return (x.photos || []).some(function (u) { return norm(u) === n0; }); }) : [item];
     var before = users.map(function (x) { return { id: x.id, photos: x.photos.slice(), labels: (x.labels || []).slice(), kind: x.kind }; });
     var cutFor = how === 'cut' ? [item.id] : how === 'replace' ? before.filter(function (b) { return b.kind !== 'box' && norm(b.photos[0]) === n0; }).map(function (b) { return b.id; }) : [];
@@ -172,7 +172,7 @@ var GEdit = (function () {
     dlg.close(); result = null;
     note(how === 'cut' ? '✂️ Making the room cutout from the new picture…' : '💾 Saving the new picture…');
     // 2. save in the background
-    ENV.quiet('upload', { images: [{ name: 'gemini-' + item.id + '.jpg', data: local }] }).then(function (u) {
+    ENV.quiet('upload', { images: [{ name: upName, data: local }] }).then(function (u) {
       var url = u.urls[0];
       if (how === 'cut') return url;
       var steps = before.map(function (b) {
@@ -184,6 +184,8 @@ var GEdit = (function () {
     }).then(function (url) {
       if (!cutFor.length) return;
       note('✂️ Saved. Now making the room cutout' + (cutFor.length > 1 ? 's' : '') + '…');
+      // a picture that's already just the item (see-through background) is the cutout as is: no white box, no extra work
+      if (alpha) return ENV.quiet('batch', { steps: cutFor.map(function (cid) { return { action: 'updateItem', args: { id: cid, cut: url } }; }) });
       return cutFor.reduce(function (pr, cid) { return pr.then(function () { return makeCut(cid, url, local); }); }, Promise.resolve());
     }).then(function () {
       note('✓ Saved' + (cutFor.length ? ', cutout made' : '') + '.', 'ok');

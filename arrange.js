@@ -294,9 +294,9 @@ var Arr = (function () {
     var ph = document.createElement('div'); ph.className = 'ap adding'; ph.setAttribute('style', Floor.posStyle({ px: x, py: y, ph: unit ? 22 : 30 }, 5, K()));
     ph.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt=""><span class="apwarn">Adding…</span>'; st.appendChild(ph);
     setStatus('Adding the picture…');
-    var data, url, id;
-    shrink(file).then(function (sh) { data = sh.data; return call('upload', { images: [{ name: sh.name, data: sh.data }] }); })
-      .then(function (r) { url = r.urls[0]; return call('addItem', { kind: 'item', room: room, name: nameFrom(file.name), photos: [url], labels: ['Front'], draft: true }); })
+    var data, url, id, alpha = false;
+    shrink(file).then(function (sh) { data = sh.data; alpha = !!sh.alpha; return call('upload', { images: [{ name: sh.name, data: sh.data }] }); })
+      .then(function (r) { url = r.urls[0]; return call('addItem', { kind: 'item', room: room, name: nameFrom(file.name), photos: [url], labels: ['Front'], draft: true, cut: alpha ? url : '' }); })
       .then(function (r) { id = r.id; return reload(); })
       .then(function () {
         var i = itemOf(id); if (!i) throw new Error('The new item could not be found.');
@@ -308,7 +308,7 @@ var Arr = (function () {
         sel = id; ph.remove(); draw(); setStatus('Added as a draft ✓ Type its name and price above.');
         var q = document.querySelector('[data-qname="' + id + '"]'); if (q) { q.focus(); q.select(); }
         if (!unit) setTimeout(function () { var i = itemOf(id); if (i) { snapOnto(i); save(i); } }, 80);
-        CutQ.add([{ id: id, src: url, local: data }]);
+        if (!alpha) CutQ.add([{ id: id, src: url, local: data }]);
       })
       .catch(function (e) { ph.remove(); setStatus(''); alertBox('The picture could not be added: ' + e.message); });
   }
