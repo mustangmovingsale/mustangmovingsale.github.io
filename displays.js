@@ -14,6 +14,29 @@ var Displays = (function () {
   ];
   // Two ways to fill a display: 'cells' = one item per cubby (dividers drawn), 'rows' = items stand side by side
   // on each shelf like books on a bookcase (no dividers). Bookcases, curios and glass shelves start as rows.
+  // Dec 19: the stand's brass plaque can carry a sign in a font you pick. d.t = text, d.font = one of these ids.
+  // k = rough width of one letter (x font size), used to shrink long signs to fit the plaque.
+  var SIGN_FONTS = [
+    { id: 'bangers', name: 'Comic book (Bangers)', css: "Bangers, Impact, sans-serif", k: 0.46, w: 400 },
+    { id: 'cinzel', name: 'Engraved (Cinzel)', css: "Cinzel, Georgia, serif", k: 0.74, w: 700 },
+    { id: 'caslon', name: 'Classic (Libre Caslon)', css: "'Libre Caslon Text', Georgia, serif", k: 0.56, w: 700 },
+    { id: 'oswald', name: 'Bold block (Oswald)', css: "Oswald, 'Arial Narrow', sans-serif", k: 0.46, w: 700 },
+    { id: 'marker', name: 'Marker (Permanent Marker)', css: "'Permanent Marker', cursive", k: 0.62, w: 400 },
+    { id: 'pacifico', name: 'Script (Pacifico)', css: "Pacifico, cursive", k: 0.6, w: 400 },
+    { id: 'caveat', name: 'Handwritten (Caveat)', css: "Caveat, cursive", k: 0.42, w: 700 },
+    { id: 'typewriter', name: 'Typewriter (Special Elite)', css: "'Special Elite', 'Courier New', monospace", k: 0.6, w: 400 },
+    { id: 'inter', name: 'Clean (Inter)', css: "Inter, Arial, sans-serif", k: 0.58, w: 700 }
+  ];
+  function signFont(id) { for (var i = 0; i < SIGN_FONTS.length; i++) if (SIGN_FONTS[i].id === id) return SIGN_FONTS[i]; return SIGN_FONTS[0]; }
+  function escX(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function signSvg(d, W, H) {
+    var t = String(d.t || '').trim(); if (!t) return '';
+    var f = signFont(d.font), maxW = 0.69 * W, cy = 0.1125 * H, fs = Math.min(0.038 * H, maxW / Math.max(1, t.length * f.k)), min = 0.02 * H;
+    var squeeze = fs < min ? ' textLength="' + maxW.toFixed(0) + '" lengthAdjust="spacingAndGlyphs"' : '';
+    fs = Math.max(fs, min);
+    var a = ' x="' + (W / 2) + '" text-anchor="middle" dominant-baseline="central" font-family="' + escX(f.css) + '" font-weight="' + f.w + '" font-size="' + fs.toFixed(1) + '"' + squeeze;
+    return '<text' + a + ' y="' + (cy + 2.5).toFixed(1) + '" fill="#FFF3C9" fill-opacity=".55">' + escX(t) + '</text><text' + a + ' y="' + cy.toFixed(1) + '" fill="#3B2709">' + escX(t) + '</text>';
+  }
   function isRows(d) { return d && (d.m ? d.m === 'rows' : /^(bookcase|curio|glass|own)$/.test(d.f)); }
   // A real shelving unit's own photo used as the frame: d = { f: 'own', src, ar, in: inside area }.
   function frameOf(d) { return d && d.f === 'own' ? { id: 'own', name: 'Its own shelves', src: d.src || '', ar: d.ar || 0.6, inner: d.in || [8, 8, 92, 92], style: 'none' } : frame(d && d.f); }
@@ -58,6 +81,7 @@ var Displays = (function () {
       var xc = m.I[0] + c * m.cw;
       s += '<rect x="' + X(xc - m.dw / 2) + '" y="' + Y(m.I[1]) + '" width="' + X(m.dw) + '" height="' + Y(m.I[3] - m.I[1]) + '" fill="url(#' + id + 'd)"/>';
     }
+    if (m.F.style === 'stand') s += signSvg(d, W, H);
     return '<svg class="dsp-svg" viewBox="0 0 ' + W + ' ' + H.toFixed(1) + '" preserveAspectRatio="none" aria-hidden="true">' + defs + s + '</svg>';
   }
 
@@ -99,5 +123,5 @@ var Displays = (function () {
   function aspect(src) {
     return new Promise(function (res) { if (!src) return res(0.75); var im = new Image(); im.onload = function () { res(im.naturalWidth / im.naturalHeight || 1); }; im.onerror = function () { res(0.75); }; im.src = src; });
   }
-  return { frameOf: frameOf, isRows: isRows, pack: pack, FRAMES: function () { return FRAMES; }, frame: frame, setFrames: setFrames, grid: grid, cells: cells, svg: svg, fit: fit, best: best, aspect: aspect };
+  return { SIGN_FONTS: SIGN_FONTS, frameOf: frameOf, isRows: isRows, pack: pack, FRAMES: function () { return FRAMES; }, frame: frame, setFrames: setFrames, grid: grid, cells: cells, svg: svg, fit: fit, best: best, aspect: aspect };
 })();

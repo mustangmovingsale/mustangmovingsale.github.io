@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Moving sale admin</title>
 <meta name="claude:search" content="Private admin page for a moving-sale website: notifications, items, offers, buyers and totals, plus a room-floor arranger where cut-out item photos are dragged, resized and rotated on watercolor showroom backdrops, and a background-removal cutout tool.">
-<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css?v=2">
 <style>
 :root{--bg:#F3F5F9;--card:#fff;--ink:#1B3A6B;--ink2:#3D5A86;--line:#D9E0EA;--navy:#1F3A5F;--gold:#E3A946;--green:#3F6B41;--red:#A8322A}
 *{box-sizing:border-box}
@@ -34,6 +34,7 @@ nav button.on{background:#fff;color:var(--navy)}
 .it img,.thumb{width:90px;height:90px;object-fit:cover;border-radius:8px;background:#E6EBF2}
 .thumb{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center}
 .it h3{margin:0;font-size:18px}
+.signprev{margin-top:8px}.signbox{position:relative;width:280px;aspect-ratio:.615}.signbox img,.signbox .dsp-svg{position:absolute;inset:0;width:100%;height:100%}#e_font{min-height:44px;font-size:16px}
 .grp{margin-bottom:12px}.grp>.grp-head{margin-bottom:0;border:2px solid #C9D3E1}.grp.open>.grp-head{border-color:var(--navy);border-radius:12px 12px 0 0}.grp-row{margin-top:8px}
 .grp-pcs{border-left:4px solid var(--navy);margin-left:14px;padding:10px 0 0 12px}.grp-pcs>.card{margin-bottom:10px}
 .pill{display:inline-block;border-radius:7px;padding:1px 8px;font-size:13px;font-weight:700;margin-right:6px}
@@ -176,7 +177,7 @@ textarea{min-height:70px}
 <script src="floor.js?v=6"></script>
 <script src="decor/decor-data.js?v=1"></script>
 <script src="decor.js?v=1"></script>
-<script src="displays.js?v=3"></script>
+<script src="displays.js?v=4"></script>
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
@@ -407,6 +408,9 @@ function editCard(i) {
     '<label>Price (leave blank for make-an-offer only)<input id="e_price" type="number" value="' + esc(i.price) + '"></label><label>Spot in the room<input id="e_spot" value="' + esc(i.spot) + '"></label>' +
     (i.kind === 'item' ? '<label>How many do you have? <span class="small">' + (i.copyOf ? '(copy of #' + esc(i.copyOf) + '; changes here apply to all of them)' : '(1 unless you have more of the same)') + '</span><input id="e_qty" type="number" min="1" max="50" step="1" value="' + qtyOf(i) + '"></label><span></span>' : '') +
     sizeInputs('e', i) +
+    (i.dsp && Displays.frameOf(i.dsp).style === 'stand' ? '<div class="full"><span class="lbl">Sign on the brass plaque (leave blank for none)</span><div class="row" style="margin:0"><input id="e_sign" maxlength="40" style="flex:1;min-width:200px" value="' + esc(i.dsp.t || '') + '" placeholder="Collector\'s Picks"><select id="e_font">' +
+      Displays.SIGN_FONTS.map(function (f) { return '<option value="' + f.id + '"' + ((i.dsp.font || 'bangers') === f.id ? ' selected' : '') + ' style="font-family:' + esc(f.css) + ';font-size:18px">' + esc(f.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="e_signprev" class="signprev"></div></div>' : '') +
     '<div class="full"><span class="lbl">Photos (the first one is the main picture)</span>' + (i.photos.length ? '<div class="row" style="margin:0 0 6px"><button class="btn gold" data-gedit="' + esc(i.id) + '" title="Have Gemini edit one of these pictures (like isolating it from the background), free in the Gemini app">✨ Edit a picture with Gemini</button><button class="btn line" data-gpaste="' + esc(i.id) + '" title="Replace a picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button></div>' : '') + '<div id="e_prev"></div><label>Add more photos<input id="e_photos" type="file" accept="image/*" multiple></label></div>' +
     (i.kind !== 'box' ? '<div class="full"><span class="lbl">Cutout for the room floor (the item with its background removed)</span><div class="row" style="margin-top:0">' +
       (i.cut ? '<img class="cutprev" src="' + esc(i.cut) + '" alt="">' : '<span class="small">No cutout yet.</span>') +
@@ -492,6 +496,8 @@ function wireItems() {
     });
   };
   $('i_q').value = iq; $('i_room').value = iroom; $('i_q').oninput = apply; $('i_room').onchange = apply; apply();
+  if ($('e_sign')) { var sp = function () { var it0 = itemOf(editing); if (!it0) return; var d0 = Object.assign({}, it0.dsp, { t: $('e_sign').value, font: $('e_font').value }); $('e_signprev').innerHTML = '<div class="signbox"><img src="' + esc(Displays.frameOf(d0).src) + '" alt="">' + Displays.svg(d0) + '</div>'; };
+    $('e_sign').oninput = sp; $('e_font').onchange = sp; sp(); }
   if ($('e_prev')) { drawEditPhotos(); $('e_photos').onchange = function (e) {
     Promise.all(Array.prototype.slice.call(e.target.files || []).map(shrink)).then(function (list) { list.forEach(function (p) { p.label = VIEW_NAMES[editPhotos.length] || ('Photo ' + (editPhotos.length + 1)); editPhotos.push(p); }); drawEditPhotos(); });
   }; }
@@ -603,6 +609,7 @@ document.addEventListener('click', function (e) {
   else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value }; if ($('e_chest')) up.noChest = !$('e_chest').checked;
     if ($('e_link')) { up.boxLink = $('e_link').value; up.boxNote = $('e_note').value; }
     if ($('e_qty')) up.qty = $('e_qty').value;
+    if ($('e_sign')) { var it0 = itemOf(d.save); up.dsp = Object.assign({}, it0.dsp, { t: $('e_sign').value.trim(), font: $('e_font').value }); }
     if ($('e_w')) { up.w = $('e_w').value; up.d = $('e_d').value; up.h = $('e_h').value; }
     if ($('e_shelf')) { up.shelf = $('e_shelf').checked; up.spots = $('e_spots').checked; up.kind = $('e_fixture').checked ? 'fixture' : 'item'; }
     b.disabled = true; b.textContent = 'Saving…';

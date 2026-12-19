@@ -5,3 +5,12 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(inter-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(inter-latin-700-normal.woff2) format('woff2')}
+/* Dec 19: fonts for display-stand signs */
+@font-face{font-family:Bangers;font-weight:400;font-display:swap;src:url(bangers-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Cinzel;font-weight:400;font-display:swap;src:url(cinzel-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(cinzel-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Permanent Marker';font-weight:400;font-display:swap;src:url(permanent-marker-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Pacifico;font-weight:400;font-display:swap;src:url(pacifico-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:400;font-display:swap;src:url(oswald-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(oswald-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Special Elite';font-weight:400;font-display:swap;src:url(special-elite-latin-400-normal.woff2) format('woff2')}
