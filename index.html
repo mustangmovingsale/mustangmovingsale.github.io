@@ -242,13 +242,14 @@ if (Api.demo) document.getElementById('demo').hidden = false;
 document.getElementById('resetDemo').onclick = function () { Api.resetDemo(); localStorage.removeItem('ms_bundle'); localStorage.removeItem('ms_favs'); location.reload(); };
 
 // Deep link (admin bar "Back to the sales site"): ?room=KD&item=K4 opens that room and item.
-var deep = (function () { var q = new URLSearchParams(location.search), r = q.get('room') || '', it = q.get('item') || ''; return r || it ? { room: r, item: it } : null; })();
+var deep = (function () { var q = new URLSearchParams(location.search), r = q.get('room') || '', it = q.get('item') || '', at = q.get('at') || ''; return r || it || at ? { room: r, item: it, at: at } : null; })();
 function applyDeep() {
   if (!deep) return; var d = deep; deep = null;
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
   Entrance.goIn(true);
   if (d.room && Sale.floorInfo(d.room)) goRoom(d.room);
   if (d.item) setTimeout(function () { Rooms.openItem(d.item); }, 400);
+  if (d.at) setTimeout(function () { Rooms.openAt(d.at); }, 400); // Dec 19: admin 📍 links open the room focused on a display
 }
 function load() { return Api.call('view').then(function (v) { V = v; render(); applyDeep(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
 

@@ -297,9 +297,18 @@ function items() {
 }
 // Item card with all its admin controls (one piece, box or lot).
 function itemCard(i) {
+  var kids = A.items.filter(function (x) { return x.host === i.id; });
+  if (!kids.length || editing === i.id) return itemCard1(i);
+  var k = 'S' + i.id, open = !!openGrp[k] || kids.some(function (x) { return x.id === editing; });
+  kids.sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
+  var tog = '<button class="btn ' + (open ? 'navy' : 'line') + ' grp-tog" data-grp="' + esc(k) + '">🧱 ' + (open ? 'Hide what it holds' : 'Holds ' + kids.length + ' piece' + (kids.length === 1 ? '' : 's')) + '</button>';
+  var head = itemCard1(i).replace(/<div class="card it"/, '<div class="card it grp-head"').replace(/<\/div><\/div>$/, '<div class="row grp-row">' + tog + '</div></div></div>');
+  return '<div class="grp' + (open ? ' open' : '') + '" data-gk="' + esc(k) + '">' + head + '<div class="grp-pcs"' + (open ? '' : ' hidden') + '>' + kids.map(itemCard).join('') + '</div></div>';
+}
+function itemCard1(i) {
     if (editing === i.id) return editCard(i);
     var x = '<div class="card it" data-q="' + esc((i.id + ' ' + i.name + ' ' + i.collection).toLowerCase()) + '" data-room="' + i.room + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') + '<div>';
-    x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + pill(i.status, i) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only') + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
+    x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + (i.kind === 'fixture' ? '<span class="pill p-Hidden">Display only, not for sale</span>' : pill(i.status, i) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only')) + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
       '<div class="small">' + [i.lot ? (i.lotOnly ? 'Sold only with lot #' : 'Also in lot #') + esc(i.lot) : '', i.dsp ? 'Display (' + esc(Displays.frame(i.dsp.f).name) + ', ' + i.dsp.c + '×' + i.dsp.r + ')' : '', i.kind === 'box' ? 'Treasure box' + (i.boxCount ? ' (' + i.boxCount + ' pieces)' : '') : '', i.collection ? 'Collection: ' + esc(i.collection) : '', placeText(i), i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's')].filter(Boolean).join(' · ') + '</div>';
     if (i.status === 'Offers open') x += '<div class="small">Window ' + (Number(i.windowEnds) > A.now ? 'closes ' : 'closed ') + when(i.windowEnds) + '</div>';
     if (i.status === 'Pending' && i.pending) {
@@ -318,7 +327,7 @@ function itemCard(i) {
     if (i.status === 'Sold') x += '<span>Sold for <b>$' + i.soldPrice + '</b> ' + when(i.soldAt) + '</span><button class="btn line" data-relist="' + i.id + '">Put back for sale</button>';
     if (i.draft) { var lb = i.lot ? itemOf(i.lot) : null;
       x += '<button class="btn green" data-golive="' + esc(i.id) + '" title="Show it to buyers' + (i.kind === 'box' || lb ? ', together with every piece of the lot' : '') + '">🟢 Put ' + (i.kind === 'box' ? 'the lot' : (lb ? 'its lot #' + esc(lb.id) : 'it')) + ' on sale</button>'; }
-    else if (i.status === 'Available' || i.status === 'Offers open') x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
+    else if (i.kind !== 'fixture' && (i.status === 'Available' || i.status === 'Offers open')) x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
     x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
@@ -352,7 +361,7 @@ function groupedItems(list) {
 }
 // A lot's box card is its own full card (Edit, treasure chest, Mark sold...). If the box itself is filtered out, a slim header shows instead.
 function grpBoxHead(b, shown) {
-  if (shown) return itemCard(b).replace(/<div class="card it"/, '<div class="card it grp-head"').replace(/<\/div><\/div>$/, '<div class="row grp-row"><!--grptog--></div></div></div>');
+  if (shown) return itemCard1(b).replace(/<div class="card it"/, '<div class="card it grp-head"').replace(/<\/div><\/div>$/, '<div class="row grp-row"><!--grptog--></div></div></div>');
   return '<div class="card it grp-head slim" data-q="' + esc((b.id + ' ' + b.name).toLowerCase()) + '" data-room="' + b.room + '">' + (b.photos[0] ? '<img src="' + esc(b.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') +
     '<div><h3>#' + esc(b.id) + ' 🧰 ' + esc(b.name) + '</h3><div>' + pill(b.status, b) + esc(b.roomName) + ' · <span class="small">the lot itself isn\'t in this filter</span></div><div class="row grp-row"><!--grptog--><button class="btn line" data-edit="' + esc(b.id) + '" data-goitems="1">Edit the lot</button></div></div></div>';
 }
@@ -398,10 +407,16 @@ function collList() {
   var seen = {}; A.items.forEach(function (i) { if (i.collection) seen[i.collection] = 1; });
   return '<datalist id="collList">' + Object.keys(seen).sort().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
 }
+// Dec 19: name the display a piece sits on, where that display is, and link to it in the room (buyers' view).
+function onShelf(id) {
+  var u = itemOf(id); if (!u) return 'On the shelves of #' + esc(id);
+  var fl = u.host && u.host.indexOf('F:') === 0 ? (Sale.floorInfo(u.host.slice(2)) || [0, ''])[1] : (u.host ? 'on #' + u.host : u.roomName);
+  return '📍 On <a href="index.html?at=' + encodeURIComponent(id) + (Api.demo ? '&demo=1' : '') + '" title="Open the room and show this display" style="font-weight:700;color:var(--navy)">#' + esc(id) + ' ' + esc(u.name) + (fl ? ' · ' + esc(fl) : '') + '</a>';
+}
 function placeText(i) {
   if (i.kind === 'box') return '';
-  var t = !i.host ? '<span style="color:#A35F00;font-weight:600">Not on its room floor yet</span>' : (i.host.indexOf('F:') === 0 ? 'On the ' + esc((Sale.floorInfo(i.host.slice(2)) || [0, ''])[1].toLowerCase()) + ' floor' : 'On the shelves of #' + esc(i.host));
-  return t + (i.shelf ? ' · shelving unit' : '') + (i.kind === 'fixture' ? ' · display only (not for sale)' : '') + (i.cut ? ' · has cutout' : (i.photos.length ? ' · <span style="color:#A35F00;font-weight:600">no cutout</span>' : ''));
+  var t = !i.host ? '<span style="color:#A35F00;font-weight:600">Not on its room floor yet</span>' : (i.host.indexOf('F:') === 0 ? 'On the ' + esc((Sale.floorInfo(i.host.slice(2)) || [0, ''])[1].toLowerCase()) + ' floor' : onShelf(i.host));
+  return t + (i.shelf ? ' · shelving unit' : '') + (i.cut ? ' · has cutout' : (i.photos.length ? ' · <span style="color:#A35F00;font-weight:600">no cutout</span>' : ''));
 }
 // Rule 80: suggest a collection when a new item's name or room matches one already in use.
 function suggestColl(name, roomCode) {
