@@ -34,6 +34,8 @@ nav button.on{background:#fff;color:var(--navy)}
 .it img,.thumb{width:90px;height:90px;object-fit:cover;border-radius:8px;background:#E6EBF2}
 .thumb{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center}
 .it h3{margin:0;font-size:18px}
+.grp{margin-bottom:12px}.grp>.grp-head{margin-bottom:0;border:2px solid #C9D3E1}.grp.open>.grp-head{border-color:var(--navy);border-radius:12px 12px 0 0}.grp-row{margin-top:8px}
+.grp-pcs{border-left:4px solid var(--navy);margin-left:14px;padding:10px 0 0 12px}.grp-pcs>.card{margin-bottom:10px}
 .pill{display:inline-block;border-radius:7px;padding:1px 8px;font-size:13px;font-weight:700;margin-right:6px}
 .p-Available{background:#E3EFE2;color:#24452A}.p-Offers{background:#FFF0CC;color:#5C3D00}.p-Pending{background:#DDE7F5;color:#1F3A5F}.p-Sold{background:#F6DAD6;color:#7A1E14}.p-Hidden{background:#E6E6E6;color:#333}.p-Draft{background:#EDE3F7;color:#3E1F66}
 .editbn .drs{flex-basis:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed #E3A946;padding-top:6px;font-size:15px}.editbn .drs span{flex:none;min-width:0}
@@ -291,7 +293,10 @@ function items() {
   var h = '<h2>Items <span class="small">(' + list.length + ')</span></h2><div class="row" style="margin:0 0 8px"><input id="i_q" type="search" placeholder="Search name or # (K4)" style="flex:1;min-width:160px">' + roomSelect('i_room', '').replace('Pick a room', 'All rooms') + '<button class="btn navy" data-tab="add">+ Add item</button><button class="btn gold" data-jfix="1">✂ Split joined photos</button></div><div class="filters">' + F.map(function (f) { return '<button data-ifilt="' + f[0] + '" class="' + (ifilt === f[0] ? 'on' : '') + '">' + f[1] + (f[0] === 'draft' && nd ? ' (' + nd + ')' : '') + '</button>'; }).join('') + '</div>' +
     (ifilt === 'draft' && list.length ? '<p class="small" style="margin:0 0 8px">Drafts are saved but not on the site yet. Place them in their room and fix names and prices, then tap 🟢 Put it on sale.</p>' : '');
   if (!list.length) return h + '<div class="card">No items here.</div>';
-  return h + list.map(function (i) {
+  return h + groupedItems(list);
+}
+// Item card with all its admin controls (one piece, box or lot).
+function itemCard(i) {
     if (editing === i.id) return editCard(i);
     var x = '<div class="card it" data-q="' + esc((i.id + ' ' + i.name + ' ' + i.collection).toLowerCase()) + '" data-room="' + i.room + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') + '<div>';
     x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + pill(i.status, i) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only') + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
@@ -317,7 +322,48 @@ function items() {
     x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
+}
+/* Dec 19: site standard on the admin page too. A lot shows as its box's card and a collection (2+ pieces) as one card
+   with its main picture; tap "Show the pieces" to open the rest. Searching a piece's # opens its group to that piece. */
+var openGrp = {};
+function groupedItems(list) {
+  var inList = {}, lots = {}, colls = {}, order = [], seen = {};
+  list.forEach(function (i) { inList[i.id] = 1; });
+  list.forEach(function (i) {
+    var box = i.kind !== 'box' && i.lot ? itemOf(i.lot) : null;
+    if (box && box.kind === 'box') { (lots[box.id] = lots[box.id] || []).push(i); if (!seen['L' + box.id]) { seen['L' + box.id] = 1; order.push('L' + box.id); } return; }
+    if (i.kind === 'box') { lots[i.id] = lots[i.id] || []; if (!seen['L' + i.id]) { seen['L' + i.id] = 1; order.push('L' + i.id); } return; }
+    if (i.collection) { (colls[i.collection] = colls[i.collection] || []).push(i); if (!seen['C' + i.collection]) { seen['C' + i.collection] = 1; order.push('C' + i.collection); } return; }
+    order.push('I' + i.id);
+  });
+  return order.map(function (k) {
+    var t = k[0], key = k.slice(1);
+    if (t === 'I') return itemCard(itemOf(key));
+    if (t === 'C' && colls[key].length < 2) return itemCard(colls[key][0]);
+    var pcs = t === 'L' ? lots[key] : colls[key];
+    if (!pcs.length) return inList[key] ? itemCard(itemOf(key)) : '';
+    pcs = pcs.slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
+    var open = !!openGrp[k] || pcs.some(function (x) { return x.id === editing; });
+    var head = t === 'L' ? grpBoxHead(itemOf(key), inList[key]) : grpCollHead(key, pcs);
+    var tog = pcs.length ? '<button class="btn ' + (open ? 'navy' : 'line') + ' grp-tog" data-grp="' + esc(k) + '">' + (open ? '▾ Hide the ' : '▸ Show the ') + pcs.length + ' piece' + (pcs.length === 1 ? '' : 's') + '</button>' : '';
+    return '<div class="grp' + (open ? ' open' : '') + '" data-gk="' + esc(k) + '">' + head.replace('<!--grptog-->', tog) +
+      '<div class="grp-pcs"' + (open ? '' : ' hidden') + '>' + pcs.map(itemCard).join('') + '</div></div>';
   }).join('');
+}
+// A lot's box card is its own full card (Edit, treasure chest, Mark sold...). If the box itself is filtered out, a slim header shows instead.
+function grpBoxHead(b, shown) {
+  if (shown) return itemCard(b).replace(/<div class="card it"/, '<div class="card it grp-head"').replace(/<\/div><\/div>$/, '<div class="row grp-row"><!--grptog--></div></div></div>');
+  return '<div class="card it grp-head slim" data-q="' + esc((b.id + ' ' + b.name).toLowerCase()) + '" data-room="' + b.room + '">' + (b.photos[0] ? '<img src="' + esc(b.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') +
+    '<div><h3>#' + esc(b.id) + ' 🧰 ' + esc(b.name) + '</h3><div>' + pill(b.status, b) + esc(b.roomName) + ' · <span class="small">the lot itself isn\'t in this filter</span></div><div class="row grp-row"><!--grptog--><button class="btn line" data-edit="' + esc(b.id) + '" data-goitems="1">Edit the lot</button></div></div></div>';
+}
+function grpCollHead(name, pcs) {
+  var m = pcs.filter(function (x) { return x.photos[0]; })[0] || pcs[0], st = {};
+  pcs.forEach(function (x) { var s = x.draft ? 'Draft' : x.status; st[s] = (st[s] || 0) + 1; });
+  var sum = pcs.reduce(function (a, x) { return a + (Number(x.price) || 0); }, 0), rooms = {};
+  pcs.forEach(function (x) { rooms[x.roomName] = 1; });
+  return '<div class="card it grp-head" data-q="' + esc(('collection ' + name).toLowerCase()) + '" data-room="' + m.room + '">' + (m.photos[0] ? '<img src="' + esc(m.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') +
+    '<div><h3>📚 ' + esc(name) + ' <span class="small">(collection)</span></h3><div>' + Object.keys(st).map(function (s) { return '<span class="pill p-' + (s === 'Offers open' ? 'Offers' : s) + '">' + st[s] + ' ' + esc(s) + '</span>'; }).join('') + (sum ? '<b>$' + sum + '</b> asking in all' : '') + ' · ' + esc(Object.keys(rooms).join(', ')) + '</div>' +
+    '<div class="row grp-row"><!--grptog--></div></div></div>';
 }
 function soldDefault(i) { var p = i.pending; if (!p) return ''; return p.items.length > 1 ? Math.round(p.amount / p.items.length * 100) / 100 : p.amount; }
 
@@ -399,7 +445,16 @@ var iq = '', iroom = '';
 function wireItems() {
   var apply = function () {
     iq = $('i_q').value.toLowerCase().trim(); iroom = $('i_room').value;
-    document.querySelectorAll('.card.it').forEach(function (c) { c.hidden = (iq && c.dataset.q.indexOf(iq) < 0) || (iroom && c.dataset.room !== iroom); });
+    var miss = function (c) { return (iq && c.dataset.q.indexOf(iq) < 0) || (iroom && c.dataset.room !== iroom); };
+    document.querySelectorAll('#main > .card.it').forEach(function (c) { c.hidden = miss(c); });
+    document.querySelectorAll('#main > .grp').forEach(function (g) {
+      var head = g.querySelector('.grp-head'), box = g.querySelector('.grp-pcs'), pcs = box.querySelectorAll(':scope > .card.it');
+      var headQ = !iq || head.dataset.q.indexOf(iq) >= 0, anyHit = false;
+      pcs.forEach(function (c) { var hit = !miss(c); anyHit = anyHit || hit; c.hidden = !(hit || (headQ && !(iroom && c.dataset.room !== iroom))); });
+      g.hidden = miss(head) && !anyHit;
+      // A search that finds a piece (but not the group itself) opens the group right to it.
+      box.hidden = !(openGrp[g.dataset.gk] || g.classList.contains('open') || (iq && anyHit && !headQ));
+    });
   };
   $('i_q').value = iq; $('i_room').value = iroom; $('i_q').oninput = apply; $('i_room').onchange = apply; apply();
   if ($('e_prev')) { drawEditPhotos(); $('e_photos').onchange = function (e) {
@@ -495,6 +550,7 @@ document.addEventListener('click', function (e) {
   if (d.tab) { tab = d.tab; if (d.ifilt) ifilt = d.ifilt; editing = null; render(); if (tab === 'alerts') call('seen'); }
   else if (d.act === 'seen') act(call('seen'));
   else if (d.ifilt) { ifilt = d.ifilt; render(); }
+  else if (d.grp) { openGrp[d.grp] = !openGrp[d.grp]; render(); }
   else if (d.accept) { if (confirm('Accept this offer? The item(s) go Pending for 24 hours.')) act(call('accept', { offerId: d.accept })); }
   else if (d.toback) { if (confirm('Release the current buyer and give it to this backup offer?')) act(call('release', { itemId: d.item, toOfferId: d.toback })); }
   else if (d.decline) act(call('declineOne', { offerId: d.decline }));
