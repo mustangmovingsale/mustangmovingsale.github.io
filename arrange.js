@@ -107,7 +107,7 @@ var Arr = (function () {
     else b += '<span class="small">Tap a piece to select it (items or decor). Tap a piece in the tray below (or drag it) to put it on the ' + (unit ? 'shelves' : 'floor') + '.</span>';
     return b + '<span class="arr-status" id="arrStatus">' + esc(status) + '</span></div>';
   }
-  function draw() { $('main').innerHTML = view(); wire(); }
+  function draw() { $('main').innerHTML = view(); wire(); refreshStale(); }
 
   function selectPiece(id) {
     sel = id;
@@ -210,7 +210,7 @@ var Arr = (function () {
     var footX = r.left + r.width / 2, footY = r.bottom, hit = null;
     decList().filter(function (d) { return d.use; }).sort(function (a, b) { return (b.pz || 0) - (a.pz || 0); }).forEach(function (d) {
       if (hit) return; var dr = elRect('dc:' + d.id); if (!dr) return;
-      var top = dr.top + dr.height * (d.surf || 10) / 100;
+      var top = dr.top + dr.height * Decor.surf(d) / 100;
       if (footX > dr.left && footX < dr.right && footY > dr.top - dr.height * 0.15 && footY < dr.bottom) hit = { d: d, y: top };
     });
     if (hit && i.id === '_chest') { setPos(i, { py: +(i.py + (hit.y - footY) / st.height * 100).toFixed(2), pz: Math.max(i.pz || 0, (hit.d.pz || 0) + 1) }); return; }
@@ -234,6 +234,7 @@ var Arr = (function () {
         d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, el: el, moved: false, cell: unitDsp() ? cellAt(Displays.cells(unitDsp()), i.px, i.py) : -1,
         rid: isDec(id) ? riders(i).map(function (x) { return { i: x, px: x.px, py: x.py, el: document.querySelector('#arrStage [data-ap="' + x.id + '"]') }; }) : [] };
       try { st.setPointerCapture(e.pointerId); } catch (x) {}
+      if (!isDec(id) && !unit && !hnd) st.classList.add('dragging');
     };
     st.onpointermove = function (e) {
       if (!drag) return;
@@ -253,6 +254,7 @@ var Arr = (function () {
       d.el.setAttribute('style', Floor.posStyle(i, 0, K()));
     };
     var end = function () {
+      st.classList.remove('dragging');
       if (!drag) return;
       var d = drag, i = get(d.id); drag = null;
       if (!d.moved) return;
@@ -271,12 +273,12 @@ var Arr = (function () {
         e.preventDefault();
         var id = t.dataset.at, dk = t.dataset.adec, sx = e.clientX, sy = e.clientY, gh = null;
         var mv = function (ev) {
-          if (!gh && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) { gh = document.createElement('div'); gh.className = 'arr-ghost'; var im = t.querySelector('img'); if (im) gh.appendChild(im.cloneNode()); document.body.appendChild(gh); }
+          if (!gh && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) { gh = document.createElement('div'); gh.className = 'arr-ghost'; var im = t.querySelector('img'); if (im) gh.appendChild(im.cloneNode()); document.body.appendChild(gh); var sg = $('arrStage'); if (sg && dk === undefined) sg.classList.add('dragging'); }
           if (gh) { gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; }
         };
         var up = function (ev) {
           removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-          if (gh) gh.remove();
+          if (gh) gh.remove(); var sg2 = $('arrStage'); if (sg2) sg2.classList.remove('dragging');
           var r = stageRect(), tap = false, go = function (x, y) { x = x * K(); if (dk !== undefined) addDecor(+dk, x, y); else addTo(id, x, y, tap); };
           if (!gh) { tap = true; var pan = $('arrPan'), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50; go(Math.min(90, Math.max(10, vx)), unit ? 50 : 55); }
           else if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) {
@@ -341,11 +343,19 @@ var Arr = (function () {
   // One picture per room for phones: the backdrop and decor flattened into a single JPG, saved after changes settle.
   function flatSoon(f) { clearTimeout(flatT); flatMsg = 'Updating the phone picture…'; var m = $('arrFlat'); if (m) m.textContent = flatMsg; flatT = setTimeout(function () { flatten(f); }, 2500); }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
+  // Dec 19: bump FLAT_REV when shared decor pictures are cleaned up, so each room's phone/flat picture is made again.
+  var FLAT_REV = 2, staleDone = false;
+  function flatSig(f) { var n = Math.max(1, (A.floorN || {})[f] || 1); return n + ':' + Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).length + ':r' + FLAT_REV; }
+  function refreshStale() {
+    if (staleDone || !A.flat) return; staleDone = true;
+    Object.keys(A.flat).filter(function (f) { return A.flat[f] && A.flat[f].url && A.flat[f].sig !== flatSig(f); })
+      .reduce(function (p, f) { return p.then(function () { return flatten(f); }); }, Promise.resolve());
+  }
   function flatten(f) {
     var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
     var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
     var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
-    Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(p.src); }))).then(function (ims) {
+    return Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(p.src + (p.src.indexOf('?') < 0 ? '?r=' + FLAT_REV : '')); }))).then(function (ims) {
       var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), bg = ims[0], bw = bg.naturalWidth, bh = bg.naturalHeight;
       var parts = [[0, 0, sl[0]]], x = sl[0]; for (var i = 0; i < n; i++) { parts.push([x, sl[0], sl[1]]); x += sl[1] - sl[0]; } parts.push([x, sl[1], 100]);
       parts.forEach(function (p) { g.drawImage(bg, p[1] / 100 * bw, 0, (p[2] - p[1]) / 100 * bw, bh, p[0] / T * W, 0, (p[2] - p[1]) / T * W + 1, H); });
@@ -354,7 +364,7 @@ var Arr = (function () {
         g.save(); g.translate(p.px / k / 100 * W, p.py / 100 * H); g.rotate((p.rot || 0) * Math.PI / 180); if (p.flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore();
       });
       var data = c.toDataURL('image/jpeg', 0.84);
-      return call('upload', { images: [{ name: 'room-' + f + '.jpg', data: data }] }).then(function (u) { return call('setFlat', { floor: f, url: u.urls[0], sig: n + ':' + list.length }).then(function () { A.flat = A.flat || {}; A.flat[f] = { url: u.urls[0] }; }); });
+      return call('upload', { images: [{ name: 'room-' + f + '.jpg', data: data }] }).then(function (u) { var sg = flatSig(f); return call('setFlat', { floor: f, url: u.urls[0], sig: sg }).then(function () { A.flat = A.flat || {}; A.flat[f] = { url: u.urls[0], sig: sg }; }); });
     }).then(function () { flatMsg = 'Phone picture updated ✓'; }).catch(function () { flatMsg = 'Phones show the pieces one by one for this room (a picture could not be flattened).'; })
       .then(function () { var m = $('arrFlat'); if (m && f === floor) m.textContent = flatMsg; });
   }
