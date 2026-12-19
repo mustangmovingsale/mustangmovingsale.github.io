@@ -14,7 +14,7 @@ var Floor = (function () {
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 }
   };
   var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
-  var CHEST = 'img/chest-closed.png';
+  var CHEST = 'img/chest-level.png'; // Dec 19: leveled version of chest-closed.png so it sits flat on crates and platforms
 
   // The original painting (decor painted in) and, Part 4, the empty backdrop the decor pieces sit on.
   function art(key) { return ART[key] || { src: '', ar: 2.4 }; }

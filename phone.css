@@ -117,3 +117,7 @@ body.pv-swon{overflow:hidden}
 .sw-end p{margin:0;color:var(--ink2)}
 .sw-end .btn{min-width:220px}
 @media (prefers-reduced-motion:reduce){.sw-card{transition:none!important}}
+.pv-qr{display:flex;gap:12px;align-items:center;margin:6px 0 4px}
+.pv-qr img{flex:none;background:#fff;border-radius:10px;padding:6px;border:1px solid var(--line)}
+.pv-qr span{font-size:14.5px;color:var(--ink2);font-weight:600;line-height:1.35}
+.pv-qr b{display:block;color:var(--ink);font-size:15.5px}

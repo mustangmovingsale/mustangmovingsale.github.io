@@ -111,7 +111,9 @@ var Phone = (function () {
       '<button class="pv-size" data-pvsize="1">📏 Size</button><button class="btn gold pv-swipe" data-pvswipe="1">👆 Swipe to browse</button></div>' +
       '<div class="pv-sizebox" id="pvSizeBox" hidden><label>Largest side up to <input id="pvMax" type="number" min="1" inputmode="numeric"> inches</label><button data-pvsizeclear="1">Clear</button></div>' +
       '<div class="pv-count" id="pvCount"></div><div class="pv-grid" id="pvGrid"></div><div id="pvMore"></div>' +
-      '<div class="pv-foot"><b>Pickup</b><span id="pvPick"></span><div class="pv-fb"><button class="btn navy" data-pvmsg="1">Message us</button><button class="btn line" data-pvshareall="1">📤 Share our sale</button></div></div>' +
+      '<div class="pv-foot"><b>Pickup</b><span id="pvPick"></span>' +
+      '<div class="pv-qr"><img src="qr.svg" alt="QR code that opens mustangmovingsale.github.io" width="132" height="132"><span><b>Our sale\'s QR code</b>Show this to a friend. They point their phone camera at it to open the sale.</span></div>' +
+      '<div class="pv-fb"><button class="btn navy" data-pvmsg="1">Message us</button><button class="btn line" data-pvshareall="1">📤 Share our sale</button></div></div>' +
       '<button class="pv-bubble" id="pvBubble" data-pvbundle="1" hidden aria-label="Open my bundle">🧺 <b>0</b></button>';
     document.querySelector('main').appendChild(s);
     ['Rooms', 'Bulk', 'New', 'Filt', 'Count', 'Grid', 'More', 'Bubble', 'SizeBox', 'Max', 'Sort', 'Search', 'Pick'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });

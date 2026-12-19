@@ -87,13 +87,15 @@ var Arr = (function () {
     var b = '<div class="arr-bar" id="arrBar">';
     if (s && d) b += '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(decor)</span></b>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
-      '<button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
       '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
       '<button class="btn ' + (s.use ? 'green' : 'line') + '" data-ause="1">' + (s.use ? '✓ Items can sit on it' : 'Let items sit on it') + '</button>' +
       '<button class="btn red" data-adecdel="1">Remove</button>';
     else if (s) b += '<b class="arr-name">#' + esc(s.id === '_chest' ? 'chest' : s.id) + ' ' + esc(s.name) + '</b>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
-      '<button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
       (s.id !== '_chest' ? '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' : '') +
       (s.id !== '_chest' ? '<button class="btn line" data-edit="' + esc(s.id) + '" data-goitems="1" title="Change its name, price, photos, size and story">✏️ Edit its details</button>' : '') +
       (s.id !== '_chest' && s.photos && s.photos.length ? '<button class="btn gold" data-gedit="' + esc(s.id) + '" title="Have Gemini edit this item\'s picture (like isolating it from the background), free in the Gemini app">✨ Edit picture with Gemini</button><button class="btn line" data-gpaste="' + esc(s.id) + '" title="Replace this item\'s picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>' : '') +
@@ -157,7 +159,7 @@ var Arr = (function () {
   function elRect(id) { var el = document.querySelector('#arrStage [data-ap="' + id + '"]'); return el ? el.getBoundingClientRect() : null; }
   // After an item is dropped on the floor: if its foot lands on a usable decor piece, it snaps onto that piece's top.
   function snapOnto(i) {
-    if (unit || isDec(i.id) || i.id === '_chest') return;
+    if (unit || isDec(i.id)) return;
     var r = elRect(i.id), st = stageRect(); if (!r) return;
     var footX = r.left + r.width / 2, footY = r.bottom, hit = null;
     decList().filter(function (d) { return d.use; }).sort(function (a, b) { return (b.pz || 0) - (a.pz || 0); }).forEach(function (d) {
@@ -165,8 +167,9 @@ var Arr = (function () {
       var top = dr.top + dr.height * (d.surf || 10) / 100;
       if (footX > dr.left && footX < dr.right && footY > dr.top - dr.height * 0.15 && footY < dr.bottom) hit = { d: d, y: top };
     });
+    if (hit && i.id === '_chest') { setPos(i, { py: +(i.py + (hit.y - footY) / st.height * 100).toFixed(2), pz: Math.max(i.pz || 0, (hit.d.pz || 0) + 1) }); return; }
     if (hit) { setPos(i, { on: hit.d.id, py: +(i.py + (hit.y - footY) / st.height * 100).toFixed(2), pz: Math.max(i.pz || 0, (hit.d.pz || 0) + 1) }); }
-    else if (i.on) setPos(i, { on: '' });
+    else if (i.on && i.id !== '_chest') setPos(i, { on: '' });
   }
   function riders(d) { return A.items.filter(function (x) { return x.on === d.id && x.host === 'F:' + floor; }); }
 
@@ -252,6 +255,8 @@ var Arr = (function () {
       save(i); draw(); return true;
     }
     if (d.arot0 && i) { setPos(i, { rot: 0 }); save(i); draw(); return true; }
+    // Dec 19: nudge the turn 1 degree at a time (the round handle is hard to fine-tune)
+    if (d.arotby && i) { var nr = Math.round((i.rot || 0) + Number(d.arotby)); nr = ((nr % 360) + 540) % 360 - 180; setPos(i, { rot: nr }); save(i); draw(); return true; }
     if (d.ause && i && isDec(sel)) { i.use = !i.use; if (!i.use) riders(i).forEach(function (x) { x.on = ''; save(x); }); saveDec(); draw(); return true; }
     if (d.adecdel && i && isDec(sel)) {
       var L2 = decList(); L2.splice(L2.indexOf(i), 1); riders(i).forEach(function (x) { x.on = ''; }); sel = ''; saveDec(); draw(); return true;
