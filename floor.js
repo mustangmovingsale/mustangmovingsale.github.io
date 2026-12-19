@@ -108,13 +108,32 @@ var Floor = (function () {
     return '<div class="sf-unitview"><div class="sf-unitbox">' + imgTag(pic(u), false, u.name) + dspSvg(u) +
       kids.map(function (k) { return pieceHtml(k, items, false).replace('class="sf-it', 'class="sf-it big'); }).join('') + signs(kids) + '</div></div>';
   }
+  // Dec 19: when the pieces on a display are only part of a lot or collection, say so and link to all of it
+  // (e.g., 12 comics on the stand out of the 2,334 in the comic collection).
+  function moreOf(kids) {
+    var lots = {}, cols = {}, out = '';
+    kids.forEach(function (k) { if (k.lot) lots[k.lot] = (lots[k.lot] || 0) + 1; else if (k.collection) cols[k.collection] = (cols[k.collection] || 0) + 1; });
+    Object.keys(lots).forEach(function (id) {
+      var L = itemById(id); if (!L || L.status === 'Hidden') return;
+      var all = Math.max(L.boxCount || 0, V.items.filter(function (x) { return x.lot === id && x.kind === 'item'; }).length);
+      if (all <= lots[id]) return;
+      var only = kids.some(function (k) { return k.lot === id && k.lotOnly; });
+      out += '<div class="sfz-more"><span class="ic">🧰</span><div><b>These ' + lots[id] + ' are just a sample.</b> The ' + esc(L.name) + ' has ' + all.toLocaleString() + ' pieces in all' + (only ? ', sold together as one lot' : '') + (L.price ? ' (' + dollars(L.price) + ')' : '') + '.</div><button class="btn gold" data-box="' + esc(L.id) + '">See the full list</button></div>';
+    });
+    Object.keys(cols).forEach(function (c) {
+      var all = V.items.filter(function (x) { return x.collection === c && x.kind === 'item'; }).length;
+      if (all <= cols[c]) return;
+      out += '<div class="sfz-more"><span class="ic">📚</span><div><b>' + cols[c] + ' of ' + all + ' pieces are on these shelves.</b> The rest of the ' + esc(c) + ' collection is elsewhere in the house.</div><button class="btn gold" data-coll="' + esc(c) + '">See the whole collection</button></div>';
+    });
+    return out;
+  }
   function openUnit(id, focus) {
     var u = itemById(id); if (!u) return;
     var z = document.getElementById('sfZoom'), was = z.classList.contains('on');
     var kids = onHost(V.items, u.id);
     z.querySelector('.sfz-title').textContent = u.name;
     z.querySelector('.sfz-sub').textContent = kids.length ? kids.length + ' piece' + (kids.length === 1 ? '' : 's') + ' on these shelves. Tap one to see it up close.' : 'Nothing on these shelves yet.';
-    z.querySelector('.sfz-body').innerHTML = unitHtml(u, V.items) +
+    z.querySelector('.sfz-body').innerHTML = moreOf(kids) + unitHtml(u, V.items) +
       (kids.length ? '<div class="dlist on">' + kids.map(function (k) { return '<button class="mini" data-item="' + k.id + '">' + (k.photos[0] ? '<img src="' + esc(k.photos[0]) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(k.name) + '<small>' + esc(tagText(k)) + '</small></span></button>'; }).join('') + '</div>' : '');
     var own = z.querySelector('.sfz-own');
     own.hidden = u.kind === 'fixture'; own.dataset.item = u.id;
