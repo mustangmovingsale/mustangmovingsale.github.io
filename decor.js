@@ -9,7 +9,12 @@ var Decor = (function () {
   function info(src) { var s = set(); for (var i = 0; i < s.length; i++) if (s[i].src === src) return s[i]; return null; }
   function defaults(key) { return ((D.rooms || {})[key] || []).map(function (d) { var o = {}; for (var k in d) o[k] = d[k]; return o; }); }
   // The pieces for one floor: the admin's saved arrangement, or the starting one.
-  function list(key, saved) { var s = saved && saved[key]; return Array.isArray(s) ? s : defaults(key); }
+  // Dec 19: the room's name sign is a movable piece too. Rooms arranged before it existed get it at its painted spot.
+  function list(key, saved) {
+    var s = saved && saved[key]; if (!Array.isArray(s)) return defaults(key);
+    var sg = defaults(key).filter(function (d) { return d.sign; })[0];
+    return sg && !s.some(function (d) { return d.src === sg.src; }) ? s.concat([sg]) : s;
+  }
   function newId() { return 'd' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 4); }
   function html(p, admin, k) {
     var nm = (info(p.src) || {}).name || 'Decor';

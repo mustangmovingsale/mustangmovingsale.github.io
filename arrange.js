@@ -16,7 +16,7 @@ var Arr = (function () {
   function chestHere() { return A.items.some(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; }); }
   function chestItem() { var p = A.chestPos || {}; return { id: '_chest', name: 'Treasure chest', kind: 'chest', host: p.host || '', px: p.px, py: p.py, ph: p.ph, rot: p.rot, flip: p.flip === 'y' || p.flip === true, pz: p.pz, cut: Floor.CHEST, photos: [Floor.CHEST], shelf: false }; }
   // Decor for this floor (a working copy; saved as a whole list)
-  function decList() { A.decor = A.decor || {}; if (!Array.isArray(A.decor[floor])) A.decor[floor] = Decor.list(floor, null); return A.decor[floor]; }
+  function decList() { A.decor = A.decor || {}; A.decor[floor] = Decor.list(floor, Array.isArray(A.decor[floor]) ? A.decor : null); return A.decor[floor]; } // Decor.list adds the room sign when missing
   function isDec(id) { return String(id).indexOf('dc:') === 0; }
   function decOf(id) { var k = String(id).slice(3), L = decList(); for (var i = 0; i < L.length; i++) if (L[i].id === k) return L[i]; return null; }
   function decName(p) { return ((Decor.info(p.src) || {}).name) || 'Decor piece'; }
@@ -288,7 +288,7 @@ var Arr = (function () {
   function flatSoon(f) { clearTimeout(flatT); flatMsg = 'Updating the phone picture…'; var m = $('arrFlat'); if (m) m.textContent = flatMsg; flatT = setTimeout(function () { flatten(f); }, 2500); }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   function flatten(f) {
-    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = (A.decor && Array.isArray(A.decor[f]) ? A.decor[f] : Decor.list(f, null)).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
     var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
     var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
     Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(p.src); }))).then(function (ims) {
