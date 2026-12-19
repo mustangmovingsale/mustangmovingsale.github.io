@@ -107,7 +107,20 @@ var Arr = (function () {
     else b += '<span class="small">Tap a piece to select it (items or decor). Tap a piece in the tray below (or drag it) to put it on the ' + (unit ? 'shelves' : 'floor') + '.</span>';
     return b + '<span class="arr-status" id="arrStatus">' + esc(status) + '</span></div>';
   }
-  function draw() { $('main').innerHTML = view(); wire(); refreshStale(); }
+  // Dec 19: a piece's center always stays inside the room (or the shelves), and its bottom never drops below the floor's edge.
+  // Pieces dragged out before this existed are pulled back in the next time the room is opened, and saved.
+  function inside(i, px, py) {
+    var W = 100 * K(), half = Math.min(49, (i.ph || 10) / 2);
+    return { px: +Math.max(0, Math.min(W, px)).toFixed(2), py: +Math.max(2, Math.min(100 - half, py)).toFixed(2) };
+  }
+  function rescue() {
+    var moved = [], dec = false;
+    placedHere().forEach(function (i) { var l = inside(i, i.px, i.py); if (l.px !== i.px || l.py !== i.py) { setPos(i, l); moved.push(i); } });
+    if (!unit) decList().forEach(function (p) { var l = inside(p, p.px, p.py); if (l.px !== p.px || l.py !== p.py) { p.px = l.px; p.py = l.py; dec = true; } });
+    moved.forEach(function (i) { save(i); }); if (dec) saveDec();
+    return moved.length || dec;
+  }
+  function draw() { var r = rescue(); $('main').innerHTML = view(); wire(); refreshStale(); if (r) setStatus('Moved pieces that were off the edge back into the room ✓'); }
 
   function selectPiece(id) {
     sel = id;
@@ -242,7 +255,7 @@ var Arr = (function () {
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
       if (d.mode === 'move') {
         var kk = K(), mx = dx / d.r.width * 100 * kk, my = dy / d.r.height * 100;
-        setPos(i, { px: +(d.px + mx).toFixed(2), py: +(d.py + my).toFixed(2) });
+        var lim = inside(i, d.px + mx, d.py + my); setPos(i, { px: lim.px, py: lim.py });
         d.rid.forEach(function (r) { setPos(r.i, { px: +(r.px + mx).toFixed(2), py: +(r.py + my).toFixed(2) }); if (r.el) r.el.setAttribute('style', Floor.posStyle(r.i, 0, K())); });
       }
       else if (d.mode === 'size') setPos(i, { ph: +Math.max(1, d.ph * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / d.d0).toFixed(2) });
