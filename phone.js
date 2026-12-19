@@ -102,7 +102,7 @@ var Phone = (function () {
     s.innerHTML =
       '<div class="pv-top"><button class="pv-out" data-pvout="1" aria-label="Back to the front of the house">‹ 🏡</button>' +
       '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search everything" aria-label="Search everything for sale" enterkeyhint="search"></form>' +
-      '<button class="pv-mine" data-pvmine="1">My offers</button></div>' +
+      '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button><button class="pv-mine" data-pvmine="1">My offers</button></div>' +
       '<nav class="pv-chips" id="pvRooms" aria-label="Rooms"></nav>' +
       '<div class="pv-bulk" id="pvBulk"></div>' +
       '<div id="pvNew"></div>' +
@@ -258,6 +258,7 @@ var Phone = (function () {
     else if (d.pvbulk) { bulkOpen = !bulkOpen; draw(); }
     else if (d.pvbulkgo) offerDlg([], 'bulk');
     else if (d.pvmine) mineDlg();
+    else if (d.pvqr) qrDlg();
     else if (d.pvbundle) bundleDlg();
     else if (d.pvmsg) msgDlg();
     else if (d.pvout) Entrance.goOut();

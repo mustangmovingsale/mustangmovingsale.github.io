@@ -109,7 +109,7 @@ textarea{min-height:80px}
 <link rel="stylesheet" href="viewer.css?v=3">
 <link rel="stylesheet" href="trail.css?v=2">
 <link rel="stylesheet" href="fullscreen.css?v=1">
-<link rel="stylesheet" href="phone.css?v=2">
+<link rel="stylesheet" href="phone.css?v=3">
 </head>
 <body class="outside">
 <div id="demo" class="demo" hidden>Preview with sample items. Nothing here is real yet, and your actions stay on this device. <button class="backlink" id="resetDemo" style="min-height:0;padding:0 6px">Reset sample</button> · <a href="admin.html">Open the admin preview</a></div>
@@ -124,6 +124,7 @@ textarea{min-height:80px}
       <div class="actions">
         <form class="searchbar" id="searchForm" role="search"><input id="searchBox" type="search" placeholder="Search the house (try “angel” or “Spider-Man”)" aria-label="Search the house"></form>
         <button class="btn line" data-surprise="1">🎲 Surprise me</button>
+        <button class="btn line" id="qrBtn" title="Show the sale's QR code and ways to share it">📱 QR code &amp; share</button>
         <button class="btn line" id="mineBtn">My offers and favorites</button>
         <button class="btn gold" id="bundleBtn">My bundle (0)</button>
       </div>
@@ -491,11 +492,25 @@ document.getElementById('bundleBtn').onclick = bundleDlg;
 document.getElementById('mineBtn').onclick = mineDlg;
 document.getElementById('bulkBtn').onclick = function () { offerDlg([], 'bulk'); };
 document.getElementById('msgBtn').onclick = msgDlg;
+// Dec 19: QR code and share, from the top of the page.
+function qrDlg() {
+  var u = 'https://mustangmovingsale.github.io/', t = 'Our moving sale in Mustang, OK';
+  openDlg('Share our sale', '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><img src="qr.svg" alt="QR code that opens mustangmovingsale.github.io" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px;border:1px solid var(--line)">' +
+    '<div style="flex:1;min-width:200px"><p style="margin:0 0 8px">Point a phone camera at this code to open the sale.</p><p style="margin:0;font-weight:700;word-break:break-all">' + u + '</p><p id="qrMsg" style="margin:8px 0 0;color:var(--green);font-weight:700"></p></div></div>',
+    '<button class="btn line" data-close>Close</button>' +
+    '<a class="btn line" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:?subject=' + encodeURIComponent(t) + '&body=' + encodeURIComponent('Take a look at our moving sale: ' + u) + '">✉️ Email the link</a>' +
+    '<a class="btn line" style="display:inline-flex;align-items:center;text-decoration:none" href="qr.svg" download="moving-sale-qr-code.svg">⬇️ Download the QR code</a>' +
+    '<button class="btn line" id="qrCopy">📋 Copy the link</button>' + (navigator.share ? '<button class="btn navy" id="qrShare">📤 Share</button>' : ''));
+  var m = document.getElementById('qrMsg');
+  document.getElementById('qrCopy').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { m.textContent = '✓ Link copied. Paste it anywhere.'; }).catch(function () { m.textContent = 'Copy this link: ' + u; }); };
+  var sh = document.getElementById('qrShare'); if (sh) sh.onclick = function () { m.textContent = 'Opening share…'; navigator.share({ title: t, text: 'Take a look at our moving sale', url: u }).then(function () { m.textContent = '✓ Shared'; }).catch(function () { m.textContent = ''; }); };
+}
+document.getElementById('qrBtn').onclick = qrDlg;
 document.getElementById('copyLink').onclick = function () { var u = 'https://mustangmovingsale.github.io/', t = this; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { t.textContent = 'Link copied'; }).catch(function () { t.textContent = u; }); };
 Entrance.init(); Trail.init(); document.body.classList.add('has-trail');
 AdminBar.init();
 load(); setInterval(load, 120000);
 </script>
-<script src="phone.js?v=2"></script>
+<script src="phone.js?v=3"></script>
 </body>
 </html>
