@@ -77,7 +77,7 @@ var Arr = (function () {
       if (units.length) h += '<p class="small">Shelving units and displays here: ' + units.map(function (x) { return '<button class="btn line" style="min-height:36px;padding:4px 10px" data-aunit="' + x.id + '">' + esc(x.name) + '</button>'; }).join(' ') + ' (or double-tap one on the floor)</p>';
       h += '<div class="row"><button class="btn navy" data-adspnew="1">🗄 Build a display here</button></div>';
       h += '<details class="more arr-decset"' + (A._decOpen ? ' open' : '') + '><summary>Room decor: add a plant, platform, stool, rug or shelf (' + Decor.set().length + ' pieces, shared by every room)</summary>' +
-        '<div class="arr-tray">' + Decor.set().map(function (d, k) { return '<div class="arr-ti" data-adec="' + k + '" title="Tap to add, or drag onto the floor">' + Floor.imgTag(d.src, false) + '<span>' + esc(d.name) + (d.use ? '<em class="u">items can sit on it</em>' : '') + '</span></div>'; }).join('') + '</div>' +
+        '<div class="arr-tray">' + Decor.set().map(function (d, k) { return '<div class="arr-ti" data-adec="' + k + '" title="Tap to add, or drag onto the floor">' + Floor.imgTag(Decor.url(d.src), false) + '<span>' + esc(d.name) + (d.use ? '<em class="u">items can sit on it</em>' : '') + '</span></div>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn line" data-adecreset="1">Put this room\'s decor back the way it started</button></div></details>';
     }
     return h;
@@ -355,7 +355,7 @@ var Arr = (function () {
     var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
     var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
     var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
-    return Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(p.src + (p.src.indexOf('?') < 0 ? '?r=' + FLAT_REV : '')); }))).then(function (ims) {
+    return Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(Decor.url(p.src)); }))).then(function (ims) {
       var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), bg = ims[0], bw = bg.naturalWidth, bh = bg.naturalHeight;
       var parts = [[0, 0, sl[0]]], x = sl[0]; for (var i = 0; i < n; i++) { parts.push([x, sl[0], sl[1]]); x += sl[1] - sl[0]; } parts.push([x, sl[1], 100]);
       parts.forEach(function (p) { g.drawImage(bg, p[1] / 100 * bw, 0, (p[2] - p[1]) / 100 * bw, bh, p[0] / T * W, 0, (p[2] - p[1]) / T * W + 1, H); });
