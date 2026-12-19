@@ -119,6 +119,11 @@ textarea{min-height:70px}
 .b-frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
 .b-fr{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600;font-size:13px;color:var(--ink)}
 .b-fr img{height:80px;width:100%;object-fit:contain}.b-fr.on{border-color:var(--navy);background:#EAF0F8}
+.b-picks{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;background:#fff;margin-top:6px}
+.b-pick{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #EEE7DA;font-weight:500;margin:0!important;cursor:pointer}
+.b-pick input{width:20px;height:20px;flex:none}
+.b-pick img,.b-pick .nopic{width:44px;height:44px;object-fit:contain;flex:none;background:#F6F1E7;border-radius:6px}
+.b-pick em{display:block;font-style:normal;font-size:12.5px;color:var(--ink2)}
 .b-prev{background:radial-gradient(ellipse at 50% 40%,#FFF8EA,#EFE2C8);border-radius:12px;padding:14px;display:flex;justify-content:center}
 .b-pbox{position:relative;height:min(60vh,520px);max-width:100%}.b-pbox>img{height:100%;width:100%;display:block;object-fit:fill}
 .b-in{position:absolute;border:2px dashed #E3A946;box-shadow:0 0 0 2000px rgba(20,30,50,.12);pointer-events:none;z-index:3}.b-in i{position:absolute;left:0;right:0;border-top:1px dashed rgba(227,169,70,.8)}
@@ -179,10 +184,10 @@ textarea{min-height:70px}
 <script src="decor.js?v=2"></script>
 <script src="displays.js?v=5"></script>
 <script src="straighten.js?v=1"></script>
-<script src="build.js?v=6"></script>
+<script src="build.js?v=7"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=8"></script>
-<script src="arrange.js?v=11"></script>
+<script src="arrange.js?v=12"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
 <script src="gemedit.js?v=5"></script>

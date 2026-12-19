@@ -143,11 +143,57 @@ var Arr = (function () {
     if (hIn) return Math.max(5, Math.min(70, hIn / 110 * 100)); // the floor is roughly 9 feet tall
     return i.shelf ? 45 : 30;
   }
-  function addTo(id, x, y) {
+  function addTo(id, x, y, tapped) {
     var i = get(id); if (!i) return;
     var top = allZ().reduce(function (m, z) { return Math.max(m, z); }, 0);
     setPos(i, { host: host(), px: x, py: y, ph: defaultH(i), rot: 0, flip: false, pz: top + 1, on: '' });
-    sel = id; save(i).then(draw); draw();
+    sel = id;
+    if (unit) { draw(); shelfFit(i, tapped ? null : x, tapped ? null : y).then(function (p) { if (p) setPos(i, p); save(i).then(draw); draw(); }); return; }
+    save(i).then(draw); draw();
+  }
+
+  /* ---------- sizing to the shelf (Dec 19) ----------
+     On a display or a unit whose shelves were marked (Fill its shelves), an item added or moved to a shelf or cubby
+     is sized to fit it and stands on its board. Tapped in the tray, it goes to the first open spot. */
+  function unitDsp() { var u = unit ? itemOf(unit) : null; return u && u.dsp ? u.dsp : null; }
+  function cellAt(C, x, y) {
+    var best = -1, bd = 1e9;
+    C.forEach(function (c, k) {
+      var inX = Math.abs(x - c.cx) <= c.w / 2, inY = y >= c.base - c.h - 1 && y <= c.base + 1;
+      var dd = inX && inY ? -1 : Math.hypot(x - c.cx, y - (c.base - c.h / 2));
+      if (dd < bd) { bd = dd; best = k; }
+    });
+    return best;
+  }
+  // Placed pieces on this unit (except one), with their edges in % of the picture, from the screen.
+  function boxesOn(except) {
+    var st = $('arrStage'); if (!st) return [];
+    var r0 = st.getBoundingClientRect();
+    return [].slice.call(st.querySelectorAll(':scope > [data-ap]')).filter(function (el) { return el.dataset.ap !== except; }).map(function (el) {
+      var r = el.getBoundingClientRect(); return { l: (r.left - r0.left) / r0.width * 100, r: (r.right - r0.left) / r0.width * 100, cy: ((r.top + r.bottom) / 2 - r0.top) / r0.height * 100, cx: ((r.left + r.right) / 2 - r0.left) / r0.width * 100 };
+    });
+  }
+  function shelfFit(i, x, y) {
+    var d = unitDsp(); if (!d) return Promise.resolve(null);
+    return Displays.aspect(Floor.pic(i)).then(function (ar) {
+      var C = Displays.cells(d), F = Displays.frameOf(d), rows = Displays.isRows(d), B = boxesOn(i.id), k;
+      if (!C.length) return null;
+      var size = function (c) { var ph = c.h * (rows ? 0.86 : 0.88), w = ph * ar / F.ar, wmax = c.w * (rows ? 0.98 : 0.86); if (w > wmax) { w = wmax; ph = w * F.ar / ar; } return { ph: ph, w: w }; };
+      var inCell = function (b, c) { return Math.abs(b.cx - c.cx) <= c.w / 2 && b.cy >= c.base - c.h - 1 && b.cy <= c.base + 1; };
+      if (x === null) { // tapped: the first cubby with nothing in it, or the first shelf with room left
+        for (k = 0; k < C.length; k++) {
+          var c = C[k], z = size(c), mine = B.filter(function (b) { return inCell(b, c); });
+          if (!rows) { if (!mine.length) break; continue; }
+          var x0 = c.cx - c.w / 2 + 0.6, edge = mine.reduce(function (m, b) { return Math.max(m, b.r); }, x0);
+          if (edge + 0.35 + z.w <= c.cx + c.w / 2 - 0.6) { x = edge + 0.35 + z.w / 2; break; }
+        }
+        if (k >= C.length) k = 0;
+        if (x === null) x = C[k].cx;
+      } else k = cellAt(C, x, y);
+      var cc = C[k], s2 = size(cc), half = s2.w / 2, lo = cc.cx - cc.w / 2 + half + 0.3, hi = cc.cx + cc.w / 2 - half - 0.3;
+      var px = rows ? Math.max(lo, Math.min(hi, x)) : cc.cx;
+      return { px: +px.toFixed(2), py: +(cc.base - s2.ph / 2).toFixed(2), ph: +s2.ph.toFixed(2), rot: 0 };
+    });
   }
   function addDecor(k, x, y) {
     var d = Decor.set()[k]; if (!d) return;
@@ -185,7 +231,7 @@ var Arr = (function () {
       if (sel !== id) selectPiece(id);
       var r = stageRect(), pr = el.getBoundingClientRect(), cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2;
       drag = { id: id, mode: hnd ? hnd.dataset.h : 'move', sx: e.clientX, sy: e.clientY, px: i.px, py: i.py, ph: i.ph, rot: i.rot || 0, r: r, cx: cx, cy: cy,
-        d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, el: el, moved: false,
+        d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, el: el, moved: false, cell: unitDsp() ? cellAt(Displays.cells(unitDsp()), i.px, i.py) : -1,
         rid: isDec(id) ? riders(i).map(function (x) { return { i: x, px: x.px, py: x.py, el: document.querySelector('#arrStage [data-ap="' + x.id + '"]') }; }) : [] };
       try { st.setPointerCapture(e.pointerId); } catch (x) {}
     };
@@ -211,6 +257,9 @@ var Arr = (function () {
       var d = drag, i = get(d.id); drag = null;
       if (!d.moved) return;
       if (isDec(d.id)) saveDec(d.rid.map(function (r) { return { id: r.i.id, px: r.i.px, py: r.i.py }; }));
+      else if (d.mode === 'move' && unitDsp() && cellAt(Displays.cells(unitDsp()), i.px, i.py) !== d.cell) {
+        shelfFit(i, i.px, i.py).then(function (p) { if (p) { setPos(i, p); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) b.outerHTML = barHtml(); });
+      }
       else { if (d.mode === 'move') { snapOnto(i); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) b.outerHTML = barHtml(); }
       var rb = document.querySelector('[data-arot0]'); if (rb) rb.textContent = Math.round(i.rot || 0) + '° · Level';
     };
@@ -228,8 +277,8 @@ var Arr = (function () {
         var up = function (ev) {
           removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
           if (gh) gh.remove();
-          var r = stageRect(), go = function (x, y) { x = x * K(); if (dk !== undefined) addDecor(+dk, x, y); else addTo(id, x, y); };
-          if (!gh) { var pan = $('arrPan'), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50; go(Math.min(90, Math.max(10, vx)), unit ? 50 : 55); }
+          var r = stageRect(), tap = false, go = function (x, y) { x = x * K(); if (dk !== undefined) addDecor(+dk, x, y); else addTo(id, x, y, tap); };
+          if (!gh) { tap = true; var pan = $('arrPan'), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50; go(Math.min(90, Math.max(10, vx)), unit ? 50 : 55); }
           else if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) {
             go((ev.clientX - r.left) / r.width * 100, (ev.clientY - r.top) / r.height * 100);
             if (dk === undefined) setTimeout(function () { var i = get(id); if (i && !unit) { snapOnto(i); save(i).then(draw); } }, 60);

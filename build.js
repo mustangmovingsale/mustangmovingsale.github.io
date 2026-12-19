@@ -19,19 +19,25 @@ var Build = (function () {
       else if (d.bnocut) noCuts();
     });
   }
+  // Dec 19: a new display can hold items picked one by one ("__pick") or start empty ("__empty").
+  var PICK = '__pick', EMPTY = '__empty';
+  function floorKey() { return o.floor || (o.display && Sale.floorOf((itemOf(o.display) || {}).room)) || ''; }
+  function roomItems() { var fl = floorKey(); return A.items.filter(function (i) { return i.kind === 'item' && !i.shelf && !i.copyOf && i.status !== 'Hidden' && i.status !== 'Sold' && (!fl || Sale.floorOf(i.room) === fl); }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); }); }
   function itemsFor() {
+    if (coll === EMPTY) return [];
+    if (coll === PICK) return picks.map(itemOf).filter(Boolean);
     if (o.items && !coll) return o.items.map(itemOf).filter(Boolean);
     return A.items.filter(function (i) { return coll && i.collection === coll && i.kind === 'item' && i.status !== 'Hidden'; });
   }
   function open(opts) {
-    ensure(); o = opts || {}; coll = ''; typed = false;
+    ensure(); o = opts || {}; coll = ''; typed = false; picks = [];
     var u = o.display ? itemOf(o.display) : null;
     mode = ''; own = null;
     if (o.unit) { var un = itemOf(o.unit); own = { src: Floor.pic(un), ar: 0, in: [8, 8, 92, 92] }; fr = 'own'; rows = 5; mode = 'rows'; u = null; o.display = o.unit; }
     if (u && u.dsp && u.dsp.f === 'own') own = { src: u.dsp.src, ar: u.dsp.ar, in: u.dsp.in.slice() };
     if (u && u.dsp) { fr = u.dsp.f; cols = u.dsp.c; rows = u.dsp.r; mode = u.dsp.m || ''; typed = true; }
     else if (o.items) { var n = o.items.length; cols = Math.min(8, Math.ceil(Math.sqrt(n * 1.6))); rows = Math.ceil(n / cols); coll = ''; }
-    else if (!own) { var c = collections(); coll = c[0] || ''; }
+    else if (!own) { var c = collections(); coll = c[0] || PICK; }
     draw(); dlg.showModal();
   }
   function collections() {
@@ -50,7 +56,7 @@ var Build = (function () {
       (rowsMode() ? '<span class="lbl" style="margin-top:12px">3. Number of shelves</span><div class="row" style="margin-top:0"><input id="bShelves" type="number" min="1" max="30" value="' + rows + '" style="width:90px" aria-label="Number of shelves"><span class="small" id="bCells">Items stand side by side, then fill the next shelf down.</span></div>'
         : '<span class="lbl" style="margin-top:12px">3. Type the grid (columns x rows)</span><div class="row" style="margin-top:0"><input id="bGrid" value="' + cols + 'x' + rows + '" style="width:110px" inputmode="text" aria-label="Grid, like 5x8"><span class="small" id="bCells">' + cells + ' cells</span><button class="btn line" data-bfit="1" title="Pick the grid that shows these pictures biggest">Best fit</button></div><p class="small" style="margin:4px 0 0">Starts at the grid that shows the pictures biggest. Type your own to change it.</p>') +
       (u && !(own && !u.dsp) ? '' : '<span class="lbl" style="margin-top:12px">4. What goes in it</span>' +
-        '<select id="bColl">' + (own ? '<option value="">What\'s on its shelves now</option>' : '') + (o.items ? '<option value="">The ' + o.items.length + ' items you just added</option>' : '') + C.map(function (c) { return '<option' + (c === coll ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + (C.length || o.items ? '' : '<option value="">No collections in this room yet</option>') + '</select>' +
+        '<select id="bColl">' + (own ? '<option value="">What\'s on its shelves now</option>' : '') + (o.items ? '<option value="">The ' + o.items.length + ' items you just added</option>' : '') + C.map(function (c) { return '<option' + (c === coll ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + (own ? '' : '<option value="' + PICK + '"' + (coll === PICK ? ' selected' : '') + '>Pick items myself</option><option value="' + EMPTY + '"' + (coll === EMPTY ? ' selected' : '') + '>Start empty (add items later)</option>') + '</select>' + pickList() +
         (own ? '' : '<label style="margin-top:12px">Name for the display<input id="bName" value="' + esc(nameGuess()) + '"></label>')) +
       (!own && current().some(function (i) { return i.cut; }) ? '<div class="row" style="margin-top:12px"><button class="btn line" data-bnocut="1">↩ Use the full photos (remove cutouts)</button></div>' : '') +
       '<p class="small" id="bWarn"></p><div class="row"><button class="btn green" data-bgo="1">' + (own ? 'Put them on its shelves' : u ? 'Update the display' : 'Build it and put it on the floor') + '</button><span id="bMsg"></span></div></div>' +
@@ -60,13 +66,27 @@ var Build = (function () {
     var g = document.getElementById('bGrid');
     if (g) g.oninput = function () { var m = g.value.match(/(\d+)\s*[x×*,\s]\s*(\d+)/i); if (m) { typed = true; cols = Math.max(1, Math.min(30, +m[1])); rows = Math.max(1, Math.min(30, +m[2])); document.getElementById('bCells').textContent = cols * rows + ' cells'; prev(); } };
     var bc = document.getElementById('bColl'); if (bc) bc.onchange = function () { coll = bc.value; typed = false; var n = document.getElementById('bName'); if (n) n.value = nameGuess(); draw(); };
+    var bb = document.getElementById('bBody');
+    bb.querySelectorAll('[data-bpick]').forEach(function (cb) { cb.onchange = function () { var id = cb.dataset.bpick, k = picks.indexOf(id); if (cb.checked && k < 0) picks.push(id); if (!cb.checked && k >= 0) picks.splice(k, 1); document.getElementById('bPickN').textContent = picks.length; typed = false; prev(); }; });
+    var pa = bb.querySelector('[data-bpall]'); if (pa) pa.onclick = function () { picks = roomItems().map(function (i) { return i.id; }); typed = false; draw(); };
+    var pn = bb.querySelector('[data-bpnone]'); if (pn) pn.onclick = function () { picks = []; typed = false; draw(); };
     prev();
+  }
+  // Checklist of everything in this room, for "Pick items myself".
+  function pickList() {
+    if (coll === EMPTY) return '<p class="small" style="margin:4px 0 0">The display goes on the floor empty. Open its shelves afterward and tap or drag items onto it. Each one is sized to fit its shelf.</p>';
+    if (coll !== PICK) return '';
+    var L = roomItems();
+    if (!L.length) return '<p class="small">Nothing in this room yet. Choose "Start empty" and add items later.</p>';
+    return '<div class="b-picks"><div class="row" style="margin:6px 0"><span class="small"><b id="bPickN">' + picks.length + '</b> picked</span><button class="btn line" data-bpall="1" style="min-height:34px;padding:4px 10px">Pick all</button><button class="btn line" data-bpnone="1" style="min-height:34px;padding:4px 10px">Clear</button></div>' +
+      L.map(function (i) { var u = i.host && i.host.indexOf('F:') !== 0 ? itemOf(i.host) : null;
+        return '<label class="b-pick"><input type="checkbox" data-bpick="' + esc(i.id) + '"' + (picks.indexOf(i.id) >= 0 ? ' checked' : '') + '>' + Floor.imgTag(Floor.pic(i), false) + '<span><b>#' + esc(i.id) + '</b> ' + esc(i.name) + (u ? '<em>now on ' + esc(u.name) + '</em>' : i.host ? '<em>now on the floor</em>' : '') + '</span></label>'; }).join('') + '</div>';
   }
   function rowsMode() { return Displays.isRows({ f: fr, m: mode }); }
   function dspNow() { var d = { f: fr, c: rowsMode() ? 1 : cols, r: rows, m: rowsMode() ? 'rows' : 'cells' }; if (own) { d.src = own.src; d.ar = own.ar; d.in = own.in.map(function (v) { return +v.toFixed(1); }); } return d; }
   // Spots for a list of items (cells: one per cell; rows: packed like books).
   function spots(d, L, ars) { return Displays.isRows(d) ? Displays.pack(d, ars, L.map(function (i) { return i.h; })) : ars.map(function (ar, n) { return Displays.fit(d, n, ar); }); }
-  function nameGuess() { var f = Displays.frame(fr); return (coll || (o.items && o.items.length ? (itemOf(o.items[0]) || {}).collection || '' : '') || 'Display') + ' ' + f.name.toLowerCase(); }
+  function nameGuess() { var f = Displays.frame(fr); return ((coll === PICK || coll === EMPTY ? '' : coll) || (o.items && o.items.length ? (itemOf(o.items[0]) || {}).collection || '' : '') || 'Display') + ' ' + f.name.toLowerCase(); }
   function current() {
     var u = o.display ? itemOf(o.display) : null; if (!u) return itemsFor();
     var on = A.items.filter(function (i) { return i.host === u.id; }).sort(function (a, b) { return (a.py - b.py) || (a.px - b.px); });
@@ -138,8 +158,9 @@ var Build = (function () {
     if (u && own) p = call('updateItem', { id: u.id, dsp: d }).then(function () { return fill(u.id, L, d).then(function () { return u.id; }); });
     else if (u) p = call('updateItem', { id: u.id, dsp: d, cut: F.src, photos: [F.src] }).then(function () { return fill(u.id, L, d).then(function () { return u.id; }); });
     else {
-      if (!L.length) { btn.disabled = false; msg('Pick what goes in it first.', 'err'); return; }
-      var fl = o.floor || Sale.floorOf(L[0].room), room = L[0].room;
+      if (!L.length && coll !== EMPTY) { btn.disabled = false; msg(coll === PICK ? 'Tick the items that go in it, or choose "Start empty".' : 'Pick what goes in it first.', 'err'); return; }
+      var fl = floorKey() || Sale.floorOf(L[0].room), fi = Sale.floorInfo(fl), room = L.length ? L[0].room : (fi && fi[2][0]);
+      if (!room) { btn.disabled = false; msg('Open a room first, then build the display there.', 'err'); return; }
       p = call('addItem', { kind: 'fixture', room: room, name: (document.getElementById('bName').value || 'Display').trim(), shelf: true, cut: F.src, photos: [F.src], labels: ['Display'], dsp: d })
         .then(function (r) { return fill(r.id, L, d, [{ action: 'place', args: { itemId: r.id, host: 'F:' + fl, x: 50, y: 55, h: F.ar > 1.2 ? 30 : 55, rot: 0, flip: false, z: 5 } }]).then(function () { return r.id; }); });
     }
