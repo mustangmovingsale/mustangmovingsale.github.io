@@ -222,14 +222,20 @@ var GEdit = (function () {
     if (!hb) {
       css(); hb = document.createElement('div'); hb.className = 'ge-hover';
       hb.innerHTML = '<button type="button" data-hv="ge" title="Have Gemini edit this picture (like isolating it from the background), free in the Gemini app">✨ Edit picture</button>' +
-        '<button type="button" data-hv="paste" title="Replace this picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>';
+        '<button type="button" data-hv="paste" title="Replace this picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>' +
+        '<button type="button" data-hv="sign" title="Change what the brass plaque on this stand says, and its font">🪧 Edit sign</button>';
       hb.addEventListener('mouseenter', function () { clearTimeout(hT); });
       hb.addEventListener('mouseleave', function () { hT = setTimeout(hideBtn, 250); });
-      hb.addEventListener('click', function (e) { var b = e.target.closest('[data-hv]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var d = hb.dataset; hideBtn(); open(d.id, +d.k, { paste: b.dataset.hv === 'paste' }); }, true);
+      hb.addEventListener('click', function (e) { var b = e.target.closest('[data-hv]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var d = hb.dataset; hideBtn(); if (b.dataset.hv === 'sign') { if (window.Sign) Sign.open(d.sign); return; } open(d.id, +d.k, { paste: b.dataset.hv === 'paste' }); }, true);
     }
     var host = img.closest('dialog[open]') || document.body; if (hb.parentNode !== host) host.appendChild(hb);
     var r = img.getBoundingClientRect();
     hb.dataset.id = hit.id; hb.dataset.k = hit.k;
+    // Dec 19: a display stand also gets "🪧 Edit sign". Which stand: the one this picture belongs to on the page.
+    var on = img.closest('[data-sf],[data-unit],[data-ap]'), zo = img.closest('#sfZoom') && document.querySelector('#sfZoom .sfz-own');
+    var sid = on ? (on.dataset.unit || on.dataset.sf || on.dataset.ap) : zo ? zo.dataset.item : hit.id;
+    var sb = hb.querySelector('[data-hv="sign"]'), isS = !!(window.Sign && sid && Sign.isStand(sid));
+    sb.style.display = isS ? '' : 'none'; hb.dataset.sign = isS ? sid : '';
     hb.style.display = 'block'; hb.style.top = Math.max(4, r.top + 6) + 'px'; hb.style.left = Math.max(4, Math.min(innerWidth - hb.offsetWidth - 6, r.right - hb.offsetWidth - 6)) + 'px';
     hImg = img;
   }

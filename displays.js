@@ -18,7 +18,7 @@ var Displays = (function () {
   // k = rough width of one letter (x font size), used to shrink long signs to fit the plaque.
   var SIGN_FONTS = [
     { id: 'bangers', name: 'Comic book (Bangers)', css: "Bangers, Impact, sans-serif", k: 0.46, w: 400 },
-    { id: 'cinzel', name: 'Engraved (Cinzel)', css: "Cinzel, Georgia, serif", k: 0.74, w: 700 },
+    { id: 'cinzel', name: 'Engraved (Cinzel)', css: "Cinzel, Georgia, serif", k: 0.8, w: 700 },
     { id: 'caslon', name: 'Classic (Libre Caslon)', css: "'Libre Caslon Text', Georgia, serif", k: 0.56, w: 700 },
     { id: 'oswald', name: 'Bold block (Oswald)', css: "Oswald, 'Arial Narrow', sans-serif", k: 0.46, w: 700 },
     { id: 'marker', name: 'Marker (Permanent Marker)', css: "'Permanent Marker', cursive", k: 0.62, w: 400 },
@@ -31,7 +31,7 @@ var Displays = (function () {
   function escX(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function signSvg(d, W, H) {
     var t = String(d.t || '').trim(); if (!t) return '';
-    var f = signFont(d.font), maxW = 0.69 * W, cy = 0.1125 * H, fs = Math.min(0.038 * H, maxW / Math.max(1, t.length * f.k)), min = 0.02 * H;
+    var f = signFont(d.font), maxW = 0.45 * W, cy = 0.1125 * H, fs = Math.min(0.038 * H, maxW / Math.max(1, t.length * f.k)), min = 0.02 * H;
     var squeeze = fs < min ? ' textLength="' + maxW.toFixed(0) + '" lengthAdjust="spacingAndGlyphs"' : '';
     fs = Math.max(fs, min);
     var a = ' x="' + (W / 2) + '" text-anchor="middle" dominant-baseline="central" font-family="' + escX(f.css) + '" font-weight="' + f.w + '" font-size="' + fs.toFixed(1) + '"' + squeeze;
