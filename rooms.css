@@ -139,6 +139,6 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .ltable .cv0{font-size:11px;color:#2E4A78}
 .pdfdl{margin:8px 0}.pdfdl small{display:block;text-align:center;margin-top:4px;font-size:13px;color:#2E4A78}
 .pdfdl .btn.on{background:#FFF6DF}
-.strip.boxpics,.info>.listbox,.info>.pdfdl{flex-shrink:0}
+.info>.strip,.info>h4,.info>.listbox,.info>.pdfdl{flex-shrink:0}
 .strip.boxpics .mini{flex:0 0 min(360px,80%)}
 .strip.boxpics .mini img{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:#F2E8D6}

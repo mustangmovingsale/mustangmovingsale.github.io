@@ -8,7 +8,9 @@ var Displays = (function () {
     { id: 'curio', name: 'Curio cabinet', src: 'frames/curio.webp', ar: 0.656, inner: [19.7, 18.9, 80.1, 84.2], style: 'glass' },
     { id: 'bookcase', name: 'Bookcase', src: 'frames/bookcase.webp', ar: 0.684, inner: [15.5, 11.5, 84.8, 86.0], style: 'wood' },
     { id: 'glass', name: 'Glass shelves', src: 'frames/glass.webp', ar: 0.647, inner: [15.4, 10.1, 84.5, 83.9], style: 'glass' },
-    { id: 'riser', name: 'Display riser', src: 'frames/riser.webp', ar: 1.927, inner: [10.8, 14.9, 89.3, 75.2], style: 'step' }
+    { id: 'riser', name: 'Display riser', src: 'frames/riser.webp', ar: 1.927, inner: [10.8, 14.9, 89.3, 75.2], style: 'step' },
+    // Dec 19: a stand that shows things face-out on thin ledges (comic covers, prints, plates). Rows and columns are yours.
+    { id: 'stand', name: 'Display stand', src: 'frames/stand.webp', ar: 0.615, inner: [14.5, 18.6, 85.5, 88.4], style: 'stand' }
   ];
   // Two ways to fill a display: 'cells' = one item per cubby (dividers drawn), 'rows' = items stand side by side
   // on each shelf like books on a bookcase (no dividers). Bookcases, curios and glass shelves start as rows.
@@ -45,7 +47,8 @@ var Displays = (function () {
       '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4FBFF" stop-opacity=".85"/><stop offset="1" stop-color="#A9CFE0" stop-opacity=".7"/></linearGradient></defs>';
     for (var r = 0; r < m.g.r; r++) {
       var yb = m.I[1] + (r + 1) * m.rh - m.bt;
-      if (m.F.style === 'glass') s += '<rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(3, Y(m.bt * 0.55)) + '" fill="url(#' + id + 'g)" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>';
+      if (m.F.style === 'stand') s += '<rect x="' + X(m.I[0]) + '" y="' + Y(yb + m.bt * 0.35) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(3, Y(m.bt * 0.65)) + '" rx="2" fill="#2A2D33"/><rect x="' + X(m.I[0]) + '" y="' + Y(yb + m.bt * 0.35) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(1, Y(m.bt * 0.18)) + '" fill="#6B7078"/>';
+      else if (m.F.style === 'glass') s += '<rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(3, Y(m.bt * 0.55)) + '" fill="url(#' + id + 'g)" stroke="#fff" stroke-opacity=".9" stroke-width="1.5"/>';
       else if (m.F.style === 'step') s += '<rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Y(m.bt) + '" fill="url(#' + id + 'b)"/><rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(2, Y(m.bt) * .22) + '" fill="#D8B486"/>' +
         '<rect x="' + X(m.I[0]) + '" y="' + Y(yb + m.bt) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Y(Math.min(m.rh * 0.18, (m.I[3] - yb - m.bt))) + '" fill="#000" fill-opacity=".10"/>';
       else s += '<rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Y(m.bt) + '" fill="url(#' + id + 'b)"/><rect x="' + X(m.I[0]) + '" y="' + Y(yb) + '" width="' + X(m.I[2] - m.I[0]) + '" height="' + Math.max(2, Y(m.bt) * .25) + '" fill="#D2A774"/>' +
