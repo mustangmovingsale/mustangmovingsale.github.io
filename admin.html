@@ -106,6 +106,13 @@ textarea{min-height:70px}
 .chk{flex-direction:row;align-items:center;gap:8px;font-weight:600}.chk input{width:22px;height:22px;min-height:0}
 /* Part 4: decor, displays, straighten, add a lot */
 .ap.dec{filter:none}.ap.dec>img{opacity:.98}.ap.dec.sel{outline-color:#3F6B41}
+#arrStage.filedrop,#arrStage.filedrop+*{outline:4px dashed #2E7D4F;outline-offset:-4px}
+.ap.adding{opacity:.75;pointer-events:none}
+.arr-quick{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-right:6px}
+.arr-quick input{min-height:40px;border:1.5px solid #C9D3E1;border-radius:8px;padding:4px 8px;font:600 15px Inter,sans-serif;color:var(--ink)}
+.arr-quick [data-qname]{width:min(320px,60vw)}
+.arr-quick label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:2px;margin:0!important;font-weight:800}
+.arr-quick [data-qprice]{width:90px}
 .dec-surf{position:absolute;left:4%;right:4%;border-top:3px dashed #3F6B41;pointer-events:none;display:none}
 #arrStage.dragging .dec-surf,.ap.dec.sel .dec-surf{display:block}
 .arr-stage,.b-pbox{isolation:isolate}
@@ -196,7 +203,7 @@ textarea{min-height:70px}
 <script src="build.js?v=7"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=8"></script>
-<script src="arrange.js?v=15"></script>
+<script src="arrange.js?v=16"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
 <script src="gemedit.js?v=5"></script>

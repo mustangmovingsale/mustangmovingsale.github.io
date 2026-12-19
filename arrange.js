@@ -92,6 +92,20 @@ var Arr = (function () {
       '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
       '<button class="btn ' + (s.use ? 'green' : 'line') + '" data-ause="1">' + (s.use ? '✓ Items can sit on it' : 'Let items sit on it') + '</button>' +
       '<button class="btn red" data-adecdel="1">Remove</button>';
+    else if (s && s.id !== '_chest') b += '<span class="arr-quick"><b>#' + esc(s.id) + '</b><input data-qname="' + esc(s.id) + '" value="' + esc(s.name) + '" aria-label="Name" title="Name: type to change it, it saves as you go">' +
+      '<label>$<input data-qprice="' + esc(s.id) + '" value="' + esc(s.price || '') + '" inputmode="decimal" placeholder="offer" aria-label="Price (leave empty for make an offer)" title="Price: leave empty for make an offer"></label>' +
+      (s.draft ? '<button class="btn green" data-golive="' + esc(s.id) + '" title="Show it to buyers">🟢 Put it on sale</button>' : '') + '</span>' +
+      '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
+      '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
+      '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
+      '<button class="btn line" data-edit="' + esc(s.id) + '" data-goitems="1" title="Change its photos, size, story and more">✏️ All its details</button>' +
+      (s.photos && s.photos.length ? '<button class="btn gold" data-gedit="' + esc(s.id) + '" title="Have Gemini edit this item\'s picture (like isolating it from the background), free in the Gemini app">✨ Edit picture with Gemini</button><button class="btn line" data-gpaste="' + esc(s.id) + '" title="Replace this item\'s picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>' : '') +
+      (s.shelf && !unit ? '<button class="btn navy" data-aunit="' + s.id + '">Open shelves</button>' : '') +
+      (s.dsp ? '<button class="btn gold" data-adsp="' + s.id + '">' + (s.dsp.f === 'own' ? 'Change its shelves' : 'Change grid or frame') + '</button>' : (s.shelf && !s.spots ? '<button class="btn gold" data-aown="' + s.id + '">📚 Fill its shelves</button>' : '')) +
+      (!s.dsp ? '<button class="btn gold" data-acut="' + s.id + '">' + (s.cut ? 'Redo cutout' : 'Make cutout') + '</button>' : '') +
+      (s.on ? '<span class="small">Sitting on decor</span>' : '') +
+      '<button class="btn red" data-aoff="' + s.id + '">Off the ' + (unit ? 'shelves' : 'floor') + '</button>';
     else if (s) b += '<b class="arr-name">#' + esc(s.id === '_chest' ? 'chest' : s.id) + ' ' + esc(s.name) + '</b>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
@@ -104,7 +118,7 @@ var Arr = (function () {
       (s.id !== '_chest' && !s.dsp ? '<button class="btn gold" data-acut="' + s.id + '">' + (s.cut ? 'Redo cutout' : 'Make cutout') + '</button>' : '') +
       (s.on ? '<span class="small">Sitting on decor</span>' : '') +
       '<button class="btn red" data-aoff="' + s.id + '">Off the floor</button>';
-    else b += '<span class="small">Tap a piece to select it (items or decor). Tap a piece in the tray below (or drag it) to put it on the ' + (unit ? 'shelves' : 'floor') + '.</span>';
+    else b += '<span class="small"><b>📷 Drop a picture onto the ' + (unit ? 'shelves' : 'room') + ' (or paste one with Ctrl+V) to add a new item right there.</b> Tap a piece to select it. Tap a piece in the tray below (or drag it) to put it on the ' + (unit ? 'shelves' : 'floor') + '.</span>';
     return b + '<span class="arr-status" id="arrStatus">' + esc(status) + '</span></div>';
   }
   // Dec 19: a piece's center always stays inside the room (or the shelves), and its bottom never drops below the floor's edge.
@@ -232,10 +246,78 @@ var Arr = (function () {
   }
   function riders(d) { return A.items.filter(function (x) { return x.on === d.id && x.host === 'F:' + floor; }); }
 
+  /* ---------- add a picture by dropping or pasting it (Dec 19) ----------
+     Drop picture files onto the room (or the shelves), or paste one with Ctrl+V: each becomes a new draft item in this room,
+     placed right where it was dropped, selected so its name and price can be typed in the bar. Its cutout is made in the background. */
+  var quickT = {};
+  function wireAdd(st) {
+    var pan = $('arrPan') || st, over = function (on) { st.classList.toggle('filedrop', on); };
+    var hasFiles = function (e) { return e.dataTransfer && [].slice.call(e.dataTransfer.types || []).indexOf('Files') >= 0; };
+    pan.ondragover = function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true); };
+    pan.ondragleave = function (e) { if (!pan.contains(e.relatedTarget)) over(false); };
+    pan.ondrop = function (e) {
+      if (!hasFiles(e)) return; e.preventDefault(); over(false);
+      var files = [].slice.call(e.dataTransfer.files).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name); });
+      if (!files.length) return setStatus('That wasn\'t a picture.');
+      var r = stageRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+      files.forEach(function (f, n) { addPicture(f, Math.max(2, Math.min(98, x + n * 4)) * K(), Math.max(5, Math.min(95, y))); });
+    };
+    // quick name / price in the bar: saves as you type
+    [].slice.call(document.querySelectorAll('[data-qname],[data-qprice]')).forEach(function (inp) {
+      inp.oninput = function () {
+        var id = inp.dataset.qname || inp.dataset.qprice, k = inp.dataset.qname ? 'name' : 'price', v = inp.value.trim(), i = itemOf(id); if (!i) return;
+        if (k === 'name' && !v) return;
+        i[k] = k === 'price' ? (Number(v.replace(/[^0-9.]/g, '')) || '') : v;
+        clearTimeout(quickT[id + k]); setStatus('Saving…');
+        quickT[id + k] = setTimeout(function () { var a = { id: id }; a[k] = i[k]; call('updateItem', a).then(function () { setStatus('Saved ✓'); }).catch(function (er) { setStatus(''); alertBox(er.message); }); }, 700);
+      };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); };
+    });
+  }
+  // Ctrl+V with a picture on the clipboard while a room is open: added in the middle of what's on screen.
+  document.addEventListener('paste', function (e) {
+    var st = $('arrStage'); if (!st || !st.isConnected || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) || document.querySelector('dialog[open]')) return;
+    var f = [].slice.call((e.clipboardData || {}).items || []).filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); }).map(function (it) { return it.getAsFile(); })[0];
+    if (!f) return; e.preventDefault();
+    var pan = $('arrPan'), r = stageRect(), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50;
+    addPicture(f, Math.max(5, Math.min(95, vx)) * K(), unit ? 50 : 60);
+  });
+  function nameFrom(fn) {
+    var n = String(fn || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    return !n || /^(img|pxl|dsc|dscn|mvimg|photo|image|screenshot|scan|pasted|20\d\d)\b/i.test(n) || /^\d+$/.test(n) || /^[a-f0-9 ]{16,}$/i.test(n) ? 'New item' : n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function addPicture(file, x, y) {
+    var st = $('arrStage'); if (!st) return;
+    var u0 = unit ? itemOf(unit) : null, fi = Sale.floorInfo(floor), room = u0 ? u0.room : (fi && fi[2][0]);
+    if (!room) return alertBox('Open a room first.');
+    // show it right away where it was dropped; the saving happens behind it
+    var ph = document.createElement('div'); ph.className = 'ap adding'; ph.setAttribute('style', Floor.posStyle({ px: x, py: y, ph: unit ? 22 : 30 }, 5, K()));
+    ph.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt=""><span class="apwarn">Adding…</span>'; st.appendChild(ph);
+    setStatus('Adding the picture…');
+    var data, url, id;
+    shrink(file).then(function (sh) { data = sh.data; return call('upload', { images: [{ name: sh.name, data: sh.data }] }); })
+      .then(function (r) { url = r.urls[0]; return call('addItem', { kind: 'item', room: room, name: nameFrom(file.name), photos: [url], labels: ['Front'], draft: true }); })
+      .then(function (r) { id = r.id; return reload(); })
+      .then(function () {
+        var i = itemOf(id); if (!i) throw new Error('The new item could not be found.');
+        var top = allZ().reduce(function (m, z) { return Math.max(m, z); }, 0);
+        setPos(i, { host: host(), px: +x.toFixed(2), py: +y.toFixed(2), ph: unit ? 22 : 30, rot: 0, flip: false, pz: top + 1, on: '' });
+        return (unit ? shelfFit(i, x, y) : Promise.resolve(null)).then(function (p) { if (p) setPos(i, p); var l = inside(i, i.px, i.py); setPos(i, l); return save(i); });
+      })
+      .then(function () {
+        sel = id; ph.remove(); draw(); setStatus('Added as a draft ✓ Type its name and price above.');
+        var q = document.querySelector('[data-qname="' + id + '"]'); if (q) { q.focus(); q.select(); }
+        if (!unit) setTimeout(function () { var i = itemOf(id); if (i) { snapOnto(i); save(i); } }, 80);
+        CutQ.add([{ id: id, src: url, local: data }]);
+      })
+      .catch(function (e) { ph.remove(); setStatus(''); alertBox('The picture could not be added: ' + e.message); });
+  }
+
   /* ---------- pointer handling ---------- */
   function stageRect() { return $('arrStage').getBoundingClientRect(); }
   function wire() {
     var st = $('arrStage'); if (!st) return;
+    wireAdd(st);
     st.onpointerdown = function (e) {
       var hnd = e.target.closest('[data-h]'), el = e.target.closest('[data-ap]');
       if (!el || el.classList.contains('kid')) { if (sel) selectPiece(''); return; }
