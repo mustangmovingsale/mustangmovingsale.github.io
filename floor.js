@@ -34,7 +34,7 @@ var Floor = (function () {
     if (i.lotOnly && i.status !== 'Sold') return 'Lot only';
     if (i.status === 'Sold') return 'Sold';
     if (i.status === 'Pending') return 'Pending';
-    return i.price ? dollars(i.price) : 'Make an offer';
+    return (i.price ? dollars(i.price) : 'Make an offer') + (i.qty > 1 && i.avail > 1 ? ' · ' + i.avail + ' left' : '');
   }
   function posStyle(p, extraZ, k) {
     return 'left:' + (k && k !== 1 ? +(p.px / k).toFixed(3) : p.px) + '%;top:' + p.py + '%;height:' + p.ph + '%;z-index:' + Math.max(1, 60 + (p.pz || 0) + (extraZ || 0)) +

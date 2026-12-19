@@ -31,7 +31,7 @@ var Rooms = (function () {
 
   function stCls(s) { return s === 'Offers open' ? 'Offers' : s; }
   function pill(s) { return '<span class="pill p-' + stCls(s) + '">' + esc(s === 'Offers open' ? 'Offers in' : s) + '</span>'; }
-  function priceTxt(i) { return i.lotOnly ? 'Whole lot only' : (i.price ? dollars(i.price) : 'Make an offer'); }
+  function priceTxt(i) { return i.lotOnly ? 'Whole lot only' : (i.price ? dollars(i.price) + (i.qty > 1 ? ' each' : '') : 'Make an offer'); }
   function thumb(i) { return i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
   function items() { return V ? V.items : []; }
   function boxes() { return items().filter(function (i) { return i.kind === 'box' && !i.noChest; }); } // only boxes kept in the treasure chest

@@ -214,14 +214,14 @@ textarea{min-height:80px}
 <div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
-<script src="logic.js?v=3"></script>
+<script src="logic.js?v=4"></script>
 <script src="api.js?v=6"></script>
-<script src="floor.js?v=5"></script>
+<script src="floor.js?v=6"></script>
 <script src="decor/decor-data.js?v=1"></script>
 <script src="decor.js?v=1"></script>
 <script src="displays.js?v=2"></script>
 <script src="viewer.js?v=5"></script>
-<script src="rooms.js?v=13"></script>
+<script src="rooms.js?v=14"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="entrance.js?v=6"></script>
 <script src="adminbar.js?v=3"></script>
@@ -317,7 +317,13 @@ function goRoom(k) { room = k; filt = 'all'; lastFloor = ''; render(); window.sc
 // House picture: the tilted dollhouse map (dollhouse.js) draws the room tags, dots and zoom.
 function drawHouse(counts) { if (!room) Dollhouse.draw(counts); }
 
+// Dec 19: items with more than one copy. Buyers can take one or several.
+function manyLine(i) { return i.qty > 1 && i.status !== 'Sold' ? '<div class="state"><b>' + (i.avail ? i.avail + ' of ' + i.qty + ' available' : 'All ' + i.qty + ' are spoken for') + '</b>' + (i.avail > 1 ? 'Take one, a few, or all of them' + (i.price ? ' at ' + dollars(i.price) + ' each' : '') + '.' : '') + '</div>' : ''; }
+function howMany(max, lbl) { if (!(max > 1)) return ''; var o = ''; for (var k = 1; k <= max; k++) o += '<option value="' + k + '">' + k + '</option>'; return '<label>' + lbl + '<select id="qN" style="min-height:44px;font-size:17px;padding:4px 10px;border-radius:10px;border:1.5px solid #C9D3E1;max-width:140px">' + o + '</select></label>'; }
 function stateText(i) {
+  return manyLine(i) + stateText1(i);
+}
+function stateText1(i) {
   if (i.status === 'Offers open' && !i.windowClosed) return '<div class="state"><b>Offer received: open for ' + hoursLeft(i.windowEnds) + ' more for the highest offer.</b>' + OFFER_NOTE + '</div>';
   if (i.status === 'Offers open') return '<div class="state"><b>Offer window closed. We\'re reviewing offers.</b>Backup offers are still welcome.</div>';
   if (i.status === 'Pending') return '<div class="state"><b>Pending until ' + Sale.fmt(i.pendingUntil) + ' (subject to change).</b>Still want it? Make a backup offer to get in line.</div>';
@@ -379,10 +385,11 @@ function itemById(id) { for (var k = 0; k < V.items.length; k++) if (V.items[k].
 function showItem(id) { Rooms.openItem(id); }
 function grabDlg(id) {
   var i = itemById(id);
-  openDlg('Grab It: ' + i.name, '<p style="margin:0">You\'re taking <b>' + esc(i.name) + '</b> at <b>' + dollars(i.price) + '</b>. It goes Pending for you for 24 hours while we arrange pickup.</p>' +
-    contactFields(true) + '<label>Anything we should know? (optional)<textarea id="cNote"></textarea></label><div class="notice">' + CONTACT_NOTE + '</div><div class="err" id="dErr"></div>',
+  var many = i.avail > 1;
+  openDlg('Grab It: ' + i.name, '<p style="margin:0">You\'re taking <b>' + esc(i.name) + '</b> at <b>' + dollars(i.price) + '</b>' + (many ? ' each' : '') + '. ' + (many ? 'They go' : 'It goes') + ' Pending for you for 24 hours while we arrange pickup.</p>' +
+    howMany(i.avail, 'How many? (' + i.avail + ' available)') + contactFields(true) + '<label>Anything we should know? (optional)<textarea id="cNote"></textarea></label><div class="notice">' + CONTACT_NOTE + '</div><div class="err" id="dErr"></div>',
     '<button class="btn line" data-close>Cancel</button><button class="btn navy" id="go">Grab It at ' + dollars(i.price) + '</button>');
-  document.getElementById('go').onclick = function () { busy(true); Api.call('grab', { itemId: id, contact: readContact(), note: val('cNote') }).then(function (r) { done('It\'s yours, pending until ' + Sale.fmt(r.pendingUntil) + '. We\'ll reach out soon to set up pickup.'); }).catch(fail); };
+  document.getElementById('go').onclick = function () { busy(true); Api.call('grab', { itemId: id, count: val('qN') || 1, contact: readContact(), note: val('cNote') }).then(function (r) { done('It\'s yours, pending until ' + Sale.fmt(r.pendingUntil) + '. We\'ll reach out soon to set up pickup.'); }).catch(fail); };
 }
 function offerDlg(ids, kind) {
   var names = kind === 'bulk' ? 'everything we\'re selling, including items not listed yet' : ids.map(function (x) { var i = itemById(x); return i ? esc(i.name) + ' (#' + x + ')' : x; }).join(', ');
@@ -391,12 +398,13 @@ function offerDlg(ids, kind) {
     '<p style="margin:0">Your offer for: <b>' + names + '</b></p>' +
     (kind === 'bulk' ? '<div class="notice">Only items we\'re selling are included. Personal belongings and things moving with us aren\'t. Serious inquiries only.</div>' : '') +
     (pend ? '<div class="notice">' + LINE_NOTE + '</div>' : '') +
+    (kind !== 'bulk' && ids.length === 1 && itemById(ids[0]) && itemById(ids[0]).qty > 1 ? howMany(itemById(ids[0]).avail || itemById(ids[0]).qty, 'How many do you want?') : '') +
     '<label>Your offer (total, in dollars)<input id="oAmt" type="number" min="1" step="1" inputmode="decimal"></label>' + contactFields(true) +
     '<label>Anything we should know? (optional)<textarea id="cNote"></textarea></label><div class="notice">' + OFFER_NOTE + '</div><div class="notice">' + CONTACT_NOTE + '</div><div class="err" id="dErr"></div>',
     '<button class="btn line" data-close>Cancel</button><button class="btn navy" id="go">Send my offer</button>');
   document.getElementById('go').onclick = function () {
     busy(true);
-    Api.call('offer', { itemIds: ids, bulk: kind === 'bulk', amount: val('oAmt'), contact: readContact(), note: val('cNote') }).then(function () {
+    Api.call('offer', { itemIds: ids, bulk: kind === 'bulk', count: val('qN') || 1, amount: val('oAmt'), contact: readContact(), note: val('cNote') }).then(function () {
       if (ids.length > 1) { bundle = []; localStorage.setItem('ms_bundle', '[]'); }
       done('Your offer is in. You can look it up or raise it any time under "My offers and favorites".');
     }).catch(fail);

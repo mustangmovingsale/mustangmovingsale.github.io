@@ -26,7 +26,7 @@ var Arr = (function () {
     return L.sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
   }
   function tray() {
-    var L = A.items.filter(function (i) { return inFloor(i) && !i.host && i.kind !== 'box' && i.status !== 'Hidden' && (!unit || !i.shelf); });
+    var L = A.items.filter(function (i) { return inFloor(i) && !i.host && !i.copyOf && i.kind !== 'box' && i.status !== 'Hidden' && (!unit || !i.shelf); });
     if (!unit && chestHere() && !(A.chestPos && A.chestPos.host)) L.unshift(chestItem());
     return L;
   }
@@ -59,7 +59,7 @@ var Arr = (function () {
       '<span>' + nOf() + ' section' + (nOf() === 1 ? '' : 's') + '</span><button class="btn line" data-awid="1"' + (nOf() >= Sale.MAXW ? ' disabled' : '') + ' aria-label="Make the room wider">+</button>' +
       '<span class="small">Each + adds a stretch of plain wall and floor in the middle, for rows of bookcases or more displays.</span>' +
       '<span class="small arr-flat" id="arrFlat">' + esc(flatMsg) + '</span></div>';
-    if (!unit && editRoom !== floor) { var dr = A.items.filter(function (i) { return i.draft && inFloor(i); }), drn = dr.filter(function (i) { return i.kind !== 'box'; }).length || dr.length;
+    if (!unit && editRoom !== floor) { var dr = A.items.filter(function (i) { return i.draft && inFloor(i) && !i.copyOf; }), drn = dr.filter(function (i) { return i.kind !== 'box'; }).length || dr.length;
       if (dr.length) h += '<div class="drstrip"><span>📝 ' + drn + ' draft item' + (drn === 1 ? '' : 's') + ' in this room (buyers can\'t see ' + (drn === 1 ? 'it' : 'them') + ' yet)</span><button class="btn green" data-golive="' + esc(dr.map(function (i) { return i.id; }).join(',')) + '">🟢 Put ' + (drn === 1 ? 'it' : 'them') + ' on sale</button></div>'; }
     h += barHtml();
     var ratio = unit ? '' : 'aspect-ratio:' + (a.ar * K()) + ';width:' + (100 * K()) + '%;min-width:' + Math.round(900 * K()) + 'px;';

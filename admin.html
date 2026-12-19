@@ -171,9 +171,9 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=3"></script>
+<script src="logic.js?v=4"></script>
 <script src="api.js?v=6"></script>
-<script src="floor.js?v=5"></script>
+<script src="floor.js?v=6"></script>
 <script src="decor/decor-data.js?v=1"></script>
 <script src="decor.js?v=1"></script>
 <script src="displays.js?v=2"></script>
@@ -181,7 +181,7 @@ textarea{min-height:70px}
 <script src="build.js?v=6"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=8"></script>
-<script src="arrange.js?v=7"></script>
+<script src="arrange.js?v=8"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
 <script src="gemedit.js?v=4"></script>
@@ -254,7 +254,7 @@ function drawEditBanner() {
     (dr.length ? '<div class="drs"><span>📝 ' + drn + ' draft item' + (drn === 1 ? '' : 's') + ' in this room (buyers can\'t see ' + (drn === 1 ? 'it' : 'them') + ' yet):</span><button class="btn green" data-golive="' + esc(dr.map(function (i) { return i.id; }).join(',')) + '">🟢 Put ' + (drn === 1 ? 'it' : 'them') + ' on sale</button><button class="btn line" data-ifilt="draft" data-tab="items">See the drafts</button></div>' : '') + '</div>';
 }
 // Drafts whose room is on this sales floor (lot boxes included).
-function draftsIn(fl) { return A.items.filter(function (i) { return i.draft && Sale.floorOf(i.room) === fl; }); }
+function draftsIn(fl) { return A.items.filter(function (i) { return i.draft && !i.copyOf && Sale.floorOf(i.room) === fl; }); }
 // Put drafts on sale (Dec 18). A lot goes live whole: its box and all its pieces. Pieces not placed on the floor yet are counted first.
 function goLiveFlow(idStr) {
   var want = {}; idStr.split(',').forEach(function (id) { var it = itemOf(id); if (!it) return; want[id] = 1; if (it.lot) want[it.lot] = 1; });
@@ -309,7 +309,7 @@ function itemCard1(i) {
     if (editing === i.id) return editCard(i);
     var x = '<div class="card it" data-q="' + esc((i.id + ' ' + i.name + ' ' + i.collection).toLowerCase()) + '" data-room="' + i.room + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') + '<div>';
     x += '<h3>#' + esc(i.id) + ' ' + (i.kind === 'box' ? '🧰 ' : '') + esc(i.name) + '</h3><div>' + (i.kind === 'fixture' ? '<span class="pill p-Hidden">Display only, not for sale</span>' : pill(i.status, i) + (i.price ? '<b>$' + i.price + '</b>' : 'Make-an-offer only')) + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + ' · ♥ ' + i.favCount + (i.size ? ' · 📏 ' + esc(i.size) : ' · <span style="color:#A35F00;font-weight:600">no size yet</span>') + '</div>' +
-      '<div class="small">' + [i.lot ? (i.lotOnly ? 'Sold only with lot #' : 'Also in lot #') + esc(i.lot) : '', i.dsp ? 'Display (' + esc(Displays.frame(i.dsp.f).name) + ', ' + i.dsp.c + '×' + i.dsp.r + ')' : '', i.kind === 'box' ? 'Treasure box' + (i.boxCount ? ' (' + i.boxCount + ' pieces)' : '') : '', i.collection ? 'Collection: ' + esc(i.collection) : '', placeText(i), i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's')].filter(Boolean).join(' · ') + '</div>';
+      '<div class="small">' + [qtyLine(i), i.lot ? (i.lotOnly ? 'Sold only with lot #' : 'Also in lot #') + esc(i.lot) : '', i.dsp ? 'Display (' + esc(Displays.frame(i.dsp.f).name) + ', ' + i.dsp.c + '×' + i.dsp.r + ')' : '', i.kind === 'box' ? 'Treasure box' + (i.boxCount ? ' (' + i.boxCount + ' pieces)' : '') : '', i.collection ? 'Collection: ' + esc(i.collection) : '', placeText(i), i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's')].filter(Boolean).join(' · ') + '</div>';
     if (i.status === 'Offers open') x += '<div class="small">Window ' + (Number(i.windowEnds) > A.now ? 'closes ' : 'closed ') + when(i.windowEnds) + '</div>';
     if (i.status === 'Pending' && i.pending) {
       x += '<div class="card" style="background:#F2F6FC;margin:8px 0"><b>Pending</b> until ' + when(i.pendingUntil) + (Number(i.pendingUntil) <= A.now ? ' <span class="err">(deadline passed)</span>' : '') +
@@ -319,7 +319,7 @@ function itemCard1(i) {
         '<button class="btn red" data-release="' + i.id + '">Release to Available</button></div></div>';
     }
     if (i.offers.length) x += '<div style="overflow-x:auto"><table><tr><th>Offer</th><th>Kind</th><th>Buyer</th><th>Sent / last raised</th><th></th></tr>' + i.offers.map(function (o) {
-      return '<tr><td><b>$' + o.amount + '</b></td><td>' + esc(o.kind) + (o.items.length > 1 ? '<br><span class="small">' + o.items.length + ' items: ' + o.items.join(', ') + '</span>' : '') + '</td><td>' + contactLine(o.contact) + (o.note ? '<br><i class="small">' + esc(o.note) + '</i>' : '') + '</td><td>' + when(o.created) + (o.amountAt != o.created ? '<br>raised ' + when(o.amountAt) : '') + '</td><td>' +
+      return '<tr><td><b>$' + o.amount + '</b></td><td>' + esc(o.kind) + (o.count > 1 ? ' for <b>' + o.count + '</b>' : '') + (o.items.length > 1 ? '<br><span class="small">' + o.items.length + ' items: ' + o.items.join(', ') + '</span>' : '') + '</td><td>' + contactLine(o.contact) + (o.note ? '<br><i class="small">' + esc(o.note) + '</i>' : '') + '</td><td>' + when(o.created) + (o.amountAt != o.created ? '<br>raised ' + when(o.amountAt) : '') + '</td><td>' +
         (i.status === 'Pending' ? '<button class="btn navy" data-toback="' + o.id + '" data-item="' + i.id + '">Give to this backup</button>' : '<button class="btn green" data-accept="' + o.id + '">Accept</button>') + ' <button class="btn line" data-decline="' + o.id + '">Decline</button></td></tr>';
     }).join('') + '</table></div>';
     x += '<div class="row">';
@@ -328,17 +328,27 @@ function itemCard1(i) {
     if (i.draft) { var lb = i.lot ? itemOf(i.lot) : null;
       x += '<button class="btn green" data-golive="' + esc(i.id) + '" title="Show it to buyers' + (i.kind === 'box' || lb ? ', together with every piece of the lot' : '') + '">🟢 Put ' + (i.kind === 'box' ? 'the lot' : (lb ? 'its lot #' + esc(lb.id) : 'it')) + ' on sale</button>'; }
     else if (i.kind !== 'fixture' && (i.status === 'Available' || i.status === 'Offers open')) x += '<input id="sp_' + i.id + '" type="number" placeholder="Sold price" style="width:120px"><button class="btn green" data-sold="' + i.id + '">Mark sold</button>';
-    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
+    x += '<button class="btn line" data-edit="' + i.id + '">Edit</button>' + (i.kind === 'box' ? '<button class="btn ' + (i.noChest ? 'gold' : 'line') + '" data-chesttog="' + i.id + '" title="' + (i.noChest ? 'Show this lot in the treasure chest' : 'Take this lot out of the treasure chest (it stays for sale in its room)') + '">' + (i.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + (i.kind === 'item' && i.photos.length ? '<button class="btn line" data-jfix="1" data-jone="' + i.id + '">✂ Split joined photos</button>' : '') + (i.kind !== 'box' && !i.copyOf && Sale.floorOf(i.room) ? '<button class="btn line" data-arrange="' + i.id + '">' + (i.host ? 'See it on the floor' : 'Put it on the floor') + '</button>' : '') + '</div>';
     if (i.favContacts.length) x += '<div class="small" style="margin-top:6px">Favorited by: ' + i.favContacts.map(contactLine).join('; ') + '</div>';
     return x + '</div></div>';
 }
 /* Dec 19: site standard on the admin page too. A lot shows as its box's card and a collection (2+ pieces) as one card
    with its main picture; tap "Show the pieces" to open the rest. Searching a piece's # opens its group to that piece. */
 var openGrp = {};
+// Dec 19: "How many". Extra copies are their own numbers (copyOf = the main item).
+function famOf(i) { var m = i.copyOf ? itemOf(i.copyOf) || i : i; return [m].concat(A.items.filter(function (x) { return x.copyOf === m.id; })); }
+function qtyOf(i) { return famOf(i).length; }
+function qtyLine(i) {
+  var f = famOf(i); if (f.length < 2) return '';
+  var free = f.filter(function (x) { return x.status === 'Available' || x.status === 'Offers open'; }).length;
+  return '<b style="color:var(--navy)">🔢 ' + (i.copyOf ? 'Copy of #' + esc(i.copyOf) + ' · ' : '') + f.length + ' in all · ' + free + ' free</b>';
+}
 function groupedItems(list) {
-  var inList = {}, lots = {}, colls = {}, order = [], seen = {};
+  var inList = {}, lots = {}, colls = {}, copies = {}, order = [], seen = {};
   list.forEach(function (i) { inList[i.id] = 1; });
   list.forEach(function (i) {
+    var main = i.copyOf ? itemOf(i.copyOf) : (i.kind === 'item' && qtyOf(i) > 1 ? i : null);
+    if (main) { (copies[main.id] = copies[main.id] || []); if (i.copyOf) copies[main.id].push(i); if (!seen['Q' + main.id]) { seen['Q' + main.id] = 1; order.push('Q' + main.id); } return; }
     var box = i.kind !== 'box' && i.lot ? itemOf(i.lot) : null;
     if (box && box.kind === 'box') { (lots[box.id] = lots[box.id] || []).push(i); if (!seen['L' + box.id]) { seen['L' + box.id] = 1; order.push('L' + box.id); } return; }
     if (i.kind === 'box') { lots[i.id] = lots[i.id] || []; if (!seen['L' + i.id]) { seen['L' + i.id] = 1; order.push('L' + i.id); } return; }
@@ -348,6 +358,15 @@ function groupedItems(list) {
   return order.map(function (k) {
     var t = k[0], key = k.slice(1);
     if (t === 'I') return itemCard(itemOf(key));
+    if (t === 'Q') {
+      var m = itemOf(key), cp = copies[key].slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
+      if (!cp.length) return itemCard(m);
+      var qo = !!openGrp[k] || cp.some(function (x) { return x.id === editing; });
+      var qt = '<button class="btn ' + (qo ? 'navy' : 'line') + ' grp-tog" data-grp="' + esc(k) + '">' + (qo ? '▾ Hide the extra copies' : '▸ Show the ' + cp.length + ' extra cop' + (cp.length === 1 ? 'y' : 'ies')) + '</button>';
+      var qh = inList[key] ? itemCard1(m).replace(/<div class="card it"/, '<div class="card it grp-head"').replace(/<\/div><\/div>$/, '<div class="row grp-row">' + qt + '</div></div></div>')
+        : '<div class="card it grp-head slim" data-q="' + esc((m.id + ' ' + m.name).toLowerCase()) + '" data-room="' + m.room + '">' + (m.photos[0] ? '<img src="' + esc(m.photos[0]) + '" alt="">' : '<div class="thumb">No photo</div>') + '<div><h3>#' + esc(m.id) + ' ' + esc(m.name) + '</h3><div>' + qtyLine(m) + ' · <span class="small">the main one isn\'t in this filter</span></div><div class="row grp-row">' + qt + '</div></div></div>';
+      return '<div class="grp' + (qo ? ' open' : '') + '" data-gk="' + esc(k) + '">' + qh + '<div class="grp-pcs"' + (qo ? '' : ' hidden') + '>' + cp.map(itemCard1).join('') + '</div></div>';
+    }
     if (t === 'C' && colls[key].length < 2) return itemCard(colls[key][0]);
     var pcs = t === 'L' ? lots[key] : colls[key];
     if (!pcs.length) return inList[key] ? itemCard(itemOf(key)) : '';
@@ -386,6 +405,7 @@ function editCard(i) {
   return '<div class="card"><h3>Edit #' + esc(i.id) + '</h3><div class="form">' +
     '<label>Name<input id="e_name" value="' + esc(i.name) + '"></label><label>Room ' + roomSelect('e_room', i.room) + '</label>' +
     '<label>Price (leave blank for make-an-offer only)<input id="e_price" type="number" value="' + esc(i.price) + '"></label><label>Spot in the room<input id="e_spot" value="' + esc(i.spot) + '"></label>' +
+    (i.kind === 'item' ? '<label>How many do you have? <span class="small">' + (i.copyOf ? '(copy of #' + esc(i.copyOf) + '; changes here apply to all of them)' : '(1 unless you have more of the same)') + '</span><input id="e_qty" type="number" min="1" max="50" step="1" value="' + qtyOf(i) + '"></label><span></span>' : '') +
     sizeInputs('e', i) +
     '<div class="full"><span class="lbl">Photos (the first one is the main picture)</span>' + (i.photos.length ? '<div class="row" style="margin:0 0 6px"><button class="btn gold" data-gedit="' + esc(i.id) + '" title="Have Gemini edit one of these pictures (like isolating it from the background), free in the Gemini app">✨ Edit a picture with Gemini</button><button class="btn line" data-gpaste="' + esc(i.id) + '" title="Replace a picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button></div>' : '') + '<div id="e_prev"></div><label>Add more photos<input id="e_photos" type="file" accept="image/*" multiple></label></div>' +
     (i.kind !== 'box' ? '<div class="full"><span class="lbl">Cutout for the room floor (the item with its background removed)</span><div class="row" style="margin-top:0">' +
@@ -414,7 +434,7 @@ function onShelf(id) {
   return '📍 On <a href="index.html?at=' + encodeURIComponent(id) + (Api.demo ? '&demo=1' : '') + '" title="Open the room and show this display" style="font-weight:700;color:var(--navy)">#' + esc(id) + ' ' + esc(u.name) + (fl ? ' · ' + esc(fl) : '') + '</a>';
 }
 function placeText(i) {
-  if (i.kind === 'box') return '';
+  if (i.kind === 'box' || i.copyOf) return ''; // copies show on the floor as their main item
   var t = !i.host ? '<span style="color:#A35F00;font-weight:600">Not on its room floor yet</span>' : (i.host.indexOf('F:') === 0 ? 'On the ' + esc((Sale.floorInfo(i.host.slice(2)) || [0, ''])[1].toLowerCase()) + ' floor' : onShelf(i.host));
   return t + (i.shelf ? ' · shelving unit' : '') + (i.cut ? ' · has cutout' : (i.photos.length ? ' · <span style="color:#A35F00;font-weight:600">no cutout</span>' : ''));
 }
@@ -435,7 +455,7 @@ function addForm() {
     '<label class="full">Photos (take new ones or pick from your phone; several at once is fine)<input id="a_photos" type="file" accept="image/*" multiple></label><div class="full" id="prev"></div>' +
     '<label>Room ' + roomSelect('a_room', lastRoom) + '</label><label>Name<input id="a_name" placeholder="' + (box ? 'Comic book collection' : 'Leather sofa') + '"></label>' +
     '<label>Price (leave blank for make-an-offer only)<input id="a_price" type="number" min="0" inputmode="decimal"></label>' +
-    (box ? '<span></span>' : '') + (box ? '' : sizeInputs('a')) +
+    (box ? '<span></span>' : '<label>How many do you have? <span class="small">(1 unless you have more of the same)</span><input id="a_qty" type="number" min="1" max="50" step="1" value="1"></label>') + (box ? '' : sizeInputs('a')) +
     '<details class="full more"><summary>More details (optional)</summary><div class="form" style="margin-top:10px">' +
     '<label>Spot in the room<input id="a_spot" placeholder="Under the front window"></label>' +
     (box ? '' : '<label class="chk full"><input type="checkbox" id="a_shelf"> Shelving unit: other items can sit on its shelves</label>') +
@@ -503,7 +523,7 @@ function wireAdd() {
     var up = newPhotos.length ? call('upload', { images: newPhotos }) : Promise.resolve({ urls: [] });
     var upList = box && newList ? call('uploadList', { name: newList.name, text: newList.text }) : Promise.resolve({ url: '' });
     Promise.all([up, upList]).then(function (r) {
-      return call('addItem', { kind: newKind, room: $('a_room').value, name: $('a_name').value, price: $('a_price').value, spot: $('a_spot').value, quote: $('a_quote').value, details: $('a_details').value,
+      return call('addItem', { kind: newKind, room: $('a_room').value, name: $('a_name').value, price: $('a_price').value, qty: $('a_qty') ? $('a_qty').value : 1, spot: $('a_spot').value, quote: $('a_quote').value, details: $('a_details').value,
         photos: r[0].urls, labels: newPhotos.map(function (p) { return p.label || ''; }), collection: $('a_coll') ? $('a_coll').value : '', story: $('a_story').value,
         noChest: box ? !$('a_chest').checked : false, boxLink: box ? $('a_link').value : '', boxNote: box ? $('a_note').value : '', boxList: r[1].url || '', boxCount: box && newList ? newList.rows : '',
         shelf: $('a_shelf') ? $('a_shelf').checked : false,
@@ -582,6 +602,7 @@ document.addEventListener('click', function (e) {
   else if (d.cancel !== undefined) { editing = null; render(); }
   else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value }; if ($('e_chest')) up.noChest = !$('e_chest').checked;
     if ($('e_link')) { up.boxLink = $('e_link').value; up.boxNote = $('e_note').value; }
+    if ($('e_qty')) up.qty = $('e_qty').value;
     if ($('e_w')) { up.w = $('e_w').value; up.d = $('e_d').value; up.h = $('e_h').value; }
     if ($('e_shelf')) { up.shelf = $('e_shelf').checked; up.spots = $('e_spots').checked; up.kind = $('e_fixture').checked ? 'fixture' : 'item'; }
     b.disabled = true; b.textContent = 'Saving…';

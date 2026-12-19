@@ -62,6 +62,35 @@ var Sale = (function () {
   function labelsOf(v) { if (Array.isArray(v)) return v.map(String); try { var j = JSON.parse(v || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
 
   function item(db, id) { for (var i = 0; i < db.items.length; i++) if (db.items[i].id === id) return db.items[i]; return null; }
+  /* ---------- How many (Dec 19): an item can have extra copies ----------
+     Extra copies are their own rows (copyOf = the main item's #), so holds, pending and sold work per copy.
+     Buyers see only the main item, with "N available". Offers on it say how many; accepting one picks free copies. */
+  function family(db, it) { var m = it.copyOf ? item(db, it.copyOf) || it : it; return [m].concat(db.items.filter(function (x) { return x.copyOf === m.id; })); }
+  function freeOf(db, fam) { // copies first, the main item last, so it stays the face buyers see
+    return fam.filter(function (x) { return listed(x) && (x.status === 'Available' || x.status === 'Offers open'); })
+      .sort(function (a, b) { return (a.copyOf ? 0 : 1) - (b.copyOf ? 0 : 1); });
+  }
+  function count(v) { var n = Math.floor(num(v)); return n > 0 ? n : 1; }
+  var COPY_SKIP = { id: 1, copyOf: 1, status: 1, windowEnds: 1, pendingOffer: 1, pendingUntil: 1, pendingNoted: 1, windowNoted: 1, soldPrice: 1, soldAt: 1, created: 1,
+    host: 1, px: 1, py: 1, ph: 1, rot: 1, flip: 1, pz: 1, on: 1, shelf: 1, spots: 1, lot: 1, lotOnly: 1, noChest: 1, dsp: 1 };
+  function syncCopies(db, m) { db.items.forEach(function (x) { if (x.copyOf !== m.id) return; Object.keys(m).forEach(function (k) { if (!COPY_SKIP[k]) x[k] = m[k]; }); }); }
+  // Set how many there are in all (1 = just the item). Extra copies that are held or sold are never removed.
+  function setQty(db, a, now) {
+    var it = item(db, a.id); if (!it) err('Item not found.');
+    var m = it.copyOf ? item(db, it.copyOf) : it; if (m.kind !== 'item') err('Only single items can have more than one.');
+    var want = Math.min(50, count(a.qty)), fam = family(db, m);
+    while (fam.length < want) {
+      var c = {}; Object.keys(m).forEach(function (k) { c[k] = COPY_SKIP[k] ? '' : m[k]; });
+      c.id = nextId(db, m.room); c.copyOf = m.id; c.status = m.status === 'Hidden' ? 'Hidden' : 'Available'; c.created = now || m.created;
+      db.items.push(c); fam.push(c);
+    }
+    if (fam.length > want) {
+      var spare = fam.filter(function (x) { return x.copyOf && x.status === 'Available' && !db.offers.some(function (o) { return o.status === 'open' && ids(o.items).indexOf(x.id) >= 0; }); }).reverse();
+      if (fam.length - spare.length > want) err('Only ' + spare.length + ' of the extra copies are free to remove (the rest are on hold or sold).');
+      spare.slice(0, fam.length - want).forEach(function (x) { db.items.splice(db.items.indexOf(x), 1); db.favs = db.favs.filter(function (f) { return f.itemId !== x.id; }); });
+    }
+    return { ok: true, qty: want };
+  }
   function offer(db, id) { for (var i = 0; i < db.offers.length; i++) if (db.offers[i].id === id) return db.offers[i]; return null; }
   function contact(db, id) { for (var i = 0; i < db.contacts.length; i++) if (db.contacts[i].id === id) return db.contacts[i]; return null; }
 
@@ -116,6 +145,8 @@ var Sale = (function () {
     var it = item(db, a.itemId); if (!it || !listed(it) || it.kind === 'fixture') err('That item is no longer listed.');
     if (isOn(it.lotOnly)) err('This piece is sold only as part of its whole lot.');
     if (!(num(it.price) > 0)) err('This item takes offers only.');
+    var fam = family(db, it);
+    if (fam.length > 1) return grabMany(db, a, fam, now);
     if (it.status === 'Sold') err('Sorry, this item has sold.');
     if (it.status === 'Pending') err('This item is pending with another buyer. You can still make a backup offer.');
     var c = useContact(db, a.contact, now, true);
@@ -124,6 +155,18 @@ var Sale = (function () {
     setPending(db, it, o, now);
     note(db, now, 'grab', c.name + ' tapped Grab It on ' + it.id + ' ' + it.name + ' at $' + o.amount + '. Pending until ' + fmt(it.pendingUntil) + '.', [it.id]);
     return { ok: true, offerId: o.id, pendingUntil: it.pendingUntil };
+  }
+
+  function grabMany(db, a, fam, now) {
+    var m = fam[0], n = count(a.count), free = freeOf(db, fam);
+    if (!free.length) err(fam.some(function (x) { return x.status === 'Pending'; }) ? 'All of these are pending with other buyers. You can still make a backup offer.' : 'Sorry, these have all sold.');
+    if (n > free.length) err('Only ' + free.length + ' left. Please pick ' + free.length + ' or fewer.');
+    var c = useContact(db, a.contact, now, true), list = free.slice(0, n);
+    var o = { id: uid(db, 'o'), items: list.map(function (x) { return x.id; }).join(','), kind: 'grab', count: n, amount: money(num(m.price) * n), contactId: c.id, created: now, amountAt: now, status: 'accepted', note: String(a.note || '').slice(0, 500) };
+    db.offers.push(o);
+    list.forEach(function (x) { setPending(db, x, o, now); });
+    note(db, now, 'grab', c.name + ' tapped Grab It on ' + n + ' of ' + m.id + ' ' + m.name + ' (' + o.items + ') at $' + m.price + ' each, $' + o.amount + ' in all. Pending until ' + fmt(now + DAY) + '.', ids(o.items));
+    return { ok: true, offerId: o.id, pendingUntil: now + DAY };
   }
 
   function setPending(db, it, o, now, until) {
@@ -145,15 +188,18 @@ var Sale = (function () {
       if (it.status === 'Sold') err(it.name + ' has already sold. Please remove it and try again.');
       if (!a.bulk && isOn(it.lotOnly)) err(it.name + ' is sold only as part of its whole lot.');
     });
+    var kind = a.bulk ? 'bulk' : (list.length > 1 ? 'bundle' : 'single'), n = 1;
+    if (kind === 'single') { var fam = family(db, item(db, list[0])); if (fam.length > 1) { list = [fam[0].id]; n = count(a.count);
+      var free = freeOf(db, fam).length, held = fam.filter(function (x) { return x.status === 'Pending'; }).length;
+      if (n > free + held) err('There are only ' + (free + held) + ' left. Please ask for ' + (free + held) + ' or fewer.'); } }
     var c = useContact(db, a.contact, now, true);
-    var kind = a.bulk ? 'bulk' : (list.length > 1 ? 'bundle' : 'single');
-    var o = { id: uid(db, 'o'), items: list.join(','), kind: kind, amount: amount, contactId: c.id, created: now, amountAt: now, status: 'open', note: String(a.note || '').slice(0, 500) };
+    var o = { id: uid(db, 'o'), items: list.join(','), kind: kind, count: n > 1 ? n : '', amount: amount, contactId: c.id, created: now, amountAt: now, status: 'open', note: String(a.note || '').slice(0, 500) };
     db.offers.push(o);
     list.forEach(function (id) {
       var it = item(db, id);
       if (it.status === 'Available') { it.status = 'Offers open'; it.windowEnds = now + DAY; } // rule 22
     });
-    var what = kind === 'bulk' ? 'a BULK offer on everything for sale' : (kind === 'bundle' ? 'a bundle offer on ' + list.join(', ') : 'an offer on ' + list[0] + ' ' + item(db, list[0]).name);
+    var what = kind === 'bulk' ? 'a BULK offer on everything for sale' : (kind === 'bundle' ? 'a bundle offer on ' + list.join(', ') : 'an offer on ' + (n > 1 ? n + ' of ' : '') + list[0] + ' ' + item(db, list[0]).name);
     note(db, now, 'offer', c.name + ' made ' + what + ': $' + amount + '.', list);
     return { ok: true, offerId: o.id };
   }
@@ -208,20 +254,25 @@ var Sale = (function () {
   /* ---------- What the public sees (no amounts, no contact info) ---------- */
   function publicView(db, now) {
     var WEEK = 7 * DAY;
-    var items = db.items.filter(listed).map(function (it) {
-      var open = openOffersOn(db, it.id);
-      return {
+    var items = db.items.filter(function (it) { return listed(it) && !it.copyOf; }).map(function (it) {
+      var open = openOffersOn(db, it.id), fam = family(db, it).filter(listed), st = it.status, pu = it.pendingUntil;
+      var free = fam.length > 1 ? freeOf(db, fam).length : 0;
+      if (fam.length > 1 && st !== 'Available' && st !== 'Offers open') {
+        if (free) st = open.length ? 'Offers open' : 'Available';
+        else { var pe = fam.filter(function (x) { return x.status === 'Pending'; }); st = pe.length ? 'Pending' : 'Sold'; if (pe.length) pu = Math.min.apply(null, pe.map(function (x) { return num(x.pendingUntil); })); }
+      }
+      return { qty: fam.length, avail: fam.length > 1 ? free : (st === 'Available' || st === 'Offers open' ? 1 : 0),
         id: it.id, room: it.room, roomName: roomName(it.room), name: it.name, price: num(it.price) > 0 ? num(it.price) : null,
         quote: it.quote || '', details: it.details || '', spot: it.spot || '', photos: ids(it.photos), labels: labelsOf(it.labels), size: sizeText(it),
-        status: it.status, windowEnds: it.status === 'Offers open' ? num(it.windowEnds) : null,
-        windowClosed: it.status === 'Offers open' && num(it.windowEnds) <= now,
-        pendingUntil: it.status === 'Pending' ? num(it.pendingUntil) : null,
+        status: st, windowEnds: st === 'Offers open' ? num(it.windowEnds) : null,
+        windowClosed: st === 'Offers open' && num(it.windowEnds) <= now,
+        pendingUntil: st === 'Pending' ? num(pu) : null,
         hasOffers: open.length > 0, favs: favCount(db, it.id), created: num(it.created),
         // Rules 61-88: displays, collections, story notes, treasure boxes.
         kind: kindOf(it), collection: it.collection || '', story: it.story || '',
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz),
-        isNew: num(it.created) > now - WEEK && it.status !== 'Sold',
+        isNew: num(it.created) > now - WEEK && st !== 'Sold',
         lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '',
         boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: num(it.boxCount) || 0, boxNote: it.boxNote || ''
       };
@@ -266,11 +317,16 @@ var Sale = (function () {
       w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '', noChest: a.noChest ? 'y' : '',
       draft: a.draft ? 'y' : '' };
     db.items.push(it);
+    if (count(a.qty) > 1 && it.kind === 'item') setQty(db, { id: it.id, qty: a.qty }, now);
     return { ok: true, id: it.id };
   }
   // Rule 45: edit, change price, move rooms (keeps its number, rule 44).
-  function updateItem(db, a) {
+  function updateItem(db, a, now) {
     var it = item(db, a.id); if (!it) err('Item not found.');
+    if (it.copyOf && item(db, it.copyOf)) { // copies share the main item's details
+      if (a.hidden !== undefined) { if (a.hidden === true && it.status !== 'Sold') it.status = 'Hidden'; if (a.hidden === false && it.status === 'Hidden') it.status = 'Available'; }
+      var b = {}; Object.keys(a).forEach(function (k) { if (k !== 'hidden') b[k] = a[k]; }); b.id = it.copyOf; return updateItem(db, b, now);
+    }
     ['name', 'quote', 'details', 'spot', 'story', 'boxLink', 'boxList', 'boxNote'].forEach(function (k) { if (a[k] !== undefined) it[k] = String(a[k]); });
     if (a.collection !== undefined) it.collection = String(a.collection).trim();
     if (a.kind !== undefined) it.kind = kindOf(a);
@@ -295,6 +351,8 @@ var Sale = (function () {
     if (a.hidden === true && it.status !== 'Sold') it.status = 'Hidden';
     if (a.hidden === false && it.status === 'Hidden') { it.status = 'Available'; }
     if (a.draft !== undefined) it.draft = a.draft ? 'y' : '';
+    syncCopies(db, it);
+    if (a.qty !== undefined) setQty(db, { id: it.id, qty: a.qty }, now);
     return { ok: true };
   }
   // Dec 18: put drafts on sale. A lot box brings all its pieces; a piece brings its whole lot (box + other pieces),
@@ -303,6 +361,7 @@ var Sale = (function () {
     var want = {}, list = strs(Array.isArray(a.ids) ? a.ids : a.ids || a.id);
     list.forEach(function (id) { var it = item(db, id); if (!it) return; want[it.id] = 1; if (it.lot) want[it.lot] = 1; });
     Object.keys(want).forEach(function (id) { var it = item(db, id); if (it && it.kind === 'box') db.items.forEach(function (x) { if (x.lot === it.id) want[x.id] = 1; }); });
+    Object.keys(want).forEach(function (id) { var it = item(db, id); if (it) family(db, it).forEach(function (x) { want[x.id] = 1; }); }); // copies go live with their item
     var done = [];
     Object.keys(want).forEach(function (id) { var it = item(db, id); if (it && isDraft(it)) { it.draft = ''; it.created = now; done.push(it.id); } });
     if (!done.length) err('Those are already on sale.');
@@ -401,10 +460,16 @@ var Sale = (function () {
   // Rules 26, 29: accept an offer (single, bundle or bulk). Every item in it goes Pending.
   function accept(db, a, now) {
     var o = offer(db, a.offerId); if (!o || o.status !== 'open') err('That offer is not open.');
-    var list = ids(o.items);
+    var list = ids(o.items), fam = o.kind === 'single' && item(db, list[0]) ? family(db, item(db, list[0])) : [];
+    if (fam.length > 1) { // an offer on an item with copies: give it free copies
+      var want = count(o.count), free = freeOf(db, fam);
+      if (free.length < want) err('This offer is for ' + want + ', but only ' + free.length + ' are free right now. Release a hold first, or decline it.');
+      list = free.slice(0, want).map(function (x) { return x.id; }); o.items = list.join(',');
+    }
     list.forEach(function (id) { var it = item(db, id); if (!it || it.status === 'Sold') err(id + ' has already sold.'); if (it.status === 'Pending') err(id + ' is already pending. Release it first.'); });
     o.status = 'accepted'; o.decidedAt = now;
     list.forEach(function (id) { setPending(db, item(db, id), o, now); });
+    if (fam.length > 1) refresh(db, fam[0], now);
     var c = contact(db, o.contactId);
     note(db, now, 'accepted', 'You accepted ' + c.name + "'s " + o.kind + ' offer of $' + o.amount + ' on ' + list.join(', ') + '. Pending until ' + fmt(now + DAY) + '.', list);
     return { ok: true };
@@ -434,7 +499,7 @@ var Sale = (function () {
     var it = item(db, a.itemId); if (!it || it.status !== 'Pending') err('That item is not pending.');
     var until = num(a.until); if (!(until > now)) err('Please pick a future date and time.');
     var o = offer(db, it.pendingOffer);
-    var list = o && o.kind !== 'grab' && o.kind !== 'single' ? ids(o.items) : [it.id];
+    var list = o ? ids(o.items) : [it.id];
     list.forEach(function (id) { var x = item(db, id); if (x && x.status === 'Pending' && x.pendingOffer === it.pendingOffer) { x.pendingUntil = until; x.pendingNoted = ''; } });
     return { ok: true };
   }
@@ -443,7 +508,7 @@ var Sale = (function () {
   function release(db, a, now) {
     var it = item(db, a.itemId); if (!it || it.status !== 'Pending') err('That item is not pending.');
     var old = offer(db, it.pendingOffer);
-    var list = old && (old.kind === 'bundle' || old.kind === 'bulk') ? ids(old.items) : [it.id];
+    var list = old ? ids(old.items) : [it.id];
     if (old) { old.status = 'fell through'; old.decidedAt = now; }
     list.forEach(function (id) { var x = item(db, id); if (x && x.status === 'Pending' && x.pendingOffer === it.pendingOffer) { x.status = 'Available'; x.pendingOffer = ''; x.pendingUntil = ''; x.windowEnds = ''; } });
     if (a.toOfferId) return accept(db, { offerId: a.toOfferId }, now);
@@ -462,7 +527,8 @@ var Sale = (function () {
     if (o) { var left = ids(o.items).filter(function (id) { var x = item(db, id); return x && x.status === 'Pending' && x.pendingOffer === o.id; });
       if (!left.length) o.status = 'sold'; }
     // Other open offers on a sold item can no longer win; bundles keep their other items.
-    openOffersOn(db, it.id).forEach(function (x) {
+    var famLeft = family(db, it).length > 1 && freeOf(db, family(db, it)).length > 0;
+    if (!famLeft) openOffersOn(db, it.id).forEach(function (x) {
       if (ids(x.items).length === 1) x.status = 'item sold';
     });
     note(db, now, 'sold', it.id + ' ' + it.name + ' marked sold for $' + price + '.', [it.id]);
@@ -526,6 +592,7 @@ var Sale = (function () {
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz), boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: it.boxCount || '', boxNote: it.boxNote || '',
         lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '', draft: isDraft(it),
+        copyOf: it.copyOf || '', qty: it.copyOf ? 0 : family(db, it).length,
         status: it.status, windowEnds: it.windowEnds, pendingUntil: it.pendingUntil, soldPrice: it.soldPrice, soldAt: it.soldAt,
         created: it.created, pending: p ? offerOut(db, p) : null, offers: open, favCount: favs.length,
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
@@ -536,7 +603,7 @@ var Sale = (function () {
   function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email } : null; }
   function offerOut(db, o) {
     return { id: o.id, kind: o.kind, amount: o.amount, status: o.status, created: o.created, amountAt: o.amountAt, note: o.note || '',
-      items: ids(o.items), contact: contactOut(contact(db, o.contactId)) };
+      items: ids(o.items), count: num(o.count) || 1, contact: contactOut(contact(db, o.contactId)) };
   }
 
   function fmt(t) {
@@ -549,7 +616,7 @@ var Sale = (function () {
   var buyerActions = { grab: grab, offer: makeOffer, raise: raiseOffer, favorite: favorite, lookup: lookup, message: message };
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
-    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive };
+    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty };
 
   return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };
