@@ -35,8 +35,8 @@ var Rooms = (function () {
   function thumb(i) { return i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
   function items() { return V ? V.items : []; }
   function boxes() { return items().filter(function (i) { return i.kind === 'box' && !i.noChest; }); } // only boxes kept in the treasure chest
-  function chestRoom() { var b = boxes(); return b.length ? b[0].room : ''; }
-  function chestFloor() { var r = chestRoom(); return r ? Sale.floorOf(r) : ''; }
+  // Dec 19: the chest is only where you put it (any room). Not placed = not on any floor.
+  function chestFloor() { var p = V && V.chestPos; return boxes().length && p && String(p.host || '').indexOf('F:') === 0 ? p.host.slice(2) : ''; }
   function onUnit(uid) { return items().filter(function (i) { return i.host === uid && i.kind === 'item'; }); }
   function takeFocus() { var f = focusId; focusId = ''; return f; }
 

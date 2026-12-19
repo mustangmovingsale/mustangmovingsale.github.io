@@ -12,7 +12,8 @@ var Arr = (function () {
   function host() { return unit || 'F:' + floor; }
   function inFloor(i) { return Sale.floorOf(i.room) === floor; }
   // The chest sits in the room of the first box buyers can see that is kept in the chest (same rule as the sales site).
-  function chestHere() { var b = A.items.filter(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; })[0]; return b && Sale.floorOf(b.room) === floor; }
+  // Dec 19: the chest can go in any room; until it's placed it waits in every room's tray.
+  function chestHere() { return A.items.some(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; }); }
   function chestItem() { var p = A.chestPos || {}; return { id: '_chest', name: 'Treasure chest', kind: 'chest', host: p.host || '', px: p.px, py: p.py, ph: p.ph, rot: p.rot, flip: p.flip === 'y' || p.flip === true, pz: p.pz, cut: Floor.CHEST, photos: [Floor.CHEST], shelf: false }; }
   // Decor for this floor (a working copy; saved as a whole list)
   function decList() { A.decor = A.decor || {}; if (!Array.isArray(A.decor[floor])) A.decor[floor] = Decor.list(floor, null); return A.decor[floor]; }
