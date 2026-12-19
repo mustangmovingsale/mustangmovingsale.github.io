@@ -271,8 +271,16 @@ var Rooms = (function () {
     var rows = words.length ? L.rows.filter(function (r) { var s = r.join(' ').toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); }) : L.rows;
     if (!t.dataset.q || t.dataset.q !== q) shown = 100; t.dataset.q = q;
     var keep = L.head.map(function (h, k) { return /^(series|issue|title|variant|publisher|year|notes)$/i.test(h) ? k : -1; }).filter(function (k) { return k >= 0; });
-    t.innerHTML = '<table><thead><tr>' + keep.map(function (k) { return '<th>' + esc(L.head[k]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.slice(0, shown).map(function (r) { return '<tr' + (words.length ? ' class="hit"' : '') + '>' + keep.map(function (k) { return '<td>' + esc(r[k] || '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    // Dec 18: small covers (lazy-loaded as people scroll); tap one to see it big, with Previous/Next through the list.
+    t.innerHTML = '<table><thead><tr>' + (L.hasCov ? '<th class="cvc">Cover</th>' : '') + keep.map(function (k) { return '<th>' + esc(L.head[k]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.slice(0, shown).map(function (r, n) { return '<tr' + (words.length ? ' class="hit"' : '') + '>' +
+        (L.hasCov ? '<td class="cvc">' + (r.cov ? '<button class="cv" data-cv="' + n + '" title="See this cover bigger"><img src="' + esc(covUrl(r.cov)) + '" loading="lazy" decoding="async" width="42" height="64" alt="Cover of ' + esc(covLabel(L, r)) + '"></button>' : '<span class="cv0">No cover</span>') + '</td>' : '') +
+        keep.map(function (k) { return '<td>' + esc(r[k] || '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    t.onclick = function (e) {
+      var c = e.target.closest('[data-cv]'); if (!c) return;
+      var r0 = rows[+c.dataset.cv], withC = rows.slice(0, shown).filter(function (r) { return r.cov; });
+      Viewer.open(withC.map(function (r) { return { u: covUrl(r.cov, true), t: covUrl(r.cov), l: covLabel(L, r) }; }), withC.indexOf(r0), cur && cur.name || 'Cover');
+    };
     document.getElementById('boxN').textContent = (words.length ? rows.length.toLocaleString() + ' match' + (rows.length === 1 ? '' : 'es') : rows.length.toLocaleString() + ' pieces');
     var m = document.getElementById('boxMore');
     m.innerHTML = rows.length > shown ? '<button class="btn line" id="moreBtn">Show more (' + (rows.length - shown).toLocaleString() + ' left)</button>' : '';
@@ -290,11 +298,25 @@ var Rooms = (function () {
     if (f || row.length) { row.push(f); rows.push(row); }
     return { head: rows[0] || [], rows: rows.slice(1) };
   }
+  // Dec 18: a list may carry a Cover column (e.g. comics/c0001 = img/comics/t/c0001.jpg small, img/comics/b/c0001.jpg big).
+  // It's pulled out of each row (r.cov) so search and the table columns never see it.
+  function splitCov(L) {
+    var ci = L.head.map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('cover');
+    if (ci < 0) return L;
+    L.head.splice(ci, 1); L.hasCov = true;
+    L.rows.forEach(function (r) { r.cov = r[ci] || ''; r.splice(ci, 1); });
+    return L;
+  }
+  function covUrl(c, big) { var k = c.lastIndexOf('/'); return 'img/' + c.slice(0, k) + (big ? '/b/' : '/t/') + c.slice(k + 1) + '.jpg'; }
+  function covLabel(L, r) {
+    var at = function (n) { var k = L.head.map(function (h) { return String(h).toLowerCase(); }).indexOf(n); return k >= 0 ? (r[k] || '') : ''; };
+    return [at('series'), at('issue') ? '#' + at('issue') : '', at('variant')].filter(Boolean).join(' ') || at('title') || 'Cover';
+  }
   function loadList(b) {
     if (lists[b.id]) return lists[b.id];
     var get = b.boxList.indexOf('drive:') === 0 ? Api.call('boxList', { itemId: b.id }).then(function (r) { return r.text; })
       : fetch(b.boxList).then(function (r) { if (!r.ok) throw new Error(); return r.text(); });
-    lists[b.id] = get.then(parseCsv)
+    lists[b.id] = get.then(parseCsv).then(splitCov)
       .catch(function () { delete lists[b.id]; return { head: ['List'], rows: [['The list could not load. Please try again.']] }; });
     return lists[b.id];
   }

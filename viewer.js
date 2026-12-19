@@ -35,7 +35,7 @@ var Viewer = (function () {
     var inf = dlg.querySelector('.fsv-info'), ih = typeof v.info === 'function' ? v.info() : (v.info || '');
     inf.innerHTML = ih; inf.hidden = !ih;
     dlg.querySelectorAll('.fsv-nav').forEach(function (b) { b.hidden = list.length < 2; });
-    dlg.querySelector('.fsv-bar').innerHTML = list.length > 1 ? list.map(function (x, j) { return '<button data-fk="' + j + '" class="' + (j === k ? 'on' : '') + '"><img src="' + esc(x.u) + '" alt=""><span>' + esc(x.l) + '</span></button>'; }).join('') : '';
+    dlg.querySelector('.fsv-bar').innerHTML = list.length > 1 ? list.map(function (x, j) { return '<button data-fk="' + j + '" class="' + (j === k ? 'on' : '') + '"><img src="' + esc(x.t || x.u) + '" loading="lazy" alt=""><span>' + esc(x.l) + '</span></button>'; }).join('') : '';
   }
   function open(photos, start, name) {
     list = photos.filter(function (x) { return x.u; }); if (!list.length) return;

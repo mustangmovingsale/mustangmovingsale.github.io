@@ -103,7 +103,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .listbox{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
 .listbox .lh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--line);background:#FBF6EC}
 .listbox .lh input{flex:1;min-width:160px}
-.ltable{max-height:380px;overflow:auto;font-size:14px}
+.ltable{max-height:520px;overflow:auto;font-size:14px}
 .ltable table{border-collapse:collapse;width:100%}
 .ltable th{position:sticky;top:0;background:#FBF6EC;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}
 .ltable td{padding:6px 8px;border-bottom:1px solid #F0E8DA;vertical-align:top}
@@ -129,3 +129,11 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
   .c-lid,.c-glow{transition:none}
   .open-anim.go .spark{animation:none;opacity:1}
 }
+
+/* Dec 18: small comic covers in a treasure box list; tap to see big */
+.ltable th.cvc,.ltable td.cvc{width:52px;padding:4px 6px}
+.ltable .cv{display:block;padding:0;border:1px solid var(--line);border-radius:4px;background:#F3EDE2;cursor:zoom-in;overflow:hidden;line-height:0}
+.ltable .cv img{width:42px;height:64px;object-fit:cover;display:block}
+.ltable .cv:hover,.ltable .cv:focus-visible{outline:2px solid #1F3A68;outline-offset:1px}
+.ltable .cv:active{transform:scale(.94)}
+.ltable .cv0{font-size:11px;color:#2E4A78}
