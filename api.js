@@ -50,7 +50,7 @@ var Api = (function () {
     var P = [['F:LR', 41.6, 63, 44], ['F:LR', 61, 46.2, 40.5], ['F:LR', 75, 41, 18], ['F:KD', 42, 61, 34], ['F:G', 36, 55, 56], ['F:GS', 40, 60, 34], ['F:O', 40, 62, 34], ['F:M', 37, 57, 46], ['F:G', 49.5, 60, 44]];
     fur.forEach(function (id, k) { A.place(db, { itemId: id, host: P[k][0], x: P[k][1], y: P[k][2], h: P[k][3], z: k }); });
     // Treasure boxes (rules 82-88).
-    A.addItem(db, { room: 'Office', kind: 'box', name: 'Comic book collection', price: '', boxCount: 2334, boxList: 'data/comics.csv', boxLink: 'https://cloud.clz.com/1095029/comics',
+    A.addItem(db, { room: 'Office', kind: 'box', name: 'Comic book collection', price: '', boxCount: 2334, boxList: 'data/comics.csv', photos: ['img/comics/collage.jpg', 'img/comics/clz-value.jpg'], labels: ['Some of the covers', 'Collection value (CLZ / CovrPrice)'], boxLink: 'https://cloud.clz.com/1095029/comics',
       boxNote: '2,334 comics across 808 series, 1947 to 2024. Marvel, DC, Image, Malibu and more, with long runs of Groo, Elfquest, The Punisher and Hellblazer. Three signed books. All ungraded (raw).' }, now - 2 * DAY);
     A.addItem(db, { room: 'Office', kind: 'box', name: 'Sample: board game box', price: 60, boxNote: 'A sample treasure box with no list, to show how a simple one looks.' }, old);
     // A little activity so statuses, hearts and the "just sold" ribbon show.

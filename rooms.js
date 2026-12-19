@@ -248,13 +248,14 @@ var Rooms = (function () {
     var pcs = lotPieces(b);
     var gal = pcs.length ? '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + (i.photos.length > 1 ? '📷 ' + i.photos.length + ' pictures · ' : '') + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' +
       (function () { var n = pcs.reduce(function (t, i) { return t + i.photos.length; }, 0); return n > pcs.length ? '<button class="btn navy" style="margin:6px 0" data-piece="' + pcs[0].id + '" data-lotof="' + b.id + '">📷 See all ' + n + ' pictures</button>' : ''; })() :
-      b.photos.length ? '<div class="strip">' + b.photos.map(function (p, k) { return '<button class="mini" style="flex-basis:150px" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
+      b.photos.length ? '<div class="strip boxpics">' + b.photos.map(function (p, k) { return '<button class="mini" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
       '<div class="where">' + (b.noChest ? 'Lot #' : 'Treasure box #') + esc(b.id) + ' · ' + esc(b.roomName) + (pcs.some(function (i) { return !i.lotOnly; }) ? ' · buy the whole lot or one piece at a time' : ' · sold only as a whole') + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
       (b.boxNote ? '<div class="story" style="font-style:normal">' + esc(b.boxNote) + '</div>' : '') +
       (b.quote ? '<p class="quote">“' + esc(b.quote) + '”</p>' : '') + gal +
       (b.boxLink ? '<a class="btn navy" style="text-align:center;text-decoration:none;display:block" href="' + esc(b.boxLink) + '" target="_blank" rel="noopener">Browse every piece with pictures (opens the full catalog)</a>' : '') +
+      (LIST_PDF[b.boxList] ? '<div class="pdfdl"><a class="btn line" style="display:block;text-align:center;text-decoration:none" href="' + esc(LIST_PDF[b.boxList][0]) + '" download="' + esc(LIST_PDF[b.boxList][2]) + '" data-pdfdl="1">⬇ Download the full list (PDF)</a><small>Big file: ' + esc(LIST_PDF[b.boxList][1]) + ', every piece with its picture. It downloads in the background while you keep browsing.</small></div>' : '') +
       (b.boxList ? '<div class="listbox"><div class="lh"><input id="boxQ" placeholder="Search this lot (title, series, publisher…)" aria-label="Search this lot"><span id="boxN" style="font-weight:600;font-size:14px"></span></div><div class="ltable" id="boxT">Loading the list…</div><div class="more" id="boxMore"></div></div>' : '') +
       stateText(b) +
       '<div class="acts">' + (sold ? '<div class="ok">This treasure box has found a new home.</div>' :
@@ -265,6 +266,13 @@ var Rooms = (function () {
     if (b.boxList) loadList(b).then(function (L) { boxTable(L, ''); var q = document.getElementById('boxQ'); if (q) { q.oninput = function () { boxTable(L, q.value); }; if (pendingQ) { q.value = pendingQ; pendingQ = ''; boxTable(L, q.value); } } });
   }
   var shown = 100, pendingQ = '';
+  // Dec 18: printable lists that go with a box's list (CLZ "Print to PDF" export): [address, size, file name].
+  var LIST_PDF = { 'data/comics.csv': ['data/comics.pdf', '65 MB', 'Comic book collection - full list.pdf'] };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-pdfdl]'); if (!a) return;
+    a.textContent = '⬇ Downloading… check your downloads'; a.classList.add('on');
+    setTimeout(function () { a.textContent = '⬇ Download the full list (PDF) again'; a.classList.remove('on'); }, 8000);
+  });
   function boxTable(L, q) {
     var t = document.getElementById('boxT'); if (!t) return;
     var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
