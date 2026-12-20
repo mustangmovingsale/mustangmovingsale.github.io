@@ -205,7 +205,7 @@ var Who = (function () {
     if (!S.data) load();
     return '<h2>📇 Who\'s who <span class="small">(' + A.contacts.length + ' people)</span></h2>' + whoView();
   }
-  function visits() {
+  function visitsTab() {
     if (S.data && Date.now() - S.at > 300000) load(true); else if (!S.data) load();
     return '<h2>📊 Visits <span class="small">(visit tracking)</span></h2>' + visitsView();
   }
@@ -228,5 +228,5 @@ var Who = (function () {
       S.merge = ''; call('whoMerge', { keep: keep, from: from }).then(function () { load(true); return reload(); }).catch(function (er) { var el2 = document.getElementById('whe_' + keep); if (el2) el2.textContent = er.message; });
     }
   });
-  return { view: view, visits: visits, wire: wire, load: load };
+  return { view: view, visits: visitsTab, wire: wire, load: load };
 })();
