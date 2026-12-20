@@ -17,6 +17,13 @@
   function whoOf(r) { return r.who === 'richard' ? 'richard' : r.who === 'vinted' ? 'vinted' : 'debbie'; }
   function isVt(r) { return r && r.who === 'vinted'; }
   function pre(who) { return who === 'vinted' ? 'vt' : 'fb'; }
+  /* Dec 20: the same item on both Facebook and Vinted shows only the Facebook one (it can be favorited, bundled
+     and offered on). Same item = the titles share at least 80% of their words (3 or more words), ignoring
+     filler words. The Facebook ad counts while it's on the sale site (Added), even once its item is sold. */
+  var FILL = { the: 1, and: 1, for: 1, with: 1, size: 1, new: 1, used: 1, vintage: 1 };
+  function words(t) { var o = {}; String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).forEach(function (w) { if (w.length > 2 && !FILL[w]) o[w] = 1; }); return o; }
+  function sameItem(a, b) { var x = words(a), y = words(b), nx = Object.keys(x).length, ny = Object.keys(y).length, c = 0; Object.keys(x).forEach(function (w) { if (y[w]) c++; }); return c >= 3 && c / Math.min(nx, ny) >= 0.8; }
+  function fbTwin(db, r) { if (!isVt(r)) return null; var all = rows(db); for (var i = 0; i < all.length; i++) { var f = all[i]; if (!isVt(f) && f.status === 'Added' && sameItem(r.title, f.title)) return f; } return null; }
   var STATUSES = { New: 1, Added: 1, Archived: 1 };
 
   function bad(m) { var e = new Error(m); e.user = true; throw e; }
@@ -204,7 +211,7 @@
     demoSeed(db, now);
     var out = basePublic(db, now);
     var cs = cats(db);
-    out.fb = rows(db).filter(function (r) { if (isVt(r)) return r.status === 'Added' && r.live === 'y'; var it = itemOf(db, r.item); return r.status === 'Added' && (it ? !(it.status === 'Sold' || it.status === 'Hidden') : r.live === 'y'); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
+    out.fb = rows(db).filter(function (r) { if (isVt(r)) return r.status === 'Added' && r.live === 'y' && !fbTwin(db, r); var it = itemOf(db, r.item); return r.status === 'Added' && (it ? !(it.status === 'Sold' || it.status === 'Hidden') : r.live === 'y'); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
     out.fbCats = cs;
     out.itemCats = itemCats(db);
     return out;
@@ -213,7 +220,7 @@
     demoSeed(db, now);
     var out = baseAdmin(db, now), m = meta(db);
     out.fbCats = cats(db);
-    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.who = whoOf(r); o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
+    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.who = whoOf(r); var tw = fbTwin(db, r); if (tw) o.twin = tw.title; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
     out.fbMeta = { url: m.url || DEFAULT_URL, url2: m.url2 || RICHARD_URL, url3: m.url3 || VINTED_URL, lastRun: m.lastRun || '', last: m.last || null };
     return out;
   };

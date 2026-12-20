@@ -60,6 +60,7 @@ var Fb = (function () {
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
+      (r.twin ? '<div class="m"><span class="fbtag gone">Hidden from buyers: same item as the Facebook ad “' + esc(r.twin) + '”</span></div>' : '') +
       '<div class="m"><span class="fbwho">' + whoName(r.who) + '</span> · ' + (gone ? '<span class="fbtag gone">' + (vt ? 'Sold or removed on Vinted ' : 'No longer active on Facebook ') + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';
   }
