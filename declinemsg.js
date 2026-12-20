@@ -50,7 +50,23 @@ var DeclineMsg = (function () {
         if (e.target === box) { if (confirm('Close without finishing? You can message buyers later from the Offers tab (💬 Message).')) close(); return; }
         var b = e.target.closest('[data-dm]'); if (!b) return;
         var msg = box.querySelector('#dmText').value, c = cur.contact || {}, k = b.dataset.dm;
-        if (k === 'sms') { copy(msg); location.href = 'sms:' + (String(c.phone).length === 10 ? '+1' : '') + c.phone + '?body=' + encodeURIComponent(msg); note('Opening your texting app… (the message is also copied, in case it doesn\'t fill in).'); }
+        if (k === 'sms') {
+          var to = (String(c.phone).replace(/\D/g, '').length === 10 ? '+1' : '') + c.phone;
+          copy(msg);
+          // On a phone the texting app opens fine; on a computer (Dec 20) it opens Google Messages for web, and the
+          // 📥 Sale-site bookmark fills in the number and message there (it reads them from the tab name/address).
+          if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { location.href = 'sms:' + to + '?body=' + encodeURIComponent(msg); note('Opening your texting app… (the message is also copied, in case it doesn\'t fill in).'); }
+          else {
+            var d = JSON.stringify({ to: to, msg: msg, name: c.name || '' });
+            window.open('https://messages.google.com/web/conversations/new#mmstext=' + encodeURIComponent(d), 'mmstext:' + d);
+            note('Google Messages opened in a new tab. Click your 📥 Sale-site import bookmark there to fill in the number and message, then press Send. (The message is also copied.)');
+            var bm = box.querySelector('#dmNote'), a = document.createElement('a');
+            a.href = 'javascript:' + encodeURIComponent('(' + fbBookmark.toString() + ')()'); a.className = 'fbbm'; a.textContent = '📥 Sale-site import';
+            a.title = 'Drag me to your bookmarks bar'; a.onclick = function (e) { e.preventDefault(); };
+            a.style.cssText = 'display:inline-block;margin-left:6px;padding:3px 10px;border-radius:999px;background:#E3A946;color:#1B3A6B;font-weight:800;text-decoration:none;cursor:grab';
+            bm.appendChild(document.createElement('br')); bm.appendChild(document.createTextNode('First time since this update? Drag this onto your bookmarks bar to replace the old one:')); bm.appendChild(a);
+          }
+        }
         // Dec 20: opens Gmail's compose page in a new tab (mailto: stalled with no mail app set up on Windows).
         else if (k === 'mail') { copy(msg); window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.email) + '&su=' + encodeURIComponent('Your offer at our moving sale') + '&body=' + encodeURIComponent(msg), '_blank', 'noopener'); note('Gmail opened in a new tab with the message filled in; just press Send there. (The message is also copied.)'); }
         else if (k === 'copy') copy(msg).then(function (ok) { note(ok ? '✓ Copied. Paste it into a text, email or Facebook message.' : 'Could not copy. Select the message and press Ctrl+C.'); });

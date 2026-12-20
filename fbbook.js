@@ -64,7 +64,35 @@ function fbBookmark() {
     setTimeout(function () { location.href = ADMIN + '#fbimport=' + encodeURIComponent(JSON.stringify(data)); }, 700);
   }
 
+  // Dec 20: on Google Messages for web, the same bookmark fills in a text from the admin page's "Text it"
+  // (buyer's number + message come along in the tab's name/address). It never presses Send: Richard does.
+  async function textFill() {
+    var P = null, h = location.hash.match(/mmstext=([^&]+)/);
+    try { if (h) P = JSON.parse(decodeURIComponent(h[1])); } catch (e) {}
+    try { if (!P && /^mmstext:/.test(window.name)) P = JSON.parse(window.name.slice(8)); } catch (e) {}
+    try { if (!P) P = JSON.parse(sessionStorage.getItem('mmstext') || 'null'); } catch (e) {}
+    if (!P || !P.to) return stop('Start from the sale site: admin page → 💬 Let the buyer know → <b>Text it</b>. That opens this page with the buyer\'s number and message.');
+    try { sessionStorage.setItem('mmstext', JSON.stringify(P)); } catch (e) {}
+    var who = String(P.name || 'the buyer').replace(/</g, '&lt;'), digits = String(P.to).replace(/\D/g, '').slice(-10);
+    function fail(why) { stop(why + '<br><br>The message is already copied. Start a chat with <b>' + String(P.to).replace(/</g, '&lt;') + '</b> and press Ctrl+V to paste it.'); }
+    function type(el, t) { el.focus(); if (!document.execCommand('insertText', false, t)) { el.value = t; el.dispatchEvent(new Event('input', { bubbles: true })); } }
+    function vis(el) { return el && el.getBoundingClientRect().width > 0; }
+    say('Filling in a text to ' + who + '…');
+    if (location.pathname.indexOf('/conversations/new') < 0) { var st = document.querySelector('a[href*="conversations/new"]'); if (st) st.click(); }
+    var inp = await until(function () { return [].slice.call(document.querySelectorAll('input')).filter(function (i) { return vis(i) && /name|phone|number/i.test((i.placeholder || '') + ' ' + (i.getAttribute('aria-label') || '')); })[0]; }, 15000);
+    if (!inp) return fail(/pair|qr/i.test(document.body.innerText) ? 'Messages isn\'t paired with your Phone yet. On your Phone open Messages → your picture → <b>Device pairing</b> and scan the code on this page, then click <b>Text it</b> again.' : 'I couldn\'t find where to type the number.');
+    type(inp, P.to);
+    var pick = await until(function () { return [].slice.call(document.querySelectorAll('button, [role=option], mw-contact-selector-button')).filter(function (b) { var t = b.innerText || ''; return vis(b) && (/send to/i.test(t) || (digits && t.replace(/\D/g, '').slice(-10) === digits)); })[0]; }, 8000);
+    if (pick) pick.click(); else inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+    var ta = await until(function () { return [].slice.call(document.querySelectorAll('textarea, [contenteditable=true]')).filter(vis)[0]; }, 12000);
+    if (!ta) return fail('I couldn\'t open the chat with ' + who + '.');
+    if (ta.tagName === 'TEXTAREA') type(ta, P.msg || ''); else { ta.focus(); document.execCommand('insertText', false, P.msg || ''); }
+    try { window.name = ''; sessionStorage.removeItem('mmstext'); } catch (e) {}
+    stop('✓ Text to <b>' + who + '</b> is filled in.<br>Check it, then press <b>Send</b> (➤). Nothing was sent yet.');
+  }
+
   (async function () {
+    if (location.hostname === 'messages.google.com') return textFill();
     if (/(^|\.)vinted\.com$/.test(location.hostname)) return vinted();
     if (!/(^|\.)facebook\.com$/.test(location.hostname)) return stop('Open her Marketplace seller page or Vinted closet first. On the sale site\'s admin page, More Items tab, tap <b>Check</b>.');
     // The list of ads the site already has comes with the page (address or tab name), from Check Facebook.
