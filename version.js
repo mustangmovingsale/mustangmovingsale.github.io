@@ -12,14 +12,13 @@
     return 'Version ' + (+m[2]) + '/' + (+m[3]) + ' ' + h + ':' + m[5] + ' ' + ap;
   }
   // Dec 19: "Loading…" shows from the start; the version replaces it only when everything is done.
-  // Phones: at the bottom. Computer (Dec 19, later): at the top, left of Sign out in the admin bar,
-  // or left of the 🔑 Admin key when not signed in.
+  // Phones and computers (Dec 19, latest): at the bottom of the landing page.
   var el = null, txt = '⏳ Loading…', wait = true;
   function slot() {
     if (el) return el;
     var st = document.createElement('style'); st.textContent = '.site-ver{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#2E5185;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}.site-ver.wait{color:#7A4E0A}body:not(.outside) .site-ver{display:none}' +
       '.site-ver-top{font:700 14px Inter,system-ui,sans-serif;color:#2E5185;white-space:nowrap}.site-ver-top.wait{color:#7A4E0A}.ab .site-ver-top{color:#fff;margin-right:6px}.ab .site-ver-top.wait{color:#FFE08A}' +
-      'body:not(.outside) .site-ver-top,body.ab-on header .site-ver-top{display:none}@media (min-width:761px){.site-ver{display:none}}@media (max-width:760px){.site-ver-top{display:none}}';
+      'body:not(.outside) .site-ver-top,body.ab-on header .site-ver-top{display:none}.site-ver-top{display:none!important}';
     document.head.appendChild(st);
     el = document.createElement('div'); document.body.appendChild(el); paint(); return el;
   }
