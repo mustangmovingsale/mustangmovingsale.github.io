@@ -81,6 +81,7 @@
       if (cs.length < 2) bad('Keep at least one category.');
       var to = a.moveTo && a.moveTo !== a.id && catOk(db, a.moveTo) ? a.moveTo : cs[i === 0 ? 1 : 0].id;
       rows(db).forEach(function (r) { if (r.cat === a.id) r.cat = to; });
+      var ic = itemCats(db); Object.keys(ic).forEach(function (k) { if (ic[k] === a.id) ic[k] = to; });
       cs.splice(i, 1); return { ok: true, movedTo: to };
     } else bad('Unknown choice.');
     return { ok: true };
@@ -89,6 +90,15 @@
     cats(db); if (!catOk(db, a.cat)) bad('Pick a category.');
     var r = find(db, num(a.id)); if (!r) bad('That Facebook ad was not found. Reload the page.');
     r.cat = a.cat; return { ok: true };
+  }
+
+  /* House List View (Dec 19, 2026): the house items share these categories. meta.fb.itemCats maps a card's
+     lead id (the lot or treasure box, "C:" + collection name, or the item) to a category id. */
+  function itemCats(db) { var m = meta(db); if (!m.itemCats) m.itemCats = {}; return m.itemCats; }
+  function setItemCat(db, a) {
+    cats(db); var keys = [].concat(a.keys || a.key || []); if (!keys.length) bad('Nothing picked.');
+    if (!catOk(db, a.cat)) bad('Pick a category.');
+    keys.forEach(function (k) { itemCats(db)[String(k).slice(0, 120)] = a.cat; }); return { ok: true };
   }
 
   function setStatus(db, a, now) {
@@ -122,6 +132,7 @@
     var cs = cats(db);
     out.fb = rows(db).filter(function (r) { return r.status === 'Added' && r.live === 'y'; }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
     out.fbCats = cs;
+    out.itemCats = itemCats(db);
     return out;
   };
   Sale.adminView = function (db, now) {
@@ -137,6 +148,7 @@
   Sale.adminActions.fbLink = setLink;
   Sale.adminActions.fbCats = setCats;
   Sale.adminActions.fbCat = setCat;
+  Sale.adminActions.itemCat = setItemCat;
   Sale.fbNum = num;
   Sale.FB_DEFAULT_URL = DEFAULT_URL;
 })();
