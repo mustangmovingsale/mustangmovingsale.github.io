@@ -142,3 +142,14 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .info>.strip,.info>h4,.info>.listbox,.info>.pdfdl{flex-shrink:0}
 .strip.boxpics .mini{flex:0 0 min(360px,80%)}
 .strip.boxpics .mini img{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:#F2E8D6}
+
+/* Dec 20: a box's outside-catalog link (e.g. the comics on CLZ) — a big gold card that can't be mistaken for a header. */
+.cat-link{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px 18px;border-radius:14px;background:#FFE7B0;border:3px solid var(--gold,#E3A946);color:#1B3A6B;text-decoration:none;box-shadow:0 4px 0 #C68E2E;transition:transform .1s,box-shadow .1s}
+.cat-link:hover{transform:translateY(-2px);box-shadow:0 6px 0 #C68E2E;background:#FFDD94}
+.cat-link:active{transform:translateY(2px);box-shadow:0 2px 0 #C68E2E}
+.cat-link .cl-ic{font-size:34px;line-height:1}
+.cat-link .cl-tx{flex:1;display:flex;flex-direction:column;gap:2px}
+.cat-link .cl-tx b{font-size:1.25em;font-weight:800}
+.cat-link .cl-tx small{font-size:.95em;font-weight:600;color:#2E5185}
+.cat-link .cl-go{background:#1F3A5F;color:#fff;font-weight:800;border-radius:999px;padding:10px 20px;white-space:nowrap;font-size:1.05em}
+@media (max-width:560px){.cat-link{gap:10px;padding:12px}.cat-link .cl-ic{font-size:26px}.cat-link .cl-go{padding:8px 12px}}
