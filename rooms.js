@@ -118,6 +118,12 @@ var Rooms = (function () {
     var v = i.photos.map(function (u, k) { return { u: u, l: i.labels[k] || (k ? 'Photo ' + (k + 1) : 'Front') }; });
     return v.length ? v : [{ u: '', l: 'Photo coming soon' }];
   }
+  // Dec 19: on phones, Facebook items link to the ad on Facebook for the rest of their photos (only one is imported).
+  function fbPhotos(i) {
+    if (i.room !== 'FB' || !document.body.classList.contains('phone')) return '';
+    var ad = (V.fb || []).filter(function (a) { return a.item === i.id; })[0];
+    return ad && ad.url ? '<a class="btn line fbphotos" href="' + esc(ad.url) + '" target="_blank" rel="noopener" title="Opens this ad on Facebook Marketplace">📘 See all photos on Facebook ↗</a>' : '';
+  }
   function drawItem() {
     var i = cur, v = views(i), sold = i.status === 'Sold', pend = i.status === 'Pending', inB = bundle.indexOf(i.id) >= 0;
     var cv = v[vi];
@@ -142,7 +148,7 @@ var Rooms = (function () {
     document.getElementById('sheetBody').innerHTML =
       '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button>' +
       '<div class="gal"><div class="main" id="mainPh">' + main + (cv.u ? '<button class="fsv-open" data-full="1" aria-label="See this photo full screen">⛶ Full screen</button>' : '') + (v.length > 1 ? '<button class="nav l" data-vstep="-1" aria-label="Previous photo">‹</button><button class="nav r" data-vstep="1" aria-label="Next photo">›</button>' : '') + '</div>' + thumbs +
-      (quick ? '<div class="quick">' + quick + '</div>' : '') + '</div>' +
+      (quick ? '<div class="quick">' + quick + '</div>' : '') + fbPhotos(i) + '</div>' +
       '<div class="info"><h2>' + esc(i.name) + '</h2><div><span class="price' + (i.price ? '' : ' offer') + '">' + priceTxt(i) + '</span> ' + pill(i.status) + (i.isNew ? ' <span class="pill p-New">New this week</span>' : '') + '</div>' +
       '<div class="where">Item #' + esc(i.id) + ' · ' + esc(i.roomName) + (i.spot ? ' · ' + esc(i.spot) : '') + (i.collection ? ' · ' + esc(i.collection) : '') + '</div>' +
       (i.size ? '<div class="size">📏 Size: ' + esc(i.size) + '</div>' : '') +
