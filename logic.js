@@ -310,6 +310,9 @@ var Sale = (function () {
     r.updated = now; return { ok: true };
   }
 
+  // Buyer alert (Dec 20): "Got it" from any tab or device. Everything buyers sent before this time is acknowledged.
+  function ack(db, a, now) { db.meta.ackAt = now; return { ok: true, ackAt: now }; }
+
   /* ---------- What the public sees (no amounts, no contact info) ---------- */
   function publicView(db, now) {
     var WEEK = 7 * DAY;
@@ -657,7 +660,7 @@ var Sale = (function () {
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
     });
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
-    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
+    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
   function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email, bestTime: c.bestTime || '' } : null; }
   function offerOut(db, o) {
@@ -676,7 +679,7 @@ var Sale = (function () {
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
     addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty,
-    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink };
+    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack };
 
   return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };
