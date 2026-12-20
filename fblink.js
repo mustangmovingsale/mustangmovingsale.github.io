@@ -25,7 +25,7 @@
   function q(h) { return window.Api && Api.demo ? h + '?demo=1' : h; }
   function links(n, phone) {
     var c = phone ? 'pv-fbl' : 'fbl';
-    var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>House List View<span class="go">›</span></a>';
+    var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>House view Items list<span class="go">›</span></a>';
     if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>' + n + ' more on Facebook' + (phone ? '' : ' Marketplace') + '<span class="go">›</span></a>';
     return h;
   }
