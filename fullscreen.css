@@ -26,6 +26,10 @@ dialog.sheet::backdrop{background:#FBF6EC}
   .sheet .info{height:100vh;height:100dvh;box-sizing:border-box;overflow:auto}
   .sheet .info[style*="grid-column"]{height:auto;min-height:100vh;overflow:visible}
   .sheet .body:has(> .info[style*="grid-column"]){overflow:auto}
+  /* Dec 19: the admin strip (signed-in admins only) takes its own row on top, so the photo and info share what's left of the screen instead of being pushed off the bottom */
+  .sheet .body:has(> .ab-sheet){grid-template-rows:auto minmax(0,1fr)}
+  .sheet .body:has(> .ab-sheet) > .ab-sheet{margin:0;border-radius:0}
+  .sheet .body:has(> .ab-sheet) > .gal,.sheet .body:has(> .ab-sheet) > .info:not([style*="grid-column"]){height:auto;min-height:0}
 }
 @media (max-width:760px){
   .sheet .info{padding-top:20px}
