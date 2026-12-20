@@ -50,7 +50,12 @@
     copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
     seen.forEach(function (s) {
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
-      var d = det[n] || {}, r = find(db, n), title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
+      var d = det[n] || {}, r = find(db, n);
+      // Dec 20: on the seller's own ads Facebook puts a banner ("Renew your listing?") above the title, so the ad
+      // page's first line is only used when it starts like the title on the seller page.
+      var lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+      if (d.title && s.title && lo(d.title).indexOf(lo(s.title).slice(0, 20)) !== 0) d = Object.assign({}, d, { title: s.title });
+      var title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
       if (!r) {
         r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30), who: who };
         r.photo = keepPhoto(d.photo || s.photo, n);

@@ -94,7 +94,8 @@ function fbBookmark() {
         var imgs = [].slice.call(ad.querySelectorAll('img')).filter(function (i) { return /scontent|fbcdn/.test(i.src); });
         var big = imgs.slice().sort(function (x, y) { return y.naturalWidth * y.naturalHeight - x.naturalWidth * x.naturalHeight; })[0];
         var top = t.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-        details[c.id] = { title: top[0] || c.title, desc: desc, photo: big ? big.src : '' };
+        var tl = top.filter(function (x) { return norm(x).indexOf(norm(c.title).slice(0, 20)) === 0; })[0]; // skip banners like "Renew your listing?"
+        details[c.id] = { title: tl || c.title, desc: desc, photo: big ? big.src : '' };
       } else failed++;
       history.back();
       await until(function () { return /\/marketplace\/profile\//.test(location.pathname) && ![].slice.call(document.querySelectorAll('[role=dialog]')).some(function (d) { return /\nDetails\n/.test(d.innerText); }); }, 6000);
