@@ -119,7 +119,7 @@ var AdminBar = (function () {
       var host = document.querySelector('header.top .actions'); if (!host) return;
       css();
       k = document.createElement('button'); k.id = 'abKey'; k.className = 'btn line ab-key'; k.type = 'button';
-      k.title = 'Admin sign in (once per device)'; k.textContent = '🔑 Admin';
+      k.title = 'Admin sign in (once per device)'; k.setAttribute('aria-label', 'Admin sign in'); k.textContent = '🔑';
       k.onclick = signInDlg; host.appendChild(k);
     }
     k.hidden = signedIn;
