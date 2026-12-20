@@ -224,6 +224,7 @@ textarea{min-height:70px}
 <script src="houseadmin.js?v=2"></script>
 <script src="reqadmin.js?v=1"></script>
 <script src="who.js?v=2"></script>
+<script src="declinemsg.js?v=1"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -273,6 +274,7 @@ setInterval(function () {
 function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no name)') + '</b> ' + (c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(fmtPhone(c.phone)) + '</a> ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.bestTime ? ' <span class="small">· Best time: ' + esc(c.bestTime) + '</span>' : ''); }
 function fmtPhone(p) { p = String(p); return p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p; }
 function when(t) { if (!t) return ''; var f = Sale.fmt(t), sec = ('0' + new Date(Number(t)).getSeconds()).slice(-2); return f.replace(/ (AM|PM)$/, ':' + sec + ' $1'); }
+function offerOf(id) { for (var k = 0; k < A.offers.length; k++) if (A.offers[k].id === id) return A.offers[k]; return null; }
 function itemOf(id) { for (var i = 0; i < A.items.length; i++) if (A.items[i].id === id) return A.items[i]; return null; }
 function pill(s, i) { if (i && i.draft) return '<span class="pill p-Draft">Draft</span>' + (s === 'Hidden' ? '<span class="pill p-Hidden">Hidden</span>' : ''); return '<span class="pill p-' + (s === 'Offers open' ? 'Offers' : s) + '">' + esc(s) + '</span>'; }
 
@@ -603,8 +605,8 @@ function autoCut(id, url, p) {
 function shrink(file) { return Pic.prep(file, 1600); } // Dec 19: keeps see-through pictures see-through (pic.js)
 
 function offers() {
-  var h = '<h2>All offers (newest first)</h2><div class="card" style="overflow-x:auto"><table><tr><th>Sent</th><th>Kind</th><th>Items</th><th>Amount</th><th>Buyer</th><th>Status</th></tr>';
-  h += A.offers.map(function (o) { return '<tr><td>' + when(o.created) + (o.amountAt != o.created ? '<br><span class="small">raised ' + when(o.amountAt) + '</span>' : '') + '</td><td>' + esc(o.kind === 'grab' ? 'Grab It' : o.kind) + '</td><td>' + o.items.map(function (id) { var it = itemOf(id); return '#' + id + (it ? ' ' + esc(it.name) : ''); }).join('<br>') + '</td><td><b>$' + o.amount + '</b></td><td>' + contactLine(o.contact) + '</td><td>' + esc(o.status) + '</td></tr>'; }).join('');
+  var h = '<h2>All offers (newest first)</h2><div class="card" style="overflow-x:auto"><table><tr><th>Sent</th><th>Kind</th><th>Items</th><th>Amount</th><th>Buyer</th><th>Status</th><th></th></tr>';
+  h += A.offers.map(function (o) { return '<tr><td>' + when(o.created) + (o.amountAt != o.created ? '<br><span class="small">raised ' + when(o.amountAt) + '</span>' : '') + '</td><td>' + esc(o.kind === 'grab' ? 'Grab It' : o.kind) + '</td><td>' + o.items.map(function (id) { var it = itemOf(id); return '#' + id + (it ? ' ' + esc(it.name) : ''); }).join('<br>') + '</td><td><b>$' + o.amount + '</b></td><td>' + contactLine(o.contact) + '</td><td>' + esc(o.status) + '</td><td>' + (o.contact && (o.contact.phone || o.contact.email) ? '<button class="btn line" data-dmsg="' + esc(o.id) + '" title="Write this buyer a text or email">💬 Message</button>' : '') + '</td></tr>'; }).join('');
   return h + '</table></div>';
 }
 function people() {
@@ -643,8 +645,10 @@ document.addEventListener('click', function (e) {
   else if (d.grp) { openGrp[d.grp] = !openGrp[d.grp]; render(); }
   else if (d.accept) { if (confirm('Accept this offer? The item(s) go Pending for 24 hours.')) act(call('accept', { offerId: d.accept })); }
   else if (d.toback) { if (confirm('Release the current buyer and give it to this backup offer?')) act(call('release', { itemId: d.item, toOfferId: d.toback })); }
-  else if (d.decline) act(call('declineOne', { offerId: d.decline }));
-  else if (d.declineall) { if (confirm('Accept none? The item goes back to Available. You\'ll let the buyers know.')) act(call('declineAll', { itemId: d.declineall })); }
+  // Dec 20: after declining, a pop-up lets him message each buyer (Text, Email or Copy) with a ready-made note.
+  else if (d.decline) { var dO = offerOf(d.decline); call('declineOne', { offerId: d.decline }).then(function () { if (dO) DeclineMsg.open([dO]); return reload(); }).catch(function (e) { alertBox(e.message); }); }
+  else if (d.declineall) { if (confirm('Accept none? The item goes back to Available. Next you can message each buyer.')) { var dI = itemOf(d.declineall), dL = dI ? dI.offers.slice() : []; call('declineAll', { itemId: d.declineall }).then(function () { DeclineMsg.open(dL); return reload(); }).catch(function (e) { alertBox(e.message); }); } }
+  else if (d.dmsg) { var mO = offerOf(d.dmsg); if (mO) DeclineMsg.open([mO]); }
   else if (d.release) { if (confirm('Release this Pending? It goes back to Available (or reopens offers if backups exist).')) act(call('release', { itemId: d.release })); }
   else if (d.extend) { var v = $('ext_' + d.extend).value; if (!v) return alertBox('Pick the new date and time first.'); act(call('extendPending', { itemId: d.extend, until: new Date(v).getTime() })); }
   else if (d.sold) { var p = $('sp_' + d.sold).value; if (p === '') return alertBox('Enter the sold price first.'); act(call('markSold', { itemId: d.sold, price: p })); }
