@@ -101,7 +101,9 @@ var Phone = (function () {
     var s = document.createElement('section'); s.id = 'phoneView'; s.className = 'pv'; s.hidden = true;
     s.innerHTML =
       '<div class="pv-top"><button class="pv-out" data-pvout="1" title="Back to the front of the house">‹ 🏡 Front</button><a class="pv-mine pv-guide" href="guide.html" title="How to shop our sale on your phone">📖 Guide</a>' +
-      '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button></div>' +
+      '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button>' +
+      '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search the house and Facebook items" aria-label="Search everything for sale, in the house and on Facebook" enterkeyhint="search"></form></div>' +
+      '<div id="pvRes"></div>' +
       '<nav class="pv-chips" id="pvRooms" aria-label="Treasure chest"></nav>' +
       '<div class="pv-bulk" id="pvBulk"></div>' +
       '<div id="pvNew"></div>' +
@@ -111,8 +113,10 @@ var Phone = (function () {
       '<div class="pv-fb"><button class="btn navy" data-pvmsg="1">Message us</button><button class="btn line" data-pvshareall="1">📤 Share our sale</button></div></div>' +
       '<button class="pv-bubble" id="pvBubble" data-pvbundle="1" hidden aria-label="Open my bundle">🧺 <b>0</b></button>';
     document.querySelector('main').appendChild(s);
-    ['Rooms', 'Bulk', 'New', 'Filt', 'Bubble', 'Pick'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });
+    ['Rooms', 'Bulk', 'New', 'Filt', 'Bubble', 'Pick', 'Search', 'Res'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });
     el.Pick.textContent = SITE.PICKUP;
+    el.Search.addEventListener('input', function () { pQ = this.value.trim(); results(); });
+    document.getElementById('pvSearchF').onsubmit = function (e) { e.preventDefault(); el.Search.blur(); };
   }
   function draw() {
     if (!el.Rooms || !V) return;
@@ -129,6 +133,7 @@ var Phone = (function () {
     // New since the last visit (whole house, only on the "Everything" view)
     var fresh = prevVisit && !pRoom && !pQ ? V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && +i.created > prevVisit; }).sort(function (a, b) { return b.created - a.created; }).slice(0, 12) : [];
     el.New.innerHTML = fresh.length ? '<div class="pv-new"><h3>✨ New since your last visit</h3><div class="pv-strip">' + fresh.map(mini).join('') + '</div></div>' : '';
+    results();
     // Dec 19: the buyer's own things
     var nf = Object.keys(myFavs).filter(function (id) { return itemById(id); }).length, nb = Bundles.total();
     el.Filt.innerHTML = '<button data-pvfavs="1" title="See the items you saved with ♡">♥ My favorites <small>' + nf + '</small></button>' +
@@ -235,12 +240,27 @@ var Phone = (function () {
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { if (btn) btn.textContent = '✓ Link copied'; }).catch(function () { if (btn) btn.textContent = url; });
   }
 
+  /* ---------- search both lists (Dec 19): the House view Items list and the Facebook Items list ---------- */
+  function row(i, attr) {
+    return '<button class="brow pv-favrow" ' + attr + '="' + i.id + '" title="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
+      '<span><b>' + esc(i.name) + '</b><br>' + (i.lotOnly ? 'Whole lot only' : i.price ? dollars(i.price) : 'Make an offer') + ' · ' + esc(stLabel(i.status)) + '</span><span class="go">›</span></button>';
+  }
+  function results() {
+    if (!el.Res || !V) return;
+    var words = pQ.length >= 2 ? pQ.toLowerCase().split(/\s+/) : null;
+    if (!words) { el.Res.innerHTML = ''; return; }
+    var hits = V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && matches(i, words); });
+    var house = hits.filter(function (i) { return i.room !== 'FB'; }), fb = hits.filter(function (i) { return i.room === 'FB'; });
+    function part(t, L) { return '<h3>' + t + ' <small>(' + L.length + ')</small></h3>' + (L.length ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
+    el.Res.innerHTML = '<div class="pv-res"><div class="pv-reshd"><b>Results for “' + esc(pQ) + '”</b><button data-pvclear="1" title="Clear the search">✕ Clear</button></div>' +
+      part('🏠 House view Items list', house) + part('📘 Facebook Items list', fb) + '</div>';
+  }
+
   /* ---------- my favorites (Dec 19) ---------- */
   function favsDlg() {
     var L = Object.keys(myFavs).map(itemById).filter(Boolean);
     openDlg('My favorites', L.length ? '<div class="blist">' + L.map(function (i) {
-      return '<button class="brow pv-favrow" data-pvfavopen="' + i.id + '" title="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
-        '<span><b>' + esc(i.name) + '</b><br>' + (i.price ? dollars(i.price) : 'Make an offer') + ' · ' + esc(stLabel(i.status)) + '</span><span class="go">›</span></button>';
+      return row(i, 'data-pvfavopen');
     }).join('') + '</div>' : '<p style="margin:0">No favorites yet. Tap the ♡ on any item to save it here.</p>', '<button class="btn navy" data-close>Close</button>');
   }
 
@@ -249,6 +269,8 @@ var Phone = (function () {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
     if (d.pvfavs) favsDlg();
     else if (d.pvfavopen) { closeDlg(); showItem(d.pvfavopen); }
+    else if (d.pvhit) showItem(d.pvhit);
+    else if (d.pvclear) { pQ = ''; el.Search.value = ''; results(); }
     else if (d.pvchest) Rooms.openChest();
     else if (d.pvbulk) { bulkOpen = !bulkOpen; draw(); }
     else if (d.pvbulkgo) offerDlg([], 'bulk');
@@ -274,7 +296,7 @@ var Phone = (function () {
     // On a phone, "go to a room" (search results, deep links, "see it in the room") just picks that room's chip.
     window.goRoom = function (k) {
       if (!on()) return oGo(k);
-      Entrance.goIn(true); pRoom = k; pQ = '';
+      Entrance.goIn(true); pRoom = k;
       var f = Rooms.takeFocus(); draw(); window.scrollTo({ top: 0 });
       if (f) Rooms.openItem(f);
     };

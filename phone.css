@@ -135,3 +135,10 @@ body.pv-swon{overflow:hidden}
 .pv-favrow span:nth-child(2){flex:1;min-width:0}
 .pv-favrow .go{font-size:22px;color:var(--navy)}
 #pvFilt{flex-wrap:wrap;overflow:visible;gap:6px}#pvFilt button{padding:4px 10px}
+
+/* Dec 19: search results for both lists */
+.pv-res{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+.pv-reshd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+.pv-reshd button{min-height:40px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:999px;padding:4px 12px;font-weight:800}
+.pv-res h3{font-size:16px;margin:10px 0 2px}.pv-res h3 small{font-size:14px;color:var(--ink2)}
+.pv-none{margin:4px 0;color:var(--ink2);font-weight:600}
