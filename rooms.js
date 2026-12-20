@@ -32,7 +32,7 @@ var Rooms = (function () {
   function stCls(s) { return s === 'Offers open' ? 'Offers' : s; }
   function pill(s) { return '<span class="pill p-' + stCls(s) + '">' + esc(s === 'Offers open' ? 'Offers in' : s) + '</span>'; }
   function priceTxt(i) { return i.lotOnly ? 'Whole lot only' : (i.price ? dollars(i.price) + (i.qty > 1 ? ' each' : '') : 'Make an offer'); }
-  function thumb(i) { return i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
+  function thumb(i) { return i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
   function items() { return V ? V.items : []; }
   function boxes() { return items().filter(function (i) { return i.kind === 'box' && !i.noChest; }); } // only boxes kept in the treasure chest
   // Dec 19: the chest is only where you put it (any room). Not placed = not on any floor.
@@ -79,7 +79,7 @@ var Rooms = (function () {
     closePop();
     var i = itemById(id); if (!i || !anchor) return;
     popEl = document.createElement('div'); popEl.className = 'sf-pop';
-    popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="">' : '<img alt="">') +
+    popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="">' : '<img alt="">') +
       '<div class="in"><h4>' + esc(i.name) + '</h4><div><b>' + priceTxt(i) + '</b> ' + pill(i.status) + '</div>' +
       (i.size ? '<div style="font-size:14px;font-weight:600">📏 ' + esc(i.size) + '</div>' : '') +
       (i.favs >= 2 ? '<div style="color:var(--red);font-weight:700;font-size:14px">♥ ' + i.favs + ' people love this</div>' : '') +
@@ -121,8 +121,8 @@ var Rooms = (function () {
   function drawItem() {
     var i = cur, v = views(i), sold = i.status === 'Sold', pend = i.status === 'Pending', inB = bundle.indexOf(i.id) >= 0;
     var cv = v[vi];
-    var main = cv.u ? '<img src="' + esc(cv.u) + '" alt="' + esc(i.name + ', ' + cv.l) + '">' : '<div class="phc"><span style="font-size:34px">📷</span>Photo coming soon</div>';
-    var thumbs = v.length > 1 ? '<div class="thumbs">' + v.map(function (x, k) { return '<button class="th' + (k === vi ? ' on' : '') + '" data-vi="' + k + '">' + (x.u ? '<img src="' + esc(x.u) + '" alt="">' : '') + esc(x.l) + '</button>'; }).join('') + '</div>' : '';
+    var main = cv.u ? '<img src="' + esc(phSz(cv.u, 800)) + '" alt="' + esc(i.name + ', ' + cv.l) + '">' : '<div class="phc"><span style="font-size:34px">📷</span>Photo coming soon</div>';
+    var thumbs = v.length > 1 ? '<div class="thumbs">' + v.map(function (x, k) { return '<button class="th' + (k === vi ? ' on' : '') + '" data-vi="' + k + '">' + (x.u ? '<img src="' + esc(phSz(x.u, 400)) + '" alt="">' : '') + esc(x.l) + '</button>'; }).join('') + '</div>' : '';
     // Peek inside / lights on-off quick switches (rules 72, 74)
     var quick = v.map(function (x, k) { return /light|lit|door|open|inside/i.test(x.l) && k !== vi ? '<button data-vi="' + k + '">' + (/light|lit/i.test(x.l) ? '💡 ' : '🚪 ') + esc(x.l) + '</button>' : ''; }).join('');
     var nearby = '';
@@ -247,7 +247,7 @@ var Rooms = (function () {
     // full screen with Previous/Next, the price, and Grab It / offer / bundle / details for each.
     var pcs = lotPieces(b);
     // Dec 19: the box's own pictures (cover collage, value) stay on top; listed pieces (like the stand's highlights) show under them.
-    var boxPics = b.photos.length ? '<div class="strip boxpics">' + b.photos.map(function (p, k) { return '<button class="mini" data-zoom="' + esc(p) + '"><img src="' + esc(p) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
+    var boxPics = b.photos.length ? '<div class="strip boxpics">' + b.photos.map(function (p, k) { return '<button class="mini" data-zoom="' + esc(p) + '"><img src="' + esc(phSz(p, 400)) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
     var gal = boxPics + (pcs.length ? (b.photos.length ? '<h4 style="margin:10px 0 4px">Highlights from this collection</h4>' : '') + '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + (i.photos.length > 1 ? '📷 ' + i.photos.length + ' pictures · ' : '') + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' +
       (function () { var n = pcs.reduce(function (t, i) { return t + i.photos.length; }, 0); return n > pcs.length ? '<button class="btn navy" style="margin:6px 0" data-piece="' + pcs[0].id + '" data-lotof="' + b.id + '">📷 See all ' + n + ' pictures</button>' : ''; })() : '');
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +

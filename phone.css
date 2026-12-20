@@ -128,3 +128,10 @@ body.pv-swon{overflow:hidden}
 /* Dec 19: Guide link in the top row */
 .pv-guide{display:inline-flex;align-items:center;text-decoration:none}
 .pv-top{gap:6px}.pv-top .pv-out,.pv-top .pv-mine{padding:6px 9px;font-size:14px}.pv-top [data-pvqr]{margin-left:0}
+
+/* Dec 19: My favorites list on phones */
+.pv-favrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;font:inherit;color:var(--ink)}
+.pv-favrow img,.pv-favrow .pc-no{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+.pv-favrow span:nth-child(2){flex:1;min-width:0}
+.pv-favrow .go{font-size:22px;color:var(--navy)}
+#pvFilt{flex-wrap:wrap;overflow:visible;gap:6px}#pvFilt button{padding:4px 10px}

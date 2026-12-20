@@ -92,7 +92,7 @@ var Phone = (function () {
       (i.size ? '<small>📏 ' + esc(i.size) + '</small>' : '') + timer(i) + '</button></article>';
   }
   function mini(i) {
-    return '<button class="pv-mini" data-open="' + i.id + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
+    return '<button class="pv-mini" data-open="' + i.id + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
       '<b>' + esc(i.name) + '</b><span>' + (i.price ? dollars(i.price) : 'Make an offer') + '</span></button>';
   }
 
@@ -101,47 +101,39 @@ var Phone = (function () {
     var s = document.createElement('section'); s.id = 'phoneView'; s.className = 'pv'; s.hidden = true;
     s.innerHTML =
       '<div class="pv-top"><button class="pv-out" data-pvout="1" title="Back to the front of the house">‹ 🏡 Front</button><a class="pv-mine pv-guide" href="guide.html" title="How to shop our sale on your phone">📖 Guide</a>' +
-      '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search everything" aria-label="Search everything for sale" enterkeyhint="search"></form>' +
-      '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button><button class="pv-mine" data-pvmine="1">My offers</button></div>' +
-      '<nav class="pv-chips" id="pvRooms" aria-label="Rooms"></nav>' +
+      '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button></div>' +
+      '<nav class="pv-chips" id="pvRooms" aria-label="Treasure chest"></nav>' +
       '<div class="pv-bulk" id="pvBulk"></div>' +
       '<div id="pvNew"></div>' +
-      '<nav class="pv-chips sm" id="pvFilt" aria-label="Filters"></nav>' +
-      '<div class="pv-row2"><label class="pv-sort">Sort <select id="pvSort"><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option><option value="loved">Most loved</option></select></label>' +
-      '<button class="pv-size" data-pvsize="1">📏 Size</button></div>' +
-      '<div class="pv-sizebox" id="pvSizeBox" hidden><label>Largest side up to <input id="pvMax" type="number" min="1" inputmode="numeric"> inches</label><button data-pvsizeclear="1">Clear</button></div>' +
+      '<nav class="pv-chips sm" id="pvFilt" aria-label="My things"></nav>' +
       '<div class="pv-foot"><b>Pickup</b><span id="pvPick"></span>' +
       '<div class="pv-qr"><img src="qr.svg" alt="QR code that opens mustangmovingsale.github.io" width="132" height="132"><span><b>Our sale\'s QR code</b>Show this to a friend. They point their phone camera at it to open the sale.</span></div>' +
       '<div class="pv-fb"><button class="btn navy" data-pvmsg="1">Message us</button><button class="btn line" data-pvshareall="1">📤 Share our sale</button></div></div>' +
       '<button class="pv-bubble" id="pvBubble" data-pvbundle="1" hidden aria-label="Open my bundle">🧺 <b>0</b></button>';
     document.querySelector('main').appendChild(s);
-    ['Rooms', 'Bulk', 'New', 'Filt', 'Count', 'Grid', 'More', 'Bubble', 'SizeBox', 'Max', 'Sort', 'Search', 'Pick'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });
+    ['Rooms', 'Bulk', 'New', 'Filt', 'Bubble', 'Pick'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });
     el.Pick.textContent = SITE.PICKUP;
-    el.Search.addEventListener('input', function () { pQ = this.value.trim(); draw(); });
-    document.getElementById('pvSearchF').onsubmit = function (e) { e.preventDefault(); el.Search.blur(); };
-    el.Sort.onchange = function () { pSort = this.value; draw(); };
-    el.Max.addEventListener('input', function () { pMax = +this.value || 0; draw(); });
   }
   function draw() {
     if (!el.Rooms || !V) return;
     var show = on();
     document.getElementById('phoneView').hidden = !show;
     if (!show) return;
-    var counts = floorCounts(), all = 0; Object.keys(counts).forEach(function (k) { all += counts[k]; });
-    var FL = V.floors || Sale.FLOORS, bx = boxes();
-    el.Rooms.innerHTML = '<button data-pvroom="" class="' + (!pRoom && !pQ ? 'on' : '') + '">Everything <small>' + all + '</small></button>' +
-      FL.map(function (r) { return '<button data-pvroom="' + r[0] + '" class="' + (pRoom === r[0] && !pQ ? 'on' : '') + '">' + esc(r[1]) + ' <small>' + (counts[r[0]] || 0) + '</small></button>'; }).join('') +
-      (bx.length ? '<button data-pvchest="1" class="chest">🧰 Treasure chest <small>' + bx.length + '</small></button>' : '');
+    // Dec 19: search, room buttons, filters, Sort and Size removed (they had no list to act on); the chest stays.
+    var bx = boxes();
+    el.Rooms.innerHTML = bx.length ? '<button data-pvchest="1" class="chest" title="Open the treasure chest of boxed lots">🧰 Treasure chest <small>' + bx.length + '</small></button>' : '';
+    el.Rooms.hidden = !bx.length;
     el.Bulk.innerHTML = bulkOpen ?
       '<p><b>Want it all?</b> Make us one offer for everything we\'re selling, including items we haven\'t listed yet. Serious inquiries only.</p><div class="pv-fb"><button class="btn gold" data-pvbulkgo="1">Make a whole-house offer</button><button class="btn line" data-pvbulk="1">Close</button></div>' :
       '<button class="pv-bulkbar" data-pvbulk="1">💰 <b>Want it all?</b> Make us one offer <span>›</span></button>';
     // New since the last visit (whole house, only on the "Everything" view)
     var fresh = prevVisit && !pRoom && !pQ ? V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && +i.created > prevVisit; }).sort(function (a, b) { return b.created - a.created; }).slice(0, 12) : [];
     el.New.innerHTML = fresh.length ? '<div class="pv-new"><h3>✨ New since your last visit</h3><div class="pv-strip">' + fresh.map(mini).join('') + '</div></div>' : '';
-    var F = [['all', 'All'], ['avail', 'Available now'], ['price', 'Grab It'], ['offer', 'Taking offers'], ['new', 'New this week'], ['fav', '♥ Mine']];
-    el.Filt.innerHTML = F.map(function (f) { return '<button data-pvfilt="' + f[0] + '" class="' + (pFilt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('');
-    el.Filt.hidden = !!pQ;
-    document.querySelector('[data-pvsize]').classList.toggle('on', !!pMax);
+    // Dec 19: the buyer's own things
+    var nf = Object.keys(myFavs).filter(function (id) { return itemById(id); }).length, nb = Bundles.total();
+    el.Filt.innerHTML = '<button data-pvfavs="1" title="See the items you saved with ♡">♥ My favorites <small>' + nf + '</small></button>' +
+      '<button data-pvbundle="1" title="See your bundles and make an offer on any of them">🧺 My bundle' + (Bundles.list().length > 1 ? 's' : '') + ' <small>' + nb + '</small></button>' +
+      '<button data-pvmine="1" title="Look up your offers by phone or email">📋 My offers</button>';
     // Dec 19: the phone listings grid and Swipe to browse were removed (the House List View covers browsing)
     var bt = Bundles.total(); el.Bubble.hidden = !bt; el.Bubble.querySelector('b').textContent = bt; el.Bubble.setAttribute('aria-label', 'Open my bundles (' + bt + ' items)');
   }
@@ -243,11 +235,20 @@ var Phone = (function () {
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { if (btn) btn.textContent = '✓ Link copied'; }).catch(function () { if (btn) btn.textContent = url; });
   }
 
+  /* ---------- my favorites (Dec 19) ---------- */
+  function favsDlg() {
+    var L = Object.keys(myFavs).map(itemById).filter(Boolean);
+    openDlg('My favorites', L.length ? '<div class="blist">' + L.map(function (i) {
+      return '<button class="brow pv-favrow" data-pvfavopen="' + i.id + '" title="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
+        '<span><b>' + esc(i.name) + '</b><br>' + (i.price ? dollars(i.price) : 'Make an offer') + ' · ' + esc(stLabel(i.status)) + '</span><span class="go">›</span></button>';
+    }).join('') + '</div>' : '<p style="margin:0">No favorites yet. Tap the ♡ on any item to save it here.</p>', '<button class="btn navy" data-close>Close</button>');
+  }
+
   /* ---------- clicks ---------- */
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
-    if ('pvroom' in d) { pRoom = d.pvroom; pQ = ''; el.Search.value = ''; draw(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    else if (d.pvfilt) { pFilt = d.pvfilt; draw(); }
+    if (d.pvfavs) favsDlg();
+    else if (d.pvfavopen) { closeDlg(); showItem(d.pvfavopen); }
     else if (d.pvchest) Rooms.openChest();
     else if (d.pvbulk) { bulkOpen = !bulkOpen; draw(); }
     else if (d.pvbulkgo) offerDlg([], 'bulk');
@@ -256,9 +257,6 @@ var Phone = (function () {
     else if (d.pvbundle) bundleDlg();
     else if (d.pvmsg) msgDlg();
     else if (d.pvout) Entrance.goOut();
-    else if (d.pvsize) { el.SizeBox.hidden = !el.SizeBox.hidden; if (!el.SizeBox.hidden) el.Max.focus(); }
-    else if (d.pvsizeclear) { pMax = 0; el.Max.value = ''; el.SizeBox.hidden = true; draw(); }
-    else if (d.pvclear) { pQ = ''; el.Search.value = ''; draw(); }
     else if (d.pvboxq) Rooms.search(pQ);
     else if (d.pvswipe) openSwipe();
     else if (d.pvshare) share(d.pvshare);
@@ -276,7 +274,7 @@ var Phone = (function () {
     // On a phone, "go to a room" (search results, deep links, "see it in the room") just picks that room's chip.
     window.goRoom = function (k) {
       if (!on()) return oGo(k);
-      Entrance.goIn(true); pRoom = k; pQ = ''; if (el.Search) el.Search.value = '';
+      Entrance.goIn(true); pRoom = k; pQ = '';
       var f = Rooms.takeFocus(); draw(); window.scrollTo({ top: 0 });
       if (f) Rooms.openItem(f);
     };

@@ -16,7 +16,7 @@
     var i = g.lead, pic = i.photos[0], d = g.coll ? (i.story || '') : (i.boxNote || i.details || i.story || '');
     if (d.length > 220) d = d.slice(0, 220).replace(/\s+\S*$/, '') + '…';
     var pick = pw && cats.length ? '<label class="hpick">Category <select data-hcat="' + esc(g.key) + '">' + cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (catOf(g) === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' : '';
-    return '<article class="card"><a class="ph" href="' + esc(href(g)) + '" aria-label="See ' + esc(g.name) + '">' + (pic ? '<img src="' + esc(pic) + '" alt="' + esc(g.name) + '" loading="lazy">' : '<span class="no">📷</span>') +
+    return '<article class="card"><a class="ph" href="' + esc(href(g)) + '" aria-label="See ' + esc(g.name) + '">' + (pic ? '<img src="' + esc(phSz(pic, 400)) + '" alt="' + esc(g.name) + '" loading="lazy">' : '<span class="no">📷</span>') +
       (g.n > 1 || g.coll ? '<span class="cnt">' + (g.coll ? g.n : g.n) + ' pieces</span>' : '') + '</a>' +
       '<div class="bd"><h2>' + esc(g.name) + '</h2><div class="pr">' + esc(priceLine(g)) + '</div>' +
       (sub(g) ? '<div class="sub">' + esc(sub(g)) + '</div>' : '') + (d ? '<p class="ds">' + esc(d) + '</p>' : '') + pick +

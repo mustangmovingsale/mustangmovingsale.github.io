@@ -13,7 +13,7 @@
     var see = it ? itemHref(it.id) : a.url, st = it && it.status !== 'Available' ? it.status : '';
     var pr = it ? (it.price ? dollars(it.price) : 'Make an offer') : (a.price !== '' && a.price != null ? price(a.price) : '');
     return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
-      '<a class="ph" href="' + esc(see) + '" aria-label="See ' + esc(a.title) + '">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') +
+      '<a class="ph" href="' + esc(see) + '" aria-label="See ' + esc(a.title) + '">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') +
       (st ? '<span class="cnt">' + esc(st) + '</span>' : '') + '</a>' +
       '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (pr ? '<div class="pr">' + esc(pr) + '</div>' : '') +
       (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +

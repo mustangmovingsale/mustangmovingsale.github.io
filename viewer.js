@@ -30,12 +30,12 @@ var Viewer = (function () {
   function draw() {
     var v = list[k], img = dlg.querySelector('img');
     dlg.querySelector('.fsv-stage').classList.remove('zoom');
-    img.src = v.u; img.alt = title + ', ' + v.l;
+    img.src = phSz(v.u, 800); img.alt = title + ', ' + v.l;
     dlg.querySelector('.fsv-t').textContent = title + (list.length > 1 ? ' · ' + v.l + ' (' + (k + 1) + ' of ' + list.length + ')' : '');
     var inf = dlg.querySelector('.fsv-info'), ih = typeof v.info === 'function' ? v.info() : (v.info || '');
     inf.innerHTML = ih; inf.hidden = !ih;
     dlg.querySelectorAll('.fsv-nav').forEach(function (b) { b.hidden = list.length < 2; });
-    dlg.querySelector('.fsv-bar').innerHTML = list.length > 1 ? list.map(function (x, j) { return '<button data-fk="' + j + '" class="' + (j === k ? 'on' : '') + '"><img src="' + esc(x.t || x.u) + '" loading="lazy" alt=""><span>' + esc(x.l) + '</span></button>'; }).join('') : '';
+    dlg.querySelector('.fsv-bar').innerHTML = list.length > 1 ? list.map(function (x, j) { return '<button data-fk="' + j + '" class="' + (j === k ? 'on' : '') + '"><img src="' + esc(phSz(x.t || x.u, 400)) + '" loading="lazy" alt=""><span>' + esc(x.l) + '</span></button>'; }).join('') : '';
   }
   function open(photos, start, name) {
     list = photos.filter(function (x) { return x.u; }); if (!list.length) return;
