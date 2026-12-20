@@ -124,3 +124,7 @@ body.pv-swon{overflow:hidden}
 .pv-top{flex-wrap:wrap}
 .pv-top form{order:5;flex-basis:100%}
 .pv-top [data-pvqr]{margin-left:auto}
+
+/* Dec 19: Guide link in the top row */
+.pv-guide{display:inline-flex;align-items:center;text-decoration:none}
+.pv-top{gap:6px}.pv-top .pv-out,.pv-top .pv-mine{padding:6px 9px;font-size:14px}.pv-top [data-pvqr]{margin-left:0}

@@ -2,7 +2,7 @@
 var Entrance = (function () {
   var KEY = 'ms_inside';
   function isInside() { try { return sessionStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
-  function set(inside) { try { sessionStorage.setItem(KEY, inside ? '1' : '0'); } catch (e) {} document.body.classList.toggle('outside', !inside); }
+  function set(inside) { try { sessionStorage.setItem(KEY, inside ? '1' : '0'); } catch (e) {} document.body.classList.toggle('outside', !inside); if (window.Nav) Nav.inside(inside); }
   function goIn(instant) {
     var en = document.getElementById('entrance');
     if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('outside') === false) { set(true); return; }

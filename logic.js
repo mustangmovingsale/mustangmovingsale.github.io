@@ -104,7 +104,9 @@ var Sale = (function () {
     }
     return null;
   }
-  // Rule 19: name plus a phone number or email for every Grab It and offer.
+  // Rule 19 (Dec 19): ask for name, phone and email; only a phone number or email is required.
+  function who(c) { return c.name || c.phone || c.email || 'Someone'; }
+  function reach(c) { return c.bestTime ? ' Best time to reach them: ' + c.bestTime + '.' : ''; }
   function useContact(db, info, now, requireName) {
     info = info || {};
     var ph = normPhone(info.phone), em = normEmail(info.email);
@@ -113,9 +115,10 @@ var Sale = (function () {
     if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) err('Please check the email address.');
     var name = String(info.name || '').trim();
     if (requireName && !name) err('Please enter your name.');
+    var bt = String(info.bestTime || '').trim().slice(0, 100);
     var c = findContact(db, ph, em);
-    if (!c) { c = { id: uid(db, 'c'), name: name, phone: ph, email: em, created: now }; db.contacts.push(c); }
-    else { if (name) c.name = name; if (ph && !c.phone) c.phone = ph; if (em && !c.email) c.email = em; }
+    if (!c) { c = { id: uid(db, 'c'), name: name, phone: ph, email: em, bestTime: bt, created: now }; db.contacts.push(c); }
+    else { if (name) c.name = name; if (ph && !c.phone) c.phone = ph; if (em && !c.email) c.email = em; if (bt) c.bestTime = bt; }
     return c;
   }
 
@@ -149,11 +152,11 @@ var Sale = (function () {
     if (fam.length > 1) return grabMany(db, a, fam, now);
     if (it.status === 'Sold') err('Sorry, this item has sold.');
     if (it.status === 'Pending') err('This item is pending with another buyer. You can still make a backup offer.');
-    var c = useContact(db, a.contact, now, true);
+    var c = useContact(db, a.contact, now, false);
     var o = { id: uid(db, 'o'), items: it.id, kind: 'grab', amount: money(it.price), contactId: c.id, created: now, amountAt: now, status: 'accepted', note: String(a.note || '').slice(0, 500) };
     db.offers.push(o);
     setPending(db, it, o, now);
-    note(db, now, 'grab', c.name + ' tapped Grab It on ' + it.id + ' ' + it.name + ' at $' + o.amount + '. Pending until ' + fmt(it.pendingUntil) + '.', [it.id]);
+    note(db, now, 'grab', who(c) + ' tapped Grab It on ' + it.id + ' ' + it.name + ' at $' + o.amount + '. Pending until ' + fmt(it.pendingUntil) + '.' + reach(c), [it.id]);
     return { ok: true, offerId: o.id, pendingUntil: it.pendingUntil };
   }
 
@@ -161,11 +164,11 @@ var Sale = (function () {
     var m = fam[0], n = count(a.count), free = freeOf(db, fam);
     if (!free.length) err(fam.some(function (x) { return x.status === 'Pending'; }) ? 'All of these are pending with other buyers. You can still make a backup offer.' : 'Sorry, these have all sold.');
     if (n > free.length) err('Only ' + free.length + ' left. Please pick ' + free.length + ' or fewer.');
-    var c = useContact(db, a.contact, now, true), list = free.slice(0, n);
+    var c = useContact(db, a.contact, now, false), list = free.slice(0, n);
     var o = { id: uid(db, 'o'), items: list.map(function (x) { return x.id; }).join(','), kind: 'grab', count: n, amount: money(num(m.price) * n), contactId: c.id, created: now, amountAt: now, status: 'accepted', note: String(a.note || '').slice(0, 500) };
     db.offers.push(o);
     list.forEach(function (x) { setPending(db, x, o, now); });
-    note(db, now, 'grab', c.name + ' tapped Grab It on ' + n + ' of ' + m.id + ' ' + m.name + ' (' + o.items + ') at $' + m.price + ' each, $' + o.amount + ' in all. Pending until ' + fmt(now + DAY) + '.', ids(o.items));
+    note(db, now, 'grab', who(c) + ' tapped Grab It on ' + n + ' of ' + m.id + ' ' + m.name + ' (' + o.items + ') at $' + m.price + ' each, $' + o.amount + ' in all. Pending until ' + fmt(now + DAY) + '.' + reach(c), ids(o.items));
     return { ok: true, offerId: o.id, pendingUntil: now + DAY };
   }
 
@@ -192,7 +195,7 @@ var Sale = (function () {
     if (kind === 'single') { var fam = family(db, item(db, list[0])); if (fam.length > 1) { list = [fam[0].id]; n = count(a.count);
       var free = freeOf(db, fam).length, held = fam.filter(function (x) { return x.status === 'Pending'; }).length;
       if (n > free + held) err('There are only ' + (free + held) + ' left. Please ask for ' + (free + held) + ' or fewer.'); } }
-    var c = useContact(db, a.contact, now, true);
+    var c = useContact(db, a.contact, now, false);
     var o = { id: uid(db, 'o'), items: list.join(','), kind: kind, count: n > 1 ? n : '', amount: amount, contactId: c.id, created: now, amountAt: now, status: 'open', note: String(a.note || '').slice(0, 500) };
     db.offers.push(o);
     list.forEach(function (id) {
@@ -200,7 +203,7 @@ var Sale = (function () {
       if (it.status === 'Available') { it.status = 'Offers open'; it.windowEnds = now + DAY; } // rule 22
     });
     var what = kind === 'bulk' ? 'a BULK offer on everything for sale' : (kind === 'bundle' ? 'a bundle offer on ' + list.join(', ') : 'an offer on ' + (n > 1 ? n + ' of ' : '') + list[0] + ' ' + item(db, list[0]).name);
-    note(db, now, 'offer', c.name + ' made ' + what + ': $' + amount + '.', list);
+    note(db, now, 'offer', who(c) + ' made ' + what + ': $' + amount + '.' + reach(c), list);
     return { ok: true, offerId: o.id };
   }
 
@@ -212,7 +215,7 @@ var Sale = (function () {
     var amount = money(a.amount);
     if (!(amount > num(o.amount))) err('A new offer must be higher than your current $' + o.amount + '.');
     o.amount = amount; o.amountAt = now;
-    note(db, now, 'raise', c.name + ' raised their ' + o.kind + ' offer on ' + ids(o.items).join(', ') + ' to $' + amount + '.', ids(o.items));
+    note(db, now, 'raise', who(c) + ' raised their ' + o.kind + ' offer on ' + ids(o.items).join(', ') + ' to $' + amount + '.', ids(o.items));
     return { ok: true };
   }
 
@@ -241,13 +244,13 @@ var Sale = (function () {
         items: ids(o.items).map(function (id) { var it = item(db, id); return { id: id, name: it ? it.name : id, status: it ? it.status : '' }; }) };
     });
     var favs = db.favs.filter(function (f) { return f.contactId === c.id; }).map(function (f) { return f.itemId; });
-    return { name: c.name, offers: offers, favorites: favs };
+    return { name: c.name, contact: { name: c.name || '', phone: c.phone || '', email: c.email || '', bestTime: c.bestTime || '' }, offers: offers, favorites: favs };
   }
 
   function message(db, a, now) {
     var text = String(a.text || '').trim().slice(0, 2000); if (!text) err('Please write a message.');
-    var c = useContact(db, a.contact, now, true);
-    note(db, now, 'message', 'Message from ' + c.name + ': ' + text, []);
+    var c = useContact(db, a.contact, now, false);
+    note(db, now, 'message', 'Message from ' + who(c) + ': ' + text + reach(c), []);
     return { ok: true };
   }
 
@@ -471,7 +474,7 @@ var Sale = (function () {
     list.forEach(function (id) { setPending(db, item(db, id), o, now); });
     if (fam.length > 1) refresh(db, fam[0], now);
     var c = contact(db, o.contactId);
-    note(db, now, 'accepted', 'You accepted ' + c.name + "'s " + o.kind + ' offer of $' + o.amount + ' on ' + list.join(', ') + '. Pending until ' + fmt(now + DAY) + '.', list);
+    note(db, now, 'accepted', 'You accepted ' + who(c) + "'s " + o.kind + ' offer of $' + o.amount + ' on ' + list.join(', ') + '. Pending until ' + fmt(now + DAY) + '.', list);
     return { ok: true };
   }
 
@@ -600,7 +603,7 @@ var Sale = (function () {
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
     return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
-  function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email } : null; }
+  function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email, bestTime: c.bestTime || '' } : null; }
   function offerOut(db, o) {
     return { id: o.id, kind: o.kind, amount: o.amount, status: o.status, created: o.created, amountAt: o.amountAt, note: o.note || '',
       items: ids(o.items), count: num(o.count) || 1, contact: contactOut(contact(db, o.contactId)) };
@@ -622,3 +625,8 @@ var Sale = (function () {
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };
 })();
 if (typeof module !== 'undefined') module.exports = Sale;
+// Dec 19: buyers' optional "best time to contact" gets its own column in the Buyers sheet (Google script only).
+if (typeof TABLES !== 'undefined' && TABLES.Buyers && TABLES.Buyers.indexOf('bestTime') < 0) TABLES.Buyers.push('bestTime');
+function buyersSetup() { // run once from the script editor: adds the bestTime header to the Buyers sheet
+  var sh = book().getSheetByName('Buyers'); sh.getRange(1, 1, 1, TABLES.Buyers.length).setValues([TABLES.Buyers]).setFontWeight('bold');
+}

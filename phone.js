@@ -100,7 +100,7 @@ var Phone = (function () {
   function build() {
     var s = document.createElement('section'); s.id = 'phoneView'; s.className = 'pv'; s.hidden = true;
     s.innerHTML =
-      '<div class="pv-top"><button class="pv-out" data-pvout="1" aria-label="Back to the front of the house">‹ 🏡</button>' +
+      '<div class="pv-top"><button class="pv-out" data-pvout="1" title="Back to the front of the house">‹ 🏡 Front</button><a class="pv-mine pv-guide" href="guide.html" title="How to shop our sale on your phone">📖 Guide</a>' +
       '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search everything" aria-label="Search everything for sale" enterkeyhint="search"></form>' +
       '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button><button class="pv-mine" data-pvmine="1">My offers</button></div>' +
       '<nav class="pv-chips" id="pvRooms" aria-label="Rooms"></nav>' +
@@ -143,7 +143,7 @@ var Phone = (function () {
     el.Filt.hidden = !!pQ;
     document.querySelector('[data-pvsize]').classList.toggle('on', !!pMax);
     // Dec 19: the phone listings grid and Swipe to browse were removed (the House List View covers browsing)
-    el.Bubble.hidden = !bundle.length; el.Bubble.querySelector('b').textContent = bundle.length;
+    var bt = Bundles.total(); el.Bubble.hidden = !bt; el.Bubble.querySelector('b').textContent = bt; el.Bubble.setAttribute('aria-label', 'Open my bundles (' + bt + ' items)');
   }
 
   /* ---------- swipe to browse ---------- */

@@ -251,7 +251,7 @@ if (PW) { $('login').hidden = true; $('signingIn').hidden = false; $('pw').value
 function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); }); }
 setInterval(function () { if (A) reload(); }, 60000);
 
-function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no name)') + '</b> ' + (c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(fmtPhone(c.phone)) + '</a> ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''); }
+function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no name)') + '</b> ' + (c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(fmtPhone(c.phone)) + '</a> ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.bestTime ? ' <span class="small">· Best time: ' + esc(c.bestTime) + '</span>' : ''); }
 function fmtPhone(p) { p = String(p); return p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p; }
 function when(t) { if (!t) return ''; var f = Sale.fmt(t), sec = ('0' + new Date(Number(t)).getSeconds()).slice(-2); return f.replace(/ (AM|PM)$/, ':' + sec + ' $1'); }
 function itemOf(id) { for (var i = 0; i < A.items.length; i++) if (A.items[i].id === id) return A.items[i]; return null; }
@@ -579,8 +579,8 @@ function offers() {
   return h + '</table></div>';
 }
 function people() {
-  var h = '<h2>Buyers</h2><div class="card" style="overflow-x:auto"><table><tr><th>Name</th><th>Phone</th><th>Email</th><th>Offers</th></tr>';
-  h += A.contacts.map(function (c) { var n = A.offers.filter(function (o) { return o.contact && o.contact.id === c.id; }); return '<tr><td>' + esc(c.name) + '</td><td>' + (c.phone ? '<a href="tel:' + c.phone + '">' + fmtPhone(c.phone) + '</a>' : '') + '</td><td>' + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + '</td><td>' + n.map(function (o) { return '$' + o.amount + ' ' + o.items.join(',') + ' (' + o.status + ')'; }).join('<br>') + '</td></tr>'; }).join('');
+  var h = '<h2>Buyers</h2><div class="card" style="overflow-x:auto"><table><tr><th>Name</th><th>Phone</th><th>Email</th><th>Best time</th><th>Offers</th></tr>';
+  h += A.contacts.map(function (c) { var n = A.offers.filter(function (o) { return o.contact && o.contact.id === c.id; }); return '<tr><td>' + esc(c.name) + '</td><td>' + (c.phone ? '<a href="tel:' + c.phone + '">' + fmtPhone(c.phone) + '</a>' : '') + '</td><td>' + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + '</td><td>' + esc(c.bestTime || '') + '</td><td>' + n.map(function (o) { return '$' + o.amount + ' ' + o.items.join(',') + ' (' + o.status + ')'; }).join('<br>') + '</td></tr>'; }).join('');
   return h + '</table></div>';
 }
 function totals() {

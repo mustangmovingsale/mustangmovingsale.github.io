@@ -155,7 +155,7 @@ var Rooms = (function () {
       '<div class="acts">' + (sold ? '<div class="ok">This one has found a new home.</div>' : i.lotOnly ? '' :
         (i.price && !pend ? '<button class="btn navy" data-grab="' + i.id + '">Grab It at ' + dollars(i.price) + '</button>' : '') +
         '<button class="btn gold" data-offer="' + i.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer') + '</button>' +
-        '<button class="btn ' + (inB ? 'green' : 'line') + '" data-bundle="' + i.id + '">' + (inB ? 'In bundle ✓' : 'Add to bundle') + '</button>') +
+        '<button class="btn ' + (inB ? 'green' : 'line') + '" data-bundle="' + i.id + '">' + (inB ? Bundles.inLabel() : Bundles.addLabel(1)) + '</button>') +
       '<button class="btn line" style="color:var(--red);border-color:var(--red)" data-fav="' + i.id + '">' + (myFavs[i.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>' +
       (i.host ? '<button class="btn line" data-at="' + i.id + '">' + (unit ? 'See it on the shelves' : 'See it in the room') + '</button>' : '') + '</div>' +
       nearby + col + '</div>';
@@ -222,7 +222,7 @@ var Rooms = (function () {
       else {
         if (it.price && !pend) h += '<button class="btn navy" data-grab="' + it.id + '">Grab It at ' + dollars(it.price) + '</button>';
         h += '<button class="btn gold" data-offer="' + it.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer') + '</button>';
-        h += '<button class="btn line" data-stay="1" data-bundle="' + it.id + '">' + (inB ? '✓ In my bundle (tap to remove)' : '+ Add to bundle') + '</button>';
+        h += '<button class="btn line" data-stay="1" data-bundle="' + it.id + '">' + (inB ? Bundles.inLabel() + ' (tap to remove)' : Bundles.addLabel(1)) + '</button>';
       }
       h += '<button class="btn line" data-stay="1" data-fav="' + it.id + '">' + (myFavs[it.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>';
       h += '<button class="btn line" data-item="' + it.id + '">See all details</button>';
