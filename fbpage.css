@@ -68,3 +68,11 @@ a{color:var(--navy)}
 .hpick{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--ink);background:#FFF6E3;border-radius:10px;padding:6px 8px}
 .hpick select{flex:1;min-width:0;font:600 14px Inter,system-ui,sans-serif;color:var(--ink);padding:5px 6px;border:1.5px solid #C9B99A;border-radius:8px;background:#fff}
 @media (max-width:640px){.xlink{font-size:14px;padding:6px 12px;margin-bottom:10px}.card .sub{font-size:13px}.hpick{flex-wrap:wrap}.hpick select{flex-basis:100%}}
+/* Favorites and bundle on the House List View (Dec 19, 2026) */
+.mybundle{margin-left:auto;background:var(--gold);color:#4A2E05;font-weight:800;text-decoration:none;border-radius:999px;padding:8px 16px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.mybundle:hover{background:#EDB85C}
+.acts{display:flex;gap:8px;align-items:stretch}
+.acts button{font:800 14px Inter,system-ui,sans-serif;border-radius:10px;padding:8px 10px;min-height:42px;cursor:pointer}
+.acts .heart{background:#fff;color:#B23A2E;border:2px solid #B23A2E;white-space:nowrap}.acts .heart.on{background:#FCE3DF}
+.acts .bnd{flex:1;background:#fff;color:var(--navy);border:2px solid var(--navy)}.acts .bnd.on{background:#E6EFE3;color:#1F5B2E;border-color:#4E7350}
+@media (max-width:640px){.fbtop .brand span{display:none}.mybundle{padding:6px 11px;font-size:14px}.acts{flex-wrap:wrap}.acts .bnd{flex-basis:100%}.acts .heart{flex:1}}
