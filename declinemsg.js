@@ -18,14 +18,16 @@ var DeclineMsg = (function () {
     return hi + 'We\'ve decided to pass on it, but we really appreciate you looking. You\'re welcome to make a new offer anytime at ' + SITE_ADDR + '.';
   }
   function draw() {
-    var o = cur, c = o.contact || {}, left = queue.length;
+    var o = cur, c = o.contact || {}, left = queue.length, fix = c.email && window.EmailFix ? EmailFix.suggest(c.email) : null;
     box.innerHTML = '<div class="card dm"><h2 style="margin:0 0 4px">💬 Let ' + esc(c.name || 'the buyer') + ' know</h2>' +
       '<div class="small" style="margin-bottom:8px">' + [c.phone ? '📞 ' + esc(fmtPhone(c.phone)) : '', c.email ? '✉️ ' + esc(c.email) : '', c.bestTime ? '🕑 Best time: ' + esc(c.bestTime) : ''].filter(Boolean).join(' · ') + '</div>' +
+      (fix ? '<div style="margin-bottom:8px;padding:6px 10px;border-radius:10px;background:#FFF4DA;border:2px solid #E3A946;color:#1B3A6B;font-weight:700">⚠️ ' + esc(c.email) + ' looks mistyped. Did they mean <b>' + esc(fix) + '</b>?</div>' : '') +
       '<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:8px">Counteroffer (optional) $<input id="dmCounter" type="number" min="0" style="width:120px" placeholder="none"></label>' +
       '<label>Message (change anything you like)<textarea id="dmText" rows="6" style="width:100%;font:inherit;font-size:16px">' + esc(text(o, '')) + '</textarea></label>' +
       '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">' +
       (c.phone ? '<button class="btn navy" data-dm="sms">📱 Text it</button>' : '') +
-      (c.email ? '<button class="btn navy" data-dm="mail">✉️ Email it</button>' : '') +
+      (c.email ? '<button class="btn navy" data-dm="mail">✉️ Email it' + (fix ? ' (as typed)' : '') + '</button>' : '') +
+      (fix ? '<button class="btn navy" data-dm="mailfix">✉️ Email ' + esc(fix) + '</button>' : '') +
       '<button class="btn gold" data-dm="copy">📋 Copy message</button>' +
       '<button class="btn line" data-dm="next" style="margin-left:auto">' + (left ? 'Next buyer (' + left + ' more) ›' : 'Done') + '</button></div>' +
       '<div class="small" id="dmNote" style="margin-top:6px;min-height:1.2em"></div></div>';
@@ -68,7 +70,7 @@ var DeclineMsg = (function () {
           }
         }
         // Dec 20: opens Gmail's compose page in a new tab (mailto: stalled with no mail app set up on Windows).
-        else if (k === 'mail') { copy(msg); window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.email) + '&su=' + encodeURIComponent('Your offer at our moving sale') + '&body=' + encodeURIComponent(msg), '_blank', 'noopener'); note('Gmail opened in a new tab with the message filled in; just press Send there. (The message is also copied.)'); }
+        else if (k === 'mail' || k === 'mailfix') { copy(msg); window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(k === 'mailfix' ? EmailFix.suggest(c.email) : c.email) + '&su=' + encodeURIComponent('Your offer at our moving sale') + '&body=' + encodeURIComponent(msg), '_blank', 'noopener'); note('Gmail opened in a new tab with the message filled in; just press Send there. (The message is also copied.)'); }
         else if (k === 'copy') copy(msg).then(function (ok) { note(ok ? '✓ Copied. Paste it into a text, email or Facebook message.' : 'Could not copy. Select the message and press Ctrl+C.'); });
         else if (k === 'next') next();
       });
