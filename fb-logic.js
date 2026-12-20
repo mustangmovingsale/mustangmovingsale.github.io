@@ -43,8 +43,13 @@
       }
       r.lastSeen = now;
       if (r.live !== 'y') { r.live = 'y'; r.goneAt = ''; out.back++; }
-      if (title && title !== r.title) { r.title = title; out.changed++; }
-      if (price && price !== String(r.price)) { r.price = price; out.changed++; }
+      // Only real changes count: the sheet keeps "$20" as 20, and the seller page shortens titles, so compare
+      // prices by amount and take a new title only from the ad's own page.
+      var pn = function (v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : (/free/i.test(String(v)) ? 0 : null); };
+      var changed = false;
+      if (d.title && cut(d.title, 200) !== String(r.title)) { r.title = cut(d.title, 200); changed = true; }
+      if (price && pn(price) !== null && pn(price) !== pn(r.price)) { r.price = price; changed = true; }
+      if (changed) out.changed++;
       if (d.desc && !r.desc) r.desc = cut(d.desc, 4000);
       if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
