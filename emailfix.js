@@ -31,6 +31,10 @@ var EmailFix = (function () {
     if (DOMAINS.indexOf(dom) >= 0) return e === user + '@' + dom ? null : user + '@' + dom;
     var full = best(dom, DOMAINS, dom.length > 9 ? 2 : 1);
     if (!full && dom.indexOf('.') < 0) full = best(dom, DOMAINS.map(function (d) { return d.split('.')[0]; }), 2) ? best(dom, DOMAINS.map(function (d) { return d.split('.')[0]; }), 2) + '.com' : null;
+    if (!full) { // Dec 20: two wrong letters in a well-known name with the right ending (tagoo.com → yahoo.com)
+      var dd = dom.lastIndexOf('.'), nm = dom.slice(0, dd), tl = dom.slice(dd + 1);
+      if (dd > 0 && nm.length >= 5) { var same = DOMAINS.filter(function (d) { return d.slice(d.indexOf('.') + 1) === tl && d.split('.')[0].length >= 5; }); var hit = best(nm, same.map(function (d) { return d.split('.')[0]; }), 2); if (hit) full = hit + '.' + tl; }
+    }
     if (full) return user + '@' + full;
     var dot = dom.lastIndexOf('.');
     if (dot > 0) { var tld = dom.slice(dot + 1); if (TLDS.indexOf(tld) < 0) { var t = best(tld, TLDS, 1); if (t) return user + '@' + dom.slice(0, dot + 1) + t; } }
