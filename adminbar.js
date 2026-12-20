@@ -156,7 +156,7 @@ var AdminBar = (function () {
       offers: t.offersOpen != null ? t.offersOpen : (A.items || []).filter(function (i) { return i.status === 'Offers open'; }).length,
       pending: t.pendingCount != null ? t.pendingCount : (A.items || []).filter(function (i) { return i.status === 'Pending'; }).length,
       requests: (A.requests || []).filter(function (r) { return r.status === 'New'; }).length,
-      drafts: t.drafts != null ? t.drafts : (A.items || []).filter(function (i) { return i.draft; }).length
+      drafts: A.items ? A.items.filter(function (i) { return i.draft && !i.copyOf; }).length : t.drafts // Dec 20: extra copies (like 100 coins) count once
     };
   }
   function refreshCounts() {
