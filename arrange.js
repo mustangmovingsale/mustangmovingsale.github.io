@@ -27,7 +27,9 @@ var Arr = (function () {
     return L.sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
   }
   function tray() {
-    var L = A.items.filter(function (i) { return inFloor(i) && !i.host && !i.copyOf && i.kind !== 'box' && i.status !== 'Hidden' && (!unit || !i.shelf); });
+    // Dec 20: a piece sold only with its set doesn't need its own spot once the whole set stands on a floor.
+    var setUp = function (i) { var s = i.lotOnly && i.lot && itemOf(i.lot); return !!(s && s.host); };
+    var L = A.items.filter(function (i) { return inFloor(i) && !i.host && !i.copyOf && i.kind !== 'box' && i.status !== 'Hidden' && (!unit || !i.shelf) && !setUp(i); });
     if (!unit && chestHere() && !(A.chestPos && A.chestPos.host)) L.unshift(chestItem());
     return L;
   }
