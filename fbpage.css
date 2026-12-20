@@ -77,3 +77,6 @@ a{color:var(--navy)}
 .acts .bnd{flex:1;background:#fff;color:var(--navy);border:2px solid var(--navy)}.acts .bnd.on{background:#E6EFE3;color:#1F5B2E;border-color:#4E7350}
 @media (max-width:640px){.fbtop .brand span{display:none}.mybundle{padding:6px 11px;font-size:14px}.acts{flex-wrap:wrap}.acts .bnd{flex-basis:100%}.acts .heart{flex:1}}
 .card .fblnk{align-self:center;font-weight:700;font-size:14px;color:#1877F2;text-decoration:none;padding:2px 0}.card .fblnk:hover{text-decoration:underline}
+
+/* Dec 19: Help ? in the header's top-right corner (opens the guide) */
+.helpq{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--navy);color:var(--navy);background:#fff;font:800 19px/32px Inter,system-ui,sans-serif;text-align:center;text-decoration:none;align-self:flex-start}.helpq:hover{background:#EEF3FA}
