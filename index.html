@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.20-0510">
+<meta name="site-version" content="2026.12.20-0520">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -239,9 +239,9 @@ textarea{min-height:80px}
 <div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
-<script src="logic.js?v=7"></script>
+<script src="logic.js?v=8"></script>
 <script src="fb-logic.js?v=12"></script>
-<script src="api.js?v=7"></script>
+<script src="api.js?v=8"></script>
 <script src="floor.js?v=8"></script>
 <script src="decor/decor-data.js?v=3"></script>
 <script src="decor.js?v=4"></script>
@@ -249,7 +249,7 @@ textarea{min-height:80px}
 <script src="picsize.js?v=1"></script>
 <script src="viewer.js?v=6"></script>
 <script src="bundles.js?v=2"></script>
-<script src="rooms.js?v=22"></script>
+<script src="rooms.js?v=23"></script>
 <script src="requests.js?v=1"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="nav.js?v=2"></script>
@@ -257,6 +257,7 @@ textarea{min-height:80px}
 <script src="entrance.js?v=7"></script>
 <script src="adminbar.js?v=7"></script>
 <script src="alert.js?v=1"></script>
+<script src="visits.js?v=1"></script>
 <script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
 var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=6', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
 try { if (localStorage.getItem('ms_pw')) AdminTools.load(); } catch (e) {}</script>
@@ -583,7 +584,7 @@ Entrance.init(); Trail.init(); document.body.classList.add('has-trail');
 AdminBar.init();
 load(); setInterval(load, 120000);
 </script>
-<script src="phone.js?v=9"></script>
+<script src="phone.js?v=10"></script>
 <script src="counts.js?v=2"></script>
 <script src="version.js?v=6"></script>
 <script src="fblink.js?v=11"></script>

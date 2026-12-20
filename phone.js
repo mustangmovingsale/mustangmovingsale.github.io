@@ -116,6 +116,7 @@ var Phone = (function () {
     ['Rooms', 'Bulk', 'New', 'Filt', 'Bubble', 'Pick', 'Search', 'Res'].forEach(function (k) { el[k] = document.getElementById('pv' + k); });
     el.Pick.textContent = SITE.PICKUP;
     el.Search.addEventListener('input', function () { pQ = this.value.trim(); results(); });
+    el.Search.addEventListener('change', function () { if (window.Visits && this.value.trim().length >= 2) Visits.search(this.value); });
     document.getElementById('pvSearchF').onsubmit = function (e) { e.preventDefault(); el.Search.blur(); };
   }
   function draw() {

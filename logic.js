@@ -96,13 +96,21 @@ var Sale = (function () {
 
   function normPhone(p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d; }
   function normEmail(e) { return String(e || '').trim().toLowerCase(); }
+  // Who's who (Dec 20): a person can have extra phones/emails (from merges); merged records point to the one kept.
+  function listOf(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
   function findContact(db, phone, email) {
     var ph = normPhone(phone), em = normEmail(email);
     for (var i = 0; i < db.contacts.length; i++) {
-      var c = db.contacts[i];
-      if ((ph && normPhone(c.phone) === ph) || (em && normEmail(c.email) === em)) return c;
+      var c = db.contacts[i]; if (c.merged) continue;
+      var phs = [c.phone].concat(listOf(c.phones)).map(normPhone), ems = [c.email].concat(listOf(c.emails)).map(normEmail);
+      if ((ph && phs.indexOf(ph) >= 0) || (em && ems.indexOf(em) >= 0)) return c;
     }
     return null;
+  }
+  // The device a buyer used (Visits tracking ties a device's visits to that person).
+  function addDevice(c, dev) {
+    dev = String(dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 40); if (!dev) return;
+    var L = listOf(c.devices); if (L.indexOf(dev) < 0) { L.push(dev); c.devices = L.slice(-20).join(','); }
   }
   // Rule 19 (Dec 19): ask for name, phone and email; only a phone number or email is required.
   function who(c) { return c.name || c.phone || c.email || 'Someone'; }
@@ -118,7 +126,13 @@ var Sale = (function () {
     var bt = String(info.bestTime || '').trim().slice(0, 100);
     var c = findContact(db, ph, em);
     if (!c) { c = { id: uid(db, 'c'), name: name, phone: ph, email: em, bestTime: bt, created: now }; db.contacts.push(c); }
-    else { if (name) c.name = name; if (ph && !c.phone) c.phone = ph; if (em && !c.email) c.email = em; if (bt) c.bestTime = bt; }
+    else {
+      if (name) c.name = name; if (bt) c.bestTime = bt;
+      // a new phone or email for someone we know: keep it as an extra one (Who's who)
+      if (ph) { if (!c.phone) c.phone = ph; else if ([c.phone].concat(listOf(c.phones)).map(normPhone).indexOf(ph) < 0) c.phones = listOf(c.phones).concat([ph]).join(','); }
+      if (em) { if (!c.email) c.email = em; else if ([c.email].concat(listOf(c.emails)).map(normEmail).indexOf(em) < 0) c.emails = listOf(c.emails).concat([em]).join(','); }
+    }
+    addDevice(c, info.device);
     return c;
   }
 
@@ -660,9 +674,38 @@ var Sale = (function () {
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
     });
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
-    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
+    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.filter(function (c) { return !c.merged; }).map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
-  function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email, bestTime: c.bestTime || '' } : null; }
+  // Admin lists show your own name for a person first (Who's who), then the name they typed.
+  function contactOut(c) {
+    if (!c) return null;
+    return { id: c.id, name: c.alias ? c.alias + (c.name && c.name !== c.alias ? ' (' + c.name + ')' : '') : c.name, typed: c.name || '', alias: c.alias || '', note: c.note || '',
+      phone: c.phone, email: c.email, phones: listOf(c.phones), emails: listOf(c.emails), devices: listOf(c.devices), bestTime: c.bestTime || '', created: num(c.created) };
+  }
+  // Who's who: your own name and note for a person (only you see them).
+  function whoEdit(db, a) {
+    var c = contact(db, a.id); if (!c) err('Person not found.');
+    if (a.alias !== undefined) c.alias = String(a.alias || '').trim().slice(0, 80);
+    if (a.note !== undefined) c.note = String(a.note || '').slice(0, 1000);
+    return { ok: true };
+  }
+  // Who's who: two records turn out to be the same person. Everything of "from" moves to "keep".
+  function whoMerge(db, a) {
+    var k = contact(db, a.keep), f = contact(db, a.from);
+    if (!k || !f || k === f) err('Pick two different people.');
+    if (k.merged || f.merged) err('One of them was already merged.');
+    db.offers.forEach(function (o) { if (o.contactId === f.id) o.contactId = k.id; });
+    db.favs.forEach(function (x) { if (x.contactId === f.id) x.contactId = k.id; });
+    reqs(db).forEach(function (r) { if (r.contactId === f.id) r.contactId = k.id; });
+    var phs = [k.phone].concat(listOf(k.phones)).map(normPhone), ems = [k.email].concat(listOf(k.emails)).map(normEmail);
+    [f.phone].concat(listOf(f.phones)).forEach(function (p) { p = normPhone(p); if (p && phs.indexOf(p) < 0) { if (!k.phone) k.phone = p; else k.phones = listOf(k.phones).concat([p]).join(','); phs.push(p); } });
+    [f.email].concat(listOf(f.emails)).forEach(function (e) { e = normEmail(e); if (e && ems.indexOf(e) < 0) { if (!k.email) k.email = e; else k.emails = listOf(k.emails).concat([e]).join(','); ems.push(e); } });
+    listOf(f.devices).forEach(function (d) { addDevice(k, d); });
+    if (!k.name && f.name) k.name = f.name; if (!k.bestTime && f.bestTime) k.bestTime = f.bestTime;
+    if (f.alias && !k.alias) k.alias = f.alias; if (f.note) k.note = (k.note ? k.note + '\n' : '') + f.note;
+    f.merged = k.id;
+    return { ok: true };
+  }
   function offerOut(db, o) {
     return { id: o.id, kind: o.kind, amount: o.amount, status: o.status, created: o.created, amountAt: o.amountAt, note: o.note || '',
       items: ids(o.items), count: num(o.count) || 1, contact: contactOut(contact(db, o.contactId)) };
@@ -679,7 +722,7 @@ var Sale = (function () {
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
     addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty,
-    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack };
+    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack, whoEdit: whoEdit, whoMerge: whoMerge };
 
   return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };

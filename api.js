@@ -109,6 +109,8 @@ var Api = (function () {
     return p;
   }
   function rawCall(action, args, pass) {
+    // Who's who (Dec 20): whatever a buyer sends carries this device, so the device's visits join their name.
+    if (args && args.contact && typeof args.contact === 'object') { try { args.contact.device = deviceId(); } catch (e) {} }
     if (demo) {
       return new Promise(function (res, rej) {
         setTimeout(function () {
@@ -117,6 +119,9 @@ var Api = (function () {
             Sale.sweep(db, now);
             if (action === 'view') out = Sale.publicView(db, now);
             else if (action === 'admin') out = Sale.adminView(db, now);
+            else if (action === 'visit') { var VL = []; try { VL = JSON.parse(localStorage.getItem('ms_demo_vis') || '[]'); } catch (e) {} var vv = args || {}; VL = VL.filter(function (x) { return x.id !== vv.id; }); VL.push(vv); localStorage.setItem('ms_demo_vis', JSON.stringify(VL.slice(-300))); out = { ok: true }; }
+            else if (action === 'usage') { var VS = []; try { VS = JSON.parse(localStorage.getItem('ms_demo_vis') || '[]'); } catch (e) {} var own = {}, nm = {}; db.contacts.forEach(function (c) { if (!c.merged) String(c.devices || '').split(',').filter(String).forEach(function (d) { own[d] = c.id; }); }); db.items.forEach(function (i) { nm[i.id] = i.name; });
+              out = { ok: true, days: (args || {}).days || 30, monthly: [], owner: own, itemNames: nm, visits: VS.map(function (x) { return [x.st, x.en, x.dev, (x.dv === 'phone' ? 'phone' : 'computer') + (x.os ? ' · ' + x.os : ''), x.lang || 'en', x.pg || '', x.sec || {}, x.act || {}, x.tm || {}, x.it || {}, x.itm || {}, x.q || []]; }) }; }
             else if (action === 'seen') { db.log.forEach(function (n) { n.seen = true; }); out = { ok: true }; }
             else if (action === 'upload') out = { ok: true, urls: (args.images || []).map(function (im) { return im.data; }) };
             else if (action === 'uploadList') out = { ok: true, url: 'data:text/csv;charset=utf-8,' + encodeURIComponent(args.text || '') };

@@ -1,0 +1,222 @@
+/* Admin "📇 Who's who" tab (Dec 20, 2026), modeled on the Mazatlán Dashboard's Who's who and 📊 Usage panel.
+   Two views in one tab:
+   - 📇 Who's who: one card per person who sent anything (Grab It, offer, favorite with contact, request,
+     message). All their phones, emails and devices, what they did and when they last visited. ✏️ gives them
+     your own name and a private note (admin lists then show your name first). "Same person as…" merges two
+     cards when someone reached out different ways.
+   - 📊 Visits: what people do on the site, how often and how long (Today / 7 / 30 / 90 days), with charts,
+     places used, items looked at, searches, and each person's (or device's) visit history.
+   Visits load in the background when the admin page signs in, and again on open if older than 5 minutes.
+   Uses globals from admin.html (A, call, reload, render, esc, when, fmtPhone, itemOf). */
+var Who = (function () {
+  var S = { view: 'who', days: 7, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: { known: 1, out: 1 }, merge: '' };
+  var TZ = 'America/Chicago';
+  var NAMES = {
+    front: 'Front of the house', map: 'House map', phoneHome: 'Phone home page', houseList: 'House view Items list', moreList: 'More Items list', guide: 'Guide',
+    item: 'Item pages', photos: 'Full-screen photos', search: 'Search results', chest: 'Treasure chest', box: 'Treasure boxes', collection: 'Collections',
+    grab: 'Grab It window', offer: 'Offer window', bulkOffer: 'Whole-house offer window', bundles: 'My bundles', mine: 'My offers and favorites', request: 'Looking for something window',
+    message: 'Message window', favorites: 'My favorites', qr: 'QR code & share', thanks: 'Thank-you messages', dialog: 'Other pop-ups',
+    room_LR: 'Living room', room_KD: 'Kitchen & dining', room_M: 'Primary bedroom', room_GS: 'Guest suite', room_B2: 'Bedroom 2', room_O: 'Office', room_G: 'Garage', room_S: 'Shop',
+    // actions
+    search: 'Searches', bundleAdd: 'Added to a bundle', favorite: 'Favorites', lookup: 'Looked up their offers', raise: 'Raised an offer', bundleOffer: 'Bundle offers',
+    toFacebook: 'Went to Facebook', toVinted: 'Went to Vinted', wholeProperty: 'Whole property view'
+  };
+  NAMES.grab_a = 'Grab Its';
+  function nm(k, isAct) { if (isAct && k === 'grab') return 'Grab Its'; if (isAct && k === 'offer') return 'Offers'; if (isAct && k === 'request') return 'Requests'; if (isAct && k === 'message') return 'Messages'; if (isAct && k === 'qr') return 'QR code opened'; if (isAct && k === 'bulkOffer') return 'Whole-house offers'; return NAMES[k] || k; }
+
+  /* ---------- data ---------- */
+  function load(force) {
+    if (S.busy || (!force && S.data && Date.now() - S.at < 300000 && S.data.days >= S.days)) return;
+    S.busy = true;
+    Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) { S.busy = false; S.data = d; S.at = Date.now(); if (typeof tab !== 'undefined' && tab === 'people') render(); })
+      .catch(function () { S.busy = false; S.data = { ok: false }; if (typeof tab !== 'undefined' && tab === 'people') render(); });
+  }
+  function fmt(t, o) { try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o)).format(new Date(t)); } catch (e) { return new Date(t).toLocaleString(); } }
+  function day(t) { return fmt(t, { year: 'numeric', month: '2-digit', day: '2-digit' }); }
+  function dShort(t) { return fmt(t, { month: 'short', day: 'numeric' }); }
+  function dWeek(t) { return fmt(t, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function tm(t) { return fmt(t, { hour: 'numeric', minute: '2-digit' }); }
+  function mins(m) { m = Math.round(m * 10) / 10; return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min'; }
+  function dur(s) { s = Math.round(s || 0); return s < 60 ? s + ' s' : mins(s / 60); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '–'; }
+  function contactById(id) { for (var i = 0; i < A.contacts.length; i++) if (A.contacts[i].id === id) return A.contacts[i]; return null; }
+  function owner(dev) { var d = S.data; return d && d.owner && d.owner[dev] ? contactById(d.owner[dev]) : null; }
+  function itemName(id) { var i = itemOf(id); return i ? i.name : (S.data && S.data.itemNames && S.data.itemNames[id]) || id; }
+  // visit = [start, end, device, deviceTxt, lang, page, sec, act, tm, it, itm, q]
+  function visits() {
+    var d = S.data; if (!d || !d.ok) return [];
+    var from = Date.now() - S.days * 86400000;
+    if (S.days === 1) { var now = new Date(), p = fmt(now, { hour: 'numeric', hour12: false, minute: 'numeric' }).split(':'); from = Date.now() - ((+p[0] % 24) * 60 + (+p[1])) * 60000; }
+    return d.visits.filter(function (v) { return v[0] >= from; });
+  }
+  function active(v) { return Object.keys(v[7] || {}).length || Object.keys(v[9] || {}).length || Object.keys(v[6] || {}).length > 1; }
+
+  /* ---------- 📇 Who's who ---------- */
+  function personStats(c) {
+    var offers = A.offers.filter(function (o) { return o.contact && o.contact.id === c.id; });
+    var reqs = (A.requests || []).filter(function (r) { return r.contact && r.contact.id === c.id; });
+    var favs = A.items.filter(function (i) { return (i.favContacts || []).some(function (x) { return x && x.id === c.id; }); });
+    var vis = S.data && S.data.ok ? S.data.visits.filter(function (v) { return (c.devices || []).indexOf(v[2]) >= 0; }) : [];
+    var last = Math.max.apply(null, [c.created || 0].concat(offers.map(function (o) { return +o.created || 0; }), reqs.map(function (r) { return +r.time || 0; }), vis.map(function (v) { return v[1]; })));
+    return { offers: offers, reqs: reqs, favs: favs, vis: vis, last: last };
+  }
+  function whoCard(c, st) {
+    var phones = [c.phone].concat(c.phones || []).filter(Boolean), emails = [c.email].concat(c.emails || []).filter(Boolean);
+    var openO = st.offers.filter(function (o) { return o.status === 'open'; }).length, mins0 = st.vis.reduce(function (a, v) { return a + Math.max(0, (v[1] - v[0]) / 60000); }, 0);
+    var h = '<div class="card who-c"><div class="row" style="margin-top:0;justify-content:space-between"><div><b style="font-size:19px">' + esc(c.alias || c.typed || 'No name given') + '</b>' +
+      (c.alias && c.typed && c.alias !== c.typed ? ' <span class="small">(typed “' + esc(c.typed) + '”)</span>' : '') + '</div>' +
+      '<button class="btn line bsm" data-whoedit="' + esc(c.id) + '" title="Give them your own name and a private note (only you see these)">✏️ Your name / note</button></div>';
+    if (S.edit === c.id) h += '<div class="row"><input id="whoA" value="' + esc(c.alias) + '" placeholder="Your name for them" style="flex:1;min-width:160px"><input id="whoN" value="' + esc(c.note) + '" placeholder="Private note" style="flex:2;min-width:200px">' +
+      '<button class="btn navy" data-whosave="' + esc(c.id) + '" title="Save your name and note for this person">Save</button><button class="btn line" data-whoedit="" title="Close without saving">Cancel</button></div>';
+    else if (c.note) h += '<p class="small" style="margin:4px 0">📝 ' + esc(c.note) + '</p>';
+    h += '<div class="who-l">' + phones.map(function (p) { return '📞 <a href="tel:' + esc(p) + '" title="Call or text this number">' + esc(fmtPhone(p)) + '</a>'; }).join(' · ') +
+      (phones.length && emails.length ? ' · ' : '') + emails.map(function (e) { return '✉️ <a href="mailto:' + esc(e) + '" title="Email this address">' + esc(e) + '</a>'; }).join(' · ') +
+      (c.bestTime ? ' · 🕑 Best time: ' + esc(c.bestTime) : '') + '</div>';
+    h += '<div class="who-l small">First contact ' + (c.created ? esc(dShort(c.created)) : '–') + ' · last activity ' + (st.last ? esc(dShort(st.last) + ' ' + tm(st.last)) : '–') +
+      ' · ' + (c.devices || []).length + ' device' + ((c.devices || []).length === 1 ? '' : 's') +
+      (S.data && S.data.ok ? ' · ' + st.vis.length + ' visit' + (st.vis.length === 1 ? '' : 's') + (st.vis.length ? ', ' + mins(mins0) : '') : '') + '</div>';
+    var did = [];
+    if (st.offers.length) did.push('💬 ' + st.offers.length + ' offer' + (st.offers.length === 1 ? '' : 's') + (openO ? ' (' + openO + ' open)' : ''));
+    if (st.reqs.length) did.push('🔍 ' + st.reqs.length + ' request' + (st.reqs.length === 1 ? '' : 's'));
+    if (st.favs.length) did.push('♥ ' + st.favs.length + ' favorite' + (st.favs.length === 1 ? '' : 's'));
+    h += '<div class="who-l">' + (did.length ? did.join(' · ') : '<span class="small">Nothing else yet</span>') +
+      (st.vis.length ? ' · <button class="btn line bsm" data-whovis="' + esc(c.id) + '" title="See this person\'s visit history">📊 Their visits</button>' : '') + '</div>';
+    var others = A.contacts.filter(function (x) { return x.id !== c.id; });
+    if (others.length) h += '<div class="row"><label style="flex-direction:row;align-items:center;gap:8px">Same person as <select id="whm_' + esc(c.id) + '" title="Pick the other card if it is really this same person"><option value="">pick…</option>' +
+      others.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.alias || x.typed || 'No name') + ' · ' + ([x.phone ? fmtPhone(x.phone) : '', x.email].filter(Boolean).join(' · '))) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn line bsm" data-whomerge="' + esc(c.id) + '" title="Join the picked card into this one: offers, requests, favorites, phones, emails and devices all move here">' +
+      (S.merge === c.id ? 'Tap again to merge' : 'Merge into this card') + '</button></div>';
+    return h + '<div class="err" id="whe_' + esc(c.id) + '"></div></div>';
+  }
+  function whoView() {
+    var L = A.contacts.map(function (c) { return [c, personStats(c)]; }).sort(function (a, b) { return b[1].last - a[1].last; });
+    return '<p class="small" style="margin:0 0 10px">Everyone who sent us anything, newest activity first. Your names and notes are only for you; admin lists show your name first. If someone reached out different ways (another phone, email or device), use “Same person as” to join the cards.</p>' +
+      (L.length ? L.map(function (x) { return whoCard(x[0], x[1]); }).join('') : '<div class="card"><p style="margin:0">Nobody yet.</p></div>');
+  }
+
+  /* ---------- 📊 Visits ---------- */
+  function chips(name, list, cur) { return '<div class="filters">' + list.map(function (x) { return '<button data-' + name + '="' + x[0] + '" class="' + (String(cur) === String(x[0]) ? 'on' : '') + '" title="' + esc(x[2] || x[1]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+  function bars(rows, max) { return rows.map(function (r) { return '<div class="vbar"><span>' + esc(r[0]) + '</span><i><b style="width:' + Math.max(2, Math.round(100 * r[1] / (max || 1))) + '%"></b></i><em>' + esc(r[2] || String(r[1])) + '</em></div>'; }).join(''); }
+  function keyOf(v) { if (S.group === 'device') return 'd:' + v[2]; var c = owner(v[2]); return c ? 'c:' + c.id : 'd:' + v[2]; }
+  function who(k) { if (k.indexOf('c:') === 0) { var c = contactById(k.slice(2)); return c ? (c.alias || c.typed || 'No name') : 'Someone'; } var o = owner(k.slice(2)); return (o ? (o.alias || o.typed) + ' · ' : 'Visitor ') + '#' + k.slice(-4); }
+  function agg(list) {
+    var rows = {};
+    list.forEach(function (v) {
+      var k = keyOf(v), p = rows[k] || (rows[k] = { k: k, n: 0, min: 0, first: v[0], last: v[1], days: {}, dev: {}, sec: {}, tm: {}, act: {}, it: {}, vis: [] });
+      p.n++; p.min += Math.max(0, (v[1] - v[0]) / 60000); p.first = Math.min(p.first, v[0]); p.last = Math.max(p.last, v[1]); p.days[day(v[0])] = 1; p.dev[v[3]] = 1; p.vis.push(v);
+      Object.keys(v[6] || {}).forEach(function (x) { p.sec[x] = (p.sec[x] || 0) + 1; });
+      Object.keys(v[8] || {}).forEach(function (x) { p.tm[x] = (p.tm[x] || 0) + v[8][x]; });
+      Object.keys(v[7] || {}).forEach(function (x) { p.act[x] = (p.act[x] || 0) + v[7][x]; });
+      Object.keys(v[9] || {}).forEach(function (x) { p.it[x] = (p.it[x] || 0) + v[9][x]; });
+    });
+    return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return b.last - a.last; });
+  }
+  function top(o, isAct, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 3); }
+  function table(rows) {
+    var h = '<div style="overflow-x:auto"><table><tr><th>Who</th><th>Visits</th><th>Days</th><th>Time</th><th>Used most</th><th>Last seen</th><th>Device</th></tr>';
+    rows.forEach(function (p) {
+      var used = top(p.tm, false, 3).map(function (x) { return nm(x[0]) + ' ' + dur(x[1]); }).join(', ');
+      h += '<tr class="vrow" data-vrow="' + esc(p.k) + '" title="Tap for the visit history"><td><b>' + esc(who(p.k)) + '</b></td><td>' + p.n + '</td><td>' + Object.keys(p.days).length + '</td><td>' + esc(mins(p.min)) + '</td><td>' + esc(used || '–') + '</td><td>' + esc(dShort(p.last) + ' ' + tm(p.last)) + '</td><td>' + esc(Object.keys(p.dev).join(', ')) + '</td></tr>';
+      if (S.open === p.k) {
+        var did = top(p.act, true, 12).map(function (x) { return nm(x[0], true) + ' ' + x[1]; }).join(', ');
+        var its = top(p.it, false, 10).map(function (x) { return itemName(x[0]) + ' (#' + x[0] + ')' + (x[1] > 1 ? ' ×' + x[1] : ''); }).join(', ');
+        h += '<tr class="vhist"><td colspan="7"><b>Visit history</b> · first seen ' + esc(dShort(p.first)) + ' · last seen ' + esc(dShort(p.last)) +
+          (did ? '<br><b>Did:</b> ' + esc(did) : '') + (its ? '<br><b>Items looked at:</b> ' + esc(its) : '') + '<br>' +
+          p.vis.slice().sort(function (a, b) { return b[0] - a[0]; }).map(function (v) {
+            var sc = Object.keys(v[6] || {}).map(function (k) { return nm(k) + (v[8] && v[8][k] ? ' ' + dur(v[8][k]) : ''); }).join(', ');
+            var q = (v[11] || []).length ? ' · 🔎 ' + v[11].map(function (x) { return '“' + x + '”'; }).join(', ') : '';
+            return '<div>' + esc(dWeek(v[0]) + ' · ' + tm(v[0]) + '–' + tm(v[1]) + ' · ' + mins(Math.max(0, (v[1] - v[0]) / 60000)) + ' · ' + v[3] + ' · ' + ({ house: 'House list', more: 'More Items list', guide: 'Guide' }[v[5]] || 'Sale page')) +
+              (sc ? ' · <span class="small">' + esc(sc) + '</span>' : '') + esc(q) + '</div>';
+          }).join('') + '</td></tr>';
+      }
+    });
+    return h + '</table></div>';
+  }
+  function visitsView() {
+    var d = S.data;
+    var h = chips('vdays', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']], S.days) +
+      chips('vkind', [['all', 'Everyone'], ['known', 'People we know', 'Visits from devices of people who sent us something'], ['out', 'Visitors', 'Devices we can\'t tie to a person yet']], S.kind);
+    if (!d) { load(); return h + '<p>Loading visits…</p>'; }
+    if (!d.ok) return h + '<p>Visits are unavailable right now. <button class="btn line bsm" data-vreload="1" title="Try loading the visits again">Try again</button></p>';
+    if (S.busy) h += '<p class="small">Updating…</p>';
+    var all = visits().filter(function (v) { var k = !!owner(v[2]); return S.kind === 'all' || (S.kind === 'known' ? k : !k); });
+    var ppl = {}, totMin = 0, phone = 0, act = 0, known = {};
+    all.forEach(function (v) { var k = keyOf(v); (ppl[k] || (ppl[k] = {}))[day(v[0])] = 1; totMin += Math.max(0, (v[1] - v[0]) / 60000); if (/^phone/.test(v[3])) phone++; if (active(v)) act++; if (owner(v[2])) known[owner(v[2]).id] = 1; });
+    var ret = Object.keys(ppl).filter(function (k) { return Object.keys(ppl[k]).length > 1; }).length, devN = Object.keys(ppl).filter(function (k) { return k.indexOf('d:') === 0; }).length;
+    h += '<p class="small" style="font-weight:700">' + [all.length + ' visits', act + ' active', (all.length - act) + ' no taps', ret + ' returning'].join(' · ') + ' · Times are Oklahoma (Central) time. Your own devices are never counted.</p>';
+    var tile = function (n, t) { return '<div class="stat"><span>' + esc(t) + '</span><b>' + esc(String(n)) + '</b></div>'; };
+    h += '<div class="stats">' + tile(all.length, 'Visits') + tile(Object.keys(known).length, 'People we know who visited') + tile(devN, 'Visitors (devices)') +
+      tile(all.length ? mins(totMin / all.length) : '–', 'Average visit') + tile(mins(totMin), 'Total time') + tile(pct(phone, all.length), 'On phones') + '</div>';
+    // charts
+    var hours = []; for (var i = 0; i < 24; i++) hours.push(0);
+    all.forEach(function (v) { var hr = parseInt(fmt(v[0], { hour: 'numeric', hour12: false }), 10) % 24; hours[hr]++; });
+    h += '<div class="vcols">';
+    if (S.days > 1) {
+      var keys = [], per = {}; for (var j = S.days - 1; j >= 0; j--) { var dk = day(Date.now() - j * 86400000); keys.push(dk); per[dk] = {}; }
+      all.forEach(function (v) { var dk = day(v[0]); if (per[dk]) per[dk][keyOf(v)] = 1; });
+      var dn = keys.map(function (k) { return Object.keys(per[k]).length; }), dm = Math.max.apply(null, dn.concat([1]));
+      h += '<div class="card"><h3 style="margin-top:0">People per day</h3><div class="vchart">' + dn.map(function (c, k) { return '<div title="' + esc(keys[k] + ': ' + c) + '" style="height:' + Math.round(100 * c / dm) + '%"></div>'; }).join('') + '</div><div class="vaxis"><span>' + esc(keys[0]) + '</span><span>max ' + dm + '</span><span>today</span></div></div>';
+    }
+    var hm = Math.max.apply(null, hours.concat([1]));
+    h += '<div class="card"><h3 style="margin-top:0">Busiest hours (visits started)</h3><div class="vchart">' + hours.map(function (c, k) { return '<div title="' + k + ':00 – ' + c + '" style="height:' + Math.round(100 * c / hm) + '%"></div>'; }).join('') + '</div><div class="vaxis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>';
+    var secT = {}, tmT = {}, actT = {}, itT = {}, itm = {}, qT = {};
+    all.forEach(function (v) {
+      Object.keys(v[6] || {}).forEach(function (k) { secT[k] = (secT[k] || 0) + 1; });
+      Object.keys(v[8] || {}).forEach(function (k) { tmT[k] = (tmT[k] || 0) + v[8][k]; });
+      Object.keys(v[7] || {}).forEach(function (k) { actT[k] = (actT[k] || 0) + v[7][k]; });
+      Object.keys(v[9] || {}).forEach(function (k) { itT[k] = (itT[k] || 0) + v[9][k]; });
+      Object.keys(v[10] || {}).forEach(function (k) { itm[k] = (itm[k] || 0) + v[10][k]; });
+      (v[11] || []).forEach(function (q) { q = q.toLowerCase(); qT[q] = (qT[q] || 0) + 1; });
+    });
+    var sec = top(secT, false, 14), sm = sec.length ? sec[0][1] : 1;
+    h += '<div class="card"><h3 style="margin-top:0">Places used (visits · time)</h3>' + (sec.length ? bars(sec.map(function (x) { return [nm(x[0]), x[1], x[1] + ' · ' + dur(tmT[x[0]] || 0)]; }), sm) : '<p class="small">None yet.</p>') + '</div>';
+    var ac = top(actT, true, 14), am = ac.length ? ac[0][1] : 1;
+    h += '<div class="card"><h3 style="margin-top:0">What they did</h3>' + (ac.length ? bars(ac.map(function (x) { return [nm(x[0], true), x[1]]; }), am) : '<p class="small">Nothing yet.</p>') + '</div>';
+    var it = top(itT, false, 12), im = it.length ? it[0][1] : 1;
+    h += '<div class="card"><h3 style="margin-top:0">Items looked at most (opens · time)</h3>' + (it.length ? bars(it.map(function (x) { return [itemName(x[0]) + ' #' + x[0], x[1], x[1] + ' · ' + dur(itm[x[0]] || 0)]; }), im) : '<p class="small">None yet.</p>') + '</div>';
+    var qs = top(qT, false, 12), qm = qs.length ? qs[0][1] : 1;
+    h += '<div class="card"><h3 style="margin-top:0">Searches</h3>' + (qs.length ? bars(qs.map(function (x) { return ['“' + x[0] + '”', x[1]]; }), qm) : '<p class="small">No searches yet.</p>') + '</div>';
+    h += '</div>';
+    // groups
+    var knownV = [], outV = [], idleV = [];
+    all.forEach(function (v) { if (!active(v)) idleV.push(v); else if (owner(v[2])) knownV.push(v); else outV.push(v); });
+    h += '<div class="card"><div class="row" style="margin-top:0;justify-content:space-between"><h3 style="margin:0">By person / device</h3>' +
+      chips('vgroup', [['person', 'Person'], ['device', 'Device']], S.group).replace('class="filters"', 'class="filters" style="margin:0"') + '</div>';
+    [['known', '✅', 'People we know · used the site', knownV], ['out', '👀', 'Visitors · used the site', outV], ['idle', '💤', 'Opened, didn\'t tap anything', idleV]].forEach(function (c) {
+      var rows = agg(c[3]), op = !!S.cats[c[0]];
+      h += '<div class="vcat"><button class="vcat-h" data-vcat="' + c[0] + '" aria-expanded="' + op + '" title="' + (op ? 'Hide' : 'Show') + ' this group">' + (op ? '▾ ' : '▸ ') + c[1] + ' ' + esc(c[2]) + ' <span class="small">(' + rows.length + ' · ' + c[3].length + ' visit' + (c[3].length === 1 ? '' : 's') + ')</span></button>' +
+        (op ? (rows.length ? table(rows) : '<p class="small">None in this range.</p>') : '') + '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function view() {
+    var h = '<h2>📇 Who\'s who <span class="small">(' + A.contacts.length + ' people)</span></h2>' +
+      '<div class="filters"><button data-wv="who" class="' + (S.view === 'who' ? 'on' : '') + '" title="Everyone who sent us something, with all their phones, emails and devices">📇 People</button>' +
+      '<button data-wv="vis" class="' + (S.view === 'vis' ? 'on' : '') + '" title="What people do on the site, how often and how long">📊 Visits</button></div>';
+    if (S.view === 'vis') { if (S.data && Date.now() - S.at > 300000) load(true); return h + visitsView(); }
+    if (!S.data) load();
+    return h + whoView();
+  }
+  function wire() {}
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button,tr[data-vrow]'); if (!b || !document.getElementById('app')) return; var d = b.dataset;
+    if (d.wv) { S.view = d.wv; render(); }
+    else if (d.vdays) { S.days = +d.vdays; if (S.data && S.data.days < S.days) load(true); render(); }
+    else if (d.vkind) { S.kind = d.vkind; render(); }
+    else if (d.vgroup) { S.group = d.vgroup; S.open = ''; render(); }
+    else if (d.vcat) { S.cats[d.vcat] = !S.cats[d.vcat]; render(); }
+    else if (d.vrow) { S.open = S.open === d.vrow ? '' : d.vrow; render(); }
+    else if (d.vreload) { load(true); render(); }
+    else if (d.whoedit !== undefined) { S.edit = d.whoedit; render(); }
+    else if (d.whosave) { var id = d.whosave; call('whoEdit', { id: id, alias: (document.getElementById('whoA') || {}).value, note: (document.getElementById('whoN') || {}).value }).then(function () { S.edit = ''; return reload(); }).catch(function (er) { var el = document.getElementById('whe_' + id); if (el) el.textContent = er.message; }); }
+    else if (d.whovis) { S.view = 'vis'; S.group = 'person'; S.kind = 'known'; S.days = 90; S.cats.known = 1; S.open = 'c:' + d.whovis; load(true); render(); }
+    else if (d.whomerge) {
+      var keep = d.whomerge, sel = document.getElementById('whm_' + keep), from = sel ? sel.value : '';
+      if (!from) { var el = document.getElementById('whe_' + keep); if (el) el.textContent = 'Pick the other card first.'; return; }
+      if (S.merge !== keep) { S.merge = keep; b.textContent = 'Tap again to merge'; b.style.borderColor = '#A8322A'; b.style.color = '#A8322A'; return; }
+      S.merge = ''; call('whoMerge', { keep: keep, from: from }).then(function () { load(true); return reload(); }).catch(function (er) { var el2 = document.getElementById('whe_' + keep); if (el2) el2.textContent = er.message; });
+    }
+  });
+  return { view: view, wire: wire, load: load };
+})();

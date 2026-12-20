@@ -111,7 +111,7 @@ var Rooms = (function () {
   function openItem(id) {
     var i = itemById(id); if (!i) return;
     if (i.kind === 'box') { openBox(id); return; }
-    closePop(); cur = i; vi = 0; addRecent(id); drawItem();
+    closePop(); cur = i; vi = 0; addRecent(id); drawItem(); if (window.Visits) Visits.item(id);
     var s = document.getElementById('sheet'); if (!s.open) s.showModal();
   }
   function views(i) {
@@ -175,6 +175,7 @@ var Rooms = (function () {
   }
   /* ---------- whole collection (rule 80) ---------- */
   function openCollection(name) {
+    if (window.Visits) Visits.sheet('collection');
     var ci = items().filter(function (x) { return x.collection === name && x.kind === 'item'; });
     var open = ci.filter(function (x) { return x.status !== 'Sold'; });
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>' + esc(name) + '</h2>' +
@@ -186,6 +187,7 @@ var Rooms = (function () {
 
   /* ---------- treasure chest (rules 82-88) ---------- */
   function openChest() {
+    if (window.Visits) Visits.sheet('chest');
     var bx = boxes();
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<div style="display:flex;gap:14px;align-items:center">' + CHEST_SVG + '<div><h2>The treasure chest</h2><div class="where">Collections sold only as a whole. Pick one to open it.</div></div></div>' +
@@ -196,6 +198,7 @@ var Rooms = (function () {
     var s = document.getElementById('sheet'); if (!s.open) s.showModal();
   }
   function openBox(id, skipAnim) {
+    if (window.Visits) Visits.sheet('box');
     var b = itemById(id); if (!b) return;
     addRecent(id);
     var go = function () { drawBox(b); var s = document.getElementById('sheet'); if (!s.open) s.showModal(); };
@@ -364,6 +367,7 @@ var Rooms = (function () {
 
   /* ---------- search (rule 64, 86) ---------- */
   function search(q) {
+    if (window.Visits) { Visits.sheet('search'); Visits.search(q); }
     q = String(q || '').trim(); if (!q) return;
     var words = q.toLowerCase().split(/\s+/);
     var hits = items().filter(function (i) {

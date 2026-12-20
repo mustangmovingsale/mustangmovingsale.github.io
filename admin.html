@@ -53,6 +53,7 @@ textarea{min-height:70px}
 .prev{display:flex;gap:8px;flex-wrap:wrap}.prev img{width:110px;height:110px;object-fit:cover;border-radius:8px}
 .err{color:var(--red);font-weight:700}.ok{color:var(--green);font-weight:700}
 [hidden]{display:none!important}
+.who-c .who-l{margin-top:6px;font-weight:600}.vcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.vcols .card{margin:0}.vchart{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:2px solid var(--line)}.vchart div{flex:1;background:#3D6FB0;border-radius:3px 3px 0 0;min-height:1px}.vaxis{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);font-weight:600}.vbar{display:grid;grid-template-columns:minmax(120px,40%) 1fr auto;gap:8px;align-items:center;margin:4px 0;font-size:15px}.vbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vbar i{background:#E6EBF2;border-radius:6px;height:14px;display:block}.vbar i b{display:block;height:100%;background:#E3A946;border-radius:6px}.vbar em{font-style:normal;font-weight:700}.vcat{margin-top:8px}.vcat-h{width:100%;text-align:left;background:#F3F5F9;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer;min-height:44px}.vrow{cursor:pointer}.vrow:hover{background:#F7F9FC}.vhist td{background:#FBFCFE;font-size:14px;line-height:1.6}
 .rqc.rqnew{border:2px solid var(--gold);background:#FFFBF0}.rqwho{font-weight:600;margin-top:2px}.rqtext{white-space:pre-wrap;font-size:17px;margin:8px 0}.rqlink{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}.rqi{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:4px 4px 4px 10px;background:#F7F9FC}.bsm{min-height:36px;padding:4px 10px;font-size:14px}
 .sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lbl{display:block;font-weight:600;margin-bottom:4px}details.more>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 0}.eph{width:130px}.eph img{width:130px;height:110px;object-fit:cover;border-radius:8px;display:block}.eph input{width:100%;margin-top:4px}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.filters button{background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-weight:600;min-height:40px}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
@@ -188,7 +189,7 @@ textarea{min-height:70px}
     <button data-tab="floors">Room floors</button>
     <button data-tab="requests">🔍 Requests<span class="badge" id="rBadge" hidden></span></button>
     <button data-tab="offers">Offers</button>
-    <button data-tab="people">Buyers</button>
+    <button data-tab="people">Who's who</button>
     <button data-tab="totals">Totals</button>
     <button data-tab="fb">🛍️ More Items</button>
     <button data-tab="house">🏠 House list</button>
@@ -197,9 +198,9 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=7"></script>
+<script src="logic.js?v=8"></script>
 <script src="fb-logic.js?v=12"></script>
-<script src="api.js?v=7"></script>
+<script src="api.js?v=8"></script>
 <script src="floor.js?v=7"></script>
 <script src="decor/decor-data.js?v=3"></script>
 <script src="decor.js?v=4"></script>
@@ -221,6 +222,7 @@ textarea{min-height:70px}
 <script src="housegroups.js?v=4"></script>
 <script src="houseadmin.js?v=2"></script>
 <script src="reqadmin.js?v=1"></script>
+<script src="who.js?v=1"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -228,7 +230,7 @@ if (Api.demo) document.getElementById('demo').hidden = false;
 function $(id) { return document.getElementById(id); }
 function call(a, args) { return Api.call(a, args, PW); }
 function signin() {
-  PW = $('pw').value; call('admin').then(function (d) { AdminBar.savePw(PW); A = d; $('login').hidden = true; $('signingIn').hidden = true; $('app').hidden = false; AdminBar.adminSignedIn(A); abGo(new URLSearchParams(location.search), true); CutQ.start(); })
+  PW = $('pw').value; call('admin').then(function (d) { AdminBar.savePw(PW); A = d; $('login').hidden = true; $('signingIn').hidden = true; $('app').hidden = false; AdminBar.adminSignedIn(A); abGo(new URLSearchParams(location.search), true); CutQ.start(); setTimeout(function () { Who.load(); }, 3000); })
     .catch(function (e) {
       var net = e && e.name === 'TypeError';
       if (net && $('login').hidden) { $('signingIn').innerHTML = '<h2 style="margin-top:0">Can\'t reach the sale right now</h2><p>Your sign-in is saved. Check the connection, then <button class="btn navy" onclick="location.reload()">Try again</button></p>'; return; }
@@ -269,7 +271,7 @@ function render() {
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
   AdminBar.adminTabChanged(tab);
   drawEditBanner();
-  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, requests: ReqAdmin.view, people: people, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
+  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, requests: ReqAdmin.view, people: Who.view, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();
   if (tab === 'floors') Arr.wire();
