@@ -308,6 +308,10 @@ var Phone = (function () {
     MQ.addEventListener('change', function () { document.body.classList.toggle('phone', on()); if (!on() && pRoom) { window.room = pRoom; } if (window.V) render(); });
     new MutationObserver(fixSheet).observe(document.getElementById('sheetBody'), { childList: true });
     // (countdown refresh removed with the phone listings grid, Dec 19)
+    // Dec 20 fix: the saved copy of the items can arrive before this file loads, so render() already ran
+    // without the phone panel. Draw it now (and once more after start-up) so it never stays blank.
+    if (window.V) draw();
+    setTimeout(function () { if (window.V) draw(); }, 0);
   }
   init();
   return { on: on, draw: draw };
