@@ -1,10 +1,11 @@
 /* House cards (Dec 19, 2026), shared by the House List View (housepage.js) and the admin House list tab
    (houseadmin.js): one card per lot or treasure box (with its pieces), per collection of 2+ loose pieces,
    or per item (site-wide one-card-per-group standard). Each card's category key is the lot/box/item id,
-   or "C:" + collection name. Takes the sale's public view items. */
+   or "C:" + collection name. Takes the sale's public view items (Facebook items, room FB, are left out:
+   they have their own page). */
 var HouseGroups = (function () {
   function build(all) {
-    var items = all.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold'; }), byId = {}, pcs = {}, colls = {}, out = [], seen = {};
+    var items = all.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.room !== 'FB'; }), byId = {}, pcs = {}, colls = {}, out = [], seen = {};
     items.forEach(function (i) { byId[i.id] = i; });
     items.forEach(function (i) { if (i.lot && byId[i.lot]) (pcs[i.lot] = pcs[i.lot] || []).push(i); else if (i.kind === 'item' && i.collection) (colls[i.collection] = colls[i.collection] || []).push(i); });
     items.forEach(function (i) {

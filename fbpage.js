@@ -1,20 +1,32 @@
-/* "Also on Facebook Marketplace" page: Debbie's ads that Richard added on the admin page (Dec 19, 2026).
-   The list itself (search, category buttons, fold-up sections) is catlist.js, shared with house.html. */
+/* "Also on Facebook Marketplace" page (Dec 19, 2026): Debbie's ads that Richard added. Each one is a real sale
+   item (room "Facebook Marketplace", FB1, FB2...), so buyers favorite it, add it to their bundle, and Grab It or
+   make an offer on the sale site, just like the house items. The list (search, category buttons, fold-up
+   sections) is catlist.js; favorites and bundle are favbundle.js, both shared with house.html. */
 (function () {
-  var ads = [], cats = [], open = {};
+  var ads = [], cats = [], byItem = {}, open = {};
   var EMPTY = 'Nothing here right now. Check back soon, or <a href="house.html">see the items in our house</a>.';
   function price(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
   function short(s) { s = String(s || ''); return s.length > 400 ? s.slice(0, 400).replace(/\s+\S*$/, '') + '…' : s; }
+  function itemHref(id) { return 'index.html?item=' + encodeURIComponent(id) + (Api.demo ? '&demo=1' : ''); }
   function cardHtml(a) {
-    var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
+    var it = byItem[a.item], d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
+    var see = it ? itemHref(it.id) : a.url, st = it && it.status !== 'Available' ? it.status : '';
+    var pr = it ? (it.price ? dollars(it.price) : 'Make an offer') : (a.price !== '' && a.price != null ? price(a.price) : '');
     return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
-      '<a class="ph" href="' + esc(a.url) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(a.title) + ' on Facebook">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') + '</a>' +
-      '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (a.price !== '' && a.price != null ? '<div class="pr">' + esc(price(a.price)) + '</div>' : '') +
+      '<a class="ph" href="' + esc(see) + '" aria-label="See ' + esc(a.title) + '">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') +
+      (st ? '<span class="cnt">' + esc(st) + '</span>' : '') + '</a>' +
+      '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (pr ? '<div class="pr">' + esc(pr) + '</div>' : '') +
       (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
-      '<a class="go" href="' + esc(a.url) + '" target="_blank" rel="noopener">View on Facebook ↗</a></div></article>';
+      (it ? FavBundle.buttons(a.id, [it], { noBundle: it.status === 'Pending' && !(it.qty > 1) }) : '') +
+      (it ? '<a class="go house" href="' + esc(see) + '">Grab it or make an offer ›</a>' : '') +
+      '<a class="fblnk" href="' + esc(a.url) + '" target="_blank" rel="noopener">See it on Facebook ↗</a></div></article>';
   }
   function show() { CatList.start({ store: 'fb_shut', cats: cats, empty: EMPTY, cards: ads.map(function (a) { return { cat: a.cat, text: a.title + ' ' + a.desc, html: cardHtml(a) }; }) }); }
-  document.getElementById('grid').addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; show(); });
-  Api.quiet('view').then(function (v) { ads = v.fb || []; cats = v.fbCats || []; show(); })
-    .catch(function () { document.getElementById('grid').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
+  var grid = document.getElementById('grid');
+  grid.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; show(); });
+  FavBundle.wire(grid, function (k) { var a = ads.filter(function (x) { return x.id === k; })[0], it = a && byItem[a.item]; return it ? [it] : null; }, show);
+  Api.quiet('view').then(function (v) {
+    ads = v.fb || []; cats = v.fbCats || []; byItem = {}; (v.items || []).forEach(function (i) { byItem[i.id] = i; });
+    FavBundle.button(); show();
+  }).catch(function () { grid.innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
 })();

@@ -59,6 +59,7 @@
       var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' sold or removed on Facebook' : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
     }
+    syncItems(db, now);
     return out;
   }
 
@@ -106,16 +107,44 @@
     keys.forEach(function (k) { itemCats(db)[String(k).slice(0, 120)] = a.cat; }); return { ok: true };
   }
 
+  /* Facebook ads as real sale items (Dec 19, 2026): every ad Richard adds becomes an item in the
+     "Facebook Marketplace" room (FB1, FB2, ...), so buyers can favorite it, bundle it, Grab It or make an
+     offer, and it goes Pending/Sold like the house items. The room has no sales floor. The ad row keeps the
+     item's number in its "item" column. Archived ads hide their item; an ad gone from Facebook marks its
+     item Sold (unless it's already Pending or Sold on the site). */
+  if (!Sale.roomCode('FB')) Sale.ROOMS.push(['FB', 'Facebook Marketplace']);
+  function pnum(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; }
+  function itemOf(db, id) { if (!id) return null; for (var i = 0; i < db.items.length; i++) if (db.items[i].id === id) return db.items[i]; return null; }
+  function syncItems(db, now) {
+    var made = 0;
+    rows(db).forEach(function (r) {
+      var it = itemOf(db, r.item), open = it && (it.status === 'Available' || it.status === 'Offers open');
+      if (r.status === 'Added' && r.live === 'y') {
+        if (!it) {
+          r.item = Sale.adminActions.addItem(db, { room: 'FB', name: r.title || 'Facebook item', price: pnum(r.price), photos: r.photo ? [r.photo] : [], labels: ['Front'], details: r.desc || '' }, now).id;
+          made++; return;
+        }
+        if (it.status === 'Hidden') it.status = 'Available';
+        if (open || it.status === 'Available') { it.name = r.title || it.name; var p = pnum(r.price); it.price = p > 0 ? p : ''; if (r.photo && String(it.photos).split(',')[0] !== r.photo) it.photos = r.photo; if (r.desc && !it.details) it.details = r.desc; }
+      } else if (it && r.live !== 'y') {
+        if (it.status === 'Available' || it.status === 'Offers open' || it.status === 'Hidden') { it.status = 'Sold'; it.soldPrice = ''; it.soldAt = now; it.windowEnds = ''; }
+      } else if (it && open) it.status = 'Hidden';
+    });
+    return made;
+  }
+  function fbSync(db, a, now) { return { ok: true, made: syncItems(db, now) }; }
+
   function setStatus(db, a, now) {
     var st = String(a.status || ''); if (!STATUSES[st]) bad('Unknown choice.');
     var cs = cats(db), cat = a.cat && catOk(db, a.cat) ? a.cat : '';
     var list = [].concat(a.ids || a.id || []), n = 0;
     list.forEach(function (x) { var r = find(db, num(x)); if (r) { r.status = st; r.decidedAt = now; if (cat) r.cat = cat; else if (st === 'Added' && !catOk(db, r.cat)) r.cat = cs[0].id; n++; } });
     if (!n) bad('That Facebook ad was not found. Reload the page.');
+    syncItems(db, now);
     return { ok: true, n: n };
   }
 
-  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen, cat: r.cat || '' }; }
+  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen, cat: r.cat || '', item: r.item || '' }; }
   function newest(a, b) { return Number(b.firstSeen || 0) - Number(a.firstSeen || 0); }
 
   // Sample ads for the demo preview only (admin.html?demo=1).
@@ -126,8 +155,9 @@
      ['2222222222222222', 'Sample: Kids bike, 20 inch', '$35', 'Blue, training wheels removed. Tires hold air.', 'Added'],
      ['3333333333333333', 'Sample: Crock-Pot 6 quart', '$15', 'Works great, lid and insert have no chips.', 'New'],
      ['4444444444444444', 'Sample: Box of Christmas lights', '$10', 'About 15 strands, all tested.', 'New']].forEach(function (s, k) {
-      rows(db).push({ id: 'fb' + s[0], url: itemUrl(s[0]), title: s[1], price: s[2], photo: '', desc: s[3], status: s[4], live: 'y', firstSeen: now - k * 3600000, lastSeen: now, goneAt: '', decidedAt: '' });
+      rows(db).push({ id: 'fb' + s[0], url: itemUrl(s[0]), title: s[1], price: s[2], photo: '', desc: s[3], status: s[4], live: 'y', firstSeen: now - k * 3600000, lastSeen: now, goneAt: '', decidedAt: '', cat: s[4] === 'Added' ? 'c1' : '' });
     });
+    syncItems(db, now);
   }
 
   var basePublic = Sale.publicView, baseAdmin = Sale.adminView;
@@ -135,7 +165,7 @@
     demoSeed(db, now);
     var out = basePublic(db, now);
     var cs = cats(db);
-    out.fb = rows(db).filter(function (r) { return r.status === 'Added' && r.live === 'y'; }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
+    out.fb = rows(db).filter(function (r) { var it = itemOf(db, r.item); return r.status === 'Added' && r.live === 'y' && !(it && (it.status === 'Sold' || it.status === 'Hidden')); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
     out.fbCats = cs;
     out.itemCats = itemCats(db);
     return out;
@@ -154,6 +184,7 @@
   Sale.adminActions.fbCats = setCats;
   Sale.adminActions.fbCat = setCat;
   Sale.adminActions.itemCat = setItemCat;
+  Sale.adminActions.fbSync = fbSync;
   Sale.fbNum = num;
   Sale.FB_DEFAULT_URL = DEFAULT_URL;
 })();

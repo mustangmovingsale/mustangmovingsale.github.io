@@ -2,7 +2,7 @@
    (a copy of the site's fb-logic.js) in the "Moving sale backend" project. It adds the Marketplace sheet to the
    tables Code.gs loads and saves, and copies Facebook photos into the sale's Drive folder (their links expire).
    Run fbSetup() once from the editor to make the sheet before deploying. */
-TABLES.Marketplace = ['id', 'url', 'title', 'price', 'photo', 'desc', 'status', 'live', 'firstSeen', 'lastSeen', 'goneAt', 'decidedAt', 'cat'];
+TABLES.Marketplace = ['id', 'url', 'title', 'price', 'photo', 'desc', 'status', 'live', 'firstSeen', 'lastSeen', 'goneAt', 'decidedAt', 'cat', 'item'];
 KEYS.Marketplace = 'fb';
 TIME_COLS.firstSeen = 1; TIME_COLS.lastSeen = 1; TIME_COLS.goneAt = 1; TIME_COLS.decidedAt = 1;
 
