@@ -37,6 +37,7 @@ var Fb = (function () {
       '.fbbook{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;background:#FFF7E6;border:1.5px dashed #E3A946;border-radius:12px}.fbbook .fbnote{flex:1;min-width:240px}' +
       '.fbbm{display:inline-block;font:800 16px Inter,system-ui,sans-serif;color:#fff!important;background:#1B3A6B;border:3px solid #E3A946;border-radius:999px;padding:8px 16px;text-decoration:none;cursor:grab}' +
       '.fbres{margin-top:10px;padding:9px 12px;border-radius:10px;font-weight:700;font-size:15px}.fbres.run{background:#FFF1D6;color:#5A3A00}.fbres.ok{background:#E3F2E6;color:#1F5A30}.fbres.err{background:#FCE3DF;color:#7A2219}' +
+      '.fbwho{font-weight:800;color:#1B3A6B}' +
       '.fbtag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#FFE7B0;color:#5A3A00}.fbtag.gone{background:#F2D3CF;color:#7A2219}';
     document.head.appendChild(st);
   }
@@ -56,7 +57,7 @@ var Fb = (function () {
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
-      '<div class="m">' + (gone ? '<span class="fbtag gone">No longer active on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
+      '<div class="m"><span class="fbwho">' + (r.who === 'richard' ? 'Your FB' : 'Debbie\'s FB') + '</span> · ' + (gone ? '<span class="fbtag gone">No longer active on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';
   }
   // Categories box: shown in this order on the buyers' page.
@@ -95,36 +96,45 @@ var Fb = (function () {
   function bookmark() { return typeof fbBookmark === 'function' ? 'javascript:' + encodeURIComponent('(' + fbBookmark.toString() + ')()') : '#'; }
   function result() {
     var r = window.fbImportResult; if (!r) return '';
-    if (r.running) return '<div class="fbres run">⏳ Saving the Facebook check in the background (photos are being copied). You can keep working.</div>';
+    var whose = r.who === 'richard' ? 'your' : 'Debbie\'s';
+    if (r.running) return '<div class="fbres run">⏳ Saving the check of ' + whose + ' page in the background (photos are being copied). You can keep working.</div>';
+    if (r.next) return '<div class="fbres run">✅ Debbie\'s page saved (' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + '). Opening your page next: when your listings show, click the 📥 bookmark again.</div>';
     if (r.error) return '<div class="fbres err">The Facebook check wasn\'t saved: ' + esc(r.error) + '</div>';
-    return '<div class="fbres ok">✅ Facebook check saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
+    return '<div class="fbres ok">✅ Check of ' + whose + ' page saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
   }
   // Check Facebook: opens her seller page with what the site already has (status, price, title), for the bookmark.
   // Short form: "listing.price.status.titleCode" per ad (same code as fbbook.js), so the address stays small.
   function code(t) { t = String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function pn(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : (/free/i.test(String(v)) ? 0 : ''); }
-  function check(mode) {
-    var k = list().map(function (r) { return [String(r.id).replace(/^fb/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
-    var j = JSON.stringify({ m: mode, s: 'debbie', k: k }), u = meta().url.replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+  // Check Facebook: Debbie's page first; once it's saved, Richard's page opens in the same tab (Dec 20).
+  function check(mode, who, sameTab) {
+    who = who || 'debbie';
+    if (who === 'debbie') try { localStorage.setItem('fb_next', JSON.stringify({ mode: mode, at: Date.now() })); } catch (e) {}
+    var k = list().filter(function (r) { return (r.who || 'debbie') === who; }).map(function (r) { return [String(r.id).replace(/^fb/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
+    var j = JSON.stringify({ m: mode, s: who, k: k }), u = (who === 'richard' ? meta().url2 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+    if (sameTab) { location.href = u; return; }
     var w = window.open(u, 'mmsale:' + j); if (!w) location.href = u;
+  }
+  function sellerRow(who, label, url) {
+    return '<div class="small" style="font-weight:700;margin:6px 0 4px">' + label + '</div>' + (editLink === who
+      ? '<div class="fblink"><input id="fbUrl" type="url" value="' + esc(url || '') + '"><button class="btn navy" data-fbsave="' + who + '">Save link</button><button class="btn line" data-fbcancel="1">Cancel</button></div>'
+      : '<div class="fblink"><a class="fburl" href="' + esc(url || '') + '" target="_blank" rel="noopener">' + esc(url || '') + ' ↗</a><button class="btn line" data-fbedit="' + who + '">✏️ Change link</button></div>');
   }
   function view() {
     css();
     var m = meta(), rs = list(), live = rs.filter(function (r) { return r.live === 'y'; });
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
-    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on her page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
+    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your page' : 'Debbie\'s page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on her page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
     var h = '<div class="fbx"><h2>📘 Facebook Marketplace</h2><div class="card">' +
-      '<div class="small" style="font-weight:700;margin-bottom:4px">Debbie\'s Marketplace seller page</div>' +
-      (editLink ? '<div class="fblink"><input id="fbUrl" type="url" value="' + esc(m.url) + '"><button class="btn navy" data-fbsave="1">Save link</button><button class="btn line" data-fbcancel="1">Cancel</button></div>'
-        : '<div class="fblink"><a class="fburl" href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.url) + ' ↗</a><button class="btn line" data-fbedit="1">✏️ Change link</button></div>') +
-      '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Opens her seller page. Then click your Sale-site import bookmark: it reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook (quick)</button>' +
-      '<button class="btn navy" data-fbcheck="full" title="Opens her seller page. Then click your Sale-site import bookmark: it reads her whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
+      sellerRow('debbie', 'Debbie\'s Marketplace seller page', m.url) + sellerRow('richard', 'Your Marketplace seller page', m.url2) +
+      '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Checks Debbie&#39;s page, then yours: click the Sale-site import bookmark on each. Reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook (quick)</button>' +
+      '<button class="btn navy" data-fbcheck="full" title="Checks Debbie&#39;s page, then yours: click the Sale-site import bookmark on each. Reads the whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
       '<button class="btn line" data-fbreload="1" title="Reload this list">↻ Refresh list</button></div>' +
       '<p class="fbnote" style="margin:8px 0 0">' + last + '</p>' + result() +
       '<div class="fbbook"><a class="fbbm" href="' + esc(bookmark()) + '" title="Drag me to your bookmarks bar" onclick="event.preventDefault();return false">📥 Sale-site import</a>' +
       '<div class="fbnote"><b>One time:</b> drag the 📥 button to Chrome\'s bookmarks bar (on each computer you use). ' +
-      '<b>Each check:</b> tap Check Facebook above, wait for her listings to show, then click the 📥 bookmark. It reads her page in your Chrome and brings you back here, where it saves on its own.</div></div></div>' +
+      '<b>Each check:</b> tap Check Facebook above. When Debbie\'s listings show, click the 📥 bookmark. It saves here, then your page opens: click the 📥 bookmark once more. Use your own Chrome (signed in to your Facebook).</div></div></div>' +
       catBox(on) +
       '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
@@ -144,12 +154,13 @@ var Fb = (function () {
       if (d.fbpickcat) { aPick = d.fbpickcat; if (aPick !== 'all') aShut[aPick] = false; render(); return; }
       if (d.fbfold) { aShut[d.fbfold] = !aShut[d.fbfold]; try { localStorage.setItem('fb_ashut', JSON.stringify(aShut)); } catch (x) {} render(); return; }
       if (catClick(d)) return;
-      if (d.fbedit) { editLink = true; render(); var i = document.getElementById('fbUrl'); if (i) i.focus(); }
+      if (d.fbedit) { editLink = d.fbedit; render(); var i = document.getElementById('fbUrl'); if (i) i.focus(); }
       else if (d.fbcancel) { editLink = false; render(); }
       else if (d.fbsave) {
-        var u = document.getElementById('fbUrl').value.trim(), old = meta().url;
-        A.fbMeta = A.fbMeta || {}; A.fbMeta.url = u; editLink = false; render(); // show it at once, save in the background
-        call('fbLink', { url: u }).catch(function (er) { A.fbMeta.url = old; render(); alertMsg(er.message); });
+        var who = d.fbsave === 'richard' ? 'richard' : 'debbie', key = who === 'richard' ? 'url2' : 'url';
+        var u = document.getElementById('fbUrl').value.trim(), old = meta()[key];
+        A.fbMeta = A.fbMeta || {}; A.fbMeta[key] = u; editLink = false; render(); // show it at once, save in the background
+        call('fbLink', { url: u, who: who }).catch(function (er) { A.fbMeta[key] = old; render(); alertMsg(er.message); });
       } else if (d.fbreload) reload();
       else if (d.fbset) {
         var r = list().filter(function (x) { return x.id === d.id; })[0]; if (!r) return;
@@ -211,7 +222,12 @@ var Fb = (function () {
     var tries = 0, t = setInterval(function () {
       if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; } return; }
       clearInterval(t); window.fbImportResult = { running: true }; tab = 'fb'; render();
-      runImport(data).then(function (out) { window.fbImportResult = out; tab = 'fb'; render(); })
+      runImport(data).then(function (out) {
+        out.who = data.seller === 'richard' ? 'richard' : 'debbie';
+        var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); localStorage.removeItem('fb_next'); } catch (e) {}
+        if (out.who === 'debbie' && nx && Date.now() - nx.at < 30 * 60000 && meta().url2) { out.next = 1; setTimeout(function () { check(nx.mode, 'richard', true); }, 2500); }
+        window.fbImportResult = out; tab = 'fb'; render();
+      })
         .catch(function (er) { window.fbImportResult = { error: er.message }; alertMsg(er.message); });
     }, 500);
   }

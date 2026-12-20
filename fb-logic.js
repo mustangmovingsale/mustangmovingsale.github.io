@@ -7,6 +7,10 @@
 (function () {
   if (typeof Sale === 'undefined') return;
   var DEFAULT_URL = 'https://www.facebook.com/marketplace/profile/1143217094/';
+  // Dec 20: Richard's ads come in too, mixed in with Debbie's. Each ad's "who" says whose page it came from
+  // (shown on the admin page only), so a full check of one page never marks the other one's ads as gone.
+  var RICHARD_URL = 'https://www.facebook.com/marketplace/profile/530276663/';
+  function whoOf(r) { return r.who === 'richard' ? 'richard' : 'debbie'; }
   var STATUSES = { New: 1, Added: 1, Archived: 1 };
 
   function bad(m) { var e = new Error(m); e.user = true; throw e; }
@@ -30,7 +34,8 @@
 
   function setLink(db, a) {
     var u = String(a.url || '').trim();
-    if (!/^https:\/\/(www\.|m\.|web\.)?facebook\.com\/\S+$/.test(u)) bad('Please paste a facebook.com link (her Marketplace seller page).');
+    if (!/^https:\/\/(www\.|m\.|web\.)?facebook\.com\/\S+$/.test(u)) bad('Please paste a facebook.com link (a Marketplace seller page).');
+    if (a.who === 'richard') { meta(db).url2 = u.slice(0, 300); return { ok: true, url: meta(db).url2 }; }
     meta(db).url = u.slice(0, 300); return { ok: true, url: meta(db).url };
   }
 
@@ -39,6 +44,7 @@
      a.complete: false if the seller page didn't fully load, or it was a quick check (then nothing is marked sold/removed)
      a.mode: 'quick' | 'full' (Dec 20 bookmark). Each seen ad may carry fbs: a status word shown on her page (Pending…). */
   function importAds(db, a, now) {
+    var who = a.seller === 'richard' ? 'richard' : 'debbie';
     var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, goneNames = [], out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
     if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
     copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
@@ -46,11 +52,11 @@
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
       var d = det[n] || {}, r = find(db, n), title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
       if (!r) {
-        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30) };
+        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30), who: who };
         r.photo = keepPhoto(d.photo || s.photo, n);
         rows(db).push(r); out.added++; return;
       }
-      r.lastSeen = now;
+      r.lastSeen = now; r.who = who;
       if (r.live !== 'y') { r.live = 'y'; r.goneAt = ''; out.back++; }
       // Only real changes count: the sheet keeps "$20" as 20, and the seller page shortens titles, so compare
       // prices by amount and take a new title only from the ad's own page.
@@ -63,10 +69,10 @@
       if (changed) out.changed++;
       if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
-    if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n]) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
-    var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full' };
+    if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n] && whoOf(r) === who) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
+    var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full', who: who };
     if (out.added || out.gone) {
-      var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold' : ''].filter(Boolean).join(', ') + '.';
+      var txt = 'Facebook check (' + (who === 'richard' ? 'Richard' : 'Debbie') + '\'s page): ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold' : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
     }
     syncItems(db, now);
@@ -185,8 +191,8 @@
     demoSeed(db, now);
     var out = baseAdmin(db, now), m = meta(db);
     out.fbCats = cats(db);
-    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
-    out.fbMeta = { url: m.url || DEFAULT_URL, lastRun: m.lastRun || '', last: m.last || null };
+    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.who = whoOf(r); o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
+    out.fbMeta = { url: m.url || DEFAULT_URL, url2: m.url2 || RICHARD_URL, lastRun: m.lastRun || '', last: m.last || null };
     return out;
   };
   Sale.adminActions.fbImport = importAds;
