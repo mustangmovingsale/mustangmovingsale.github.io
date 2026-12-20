@@ -19,10 +19,19 @@ function fbBookmark() {
   var old = document.getElementById('mmsBox'); if (old) old.remove();
   var box = document.createElement('div'); box.id = 'mmsBox';
   box.style.cssText = 'position:fixed;top:70px;right:18px;z-index:2147483647;width:320px;background:#1B3A6B;color:#fff;border:3px solid #E3A946;border-radius:14px;padding:14px 16px;font:600 15px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';
-  box.innerHTML = '<div style="font:800 17px system-ui,sans-serif;color:#FFD98A;margin-bottom:6px">📥 Sale-site import</div><div id="mmsMsg">Starting…</div>';
+  // Dec 20: Google's pages (Messages) refuse innerHTML ("Trusted Types"), so the box is built from plain elements
+  // and messages fall back to plain text there.
+  var TT = null; try { if (window.trustedTypes) TT = trustedTypes.createPolicy('mmsale' + Date.now(), { createHTML: function (x) { return x; } }); } catch (e) {}
+  function setH(el, h) {
+    try { el.innerHTML = TT ? TT.createHTML(h) : h; return; } catch (e) {}
+    el.style.whiteSpace = 'pre-line';
+    el.textContent = String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+  var hd = document.createElement('div'); hd.style.cssText = 'font:800 17px system-ui,sans-serif;color:#FFD98A;margin-bottom:6px'; hd.textContent = '📥 Sale-site import';
+  var mg = document.createElement('div'); mg.id = 'mmsMsg'; mg.textContent = 'Starting…'; box.appendChild(hd); box.appendChild(mg);
   document.body.appendChild(box);
-  function say(h) { var m = document.getElementById('mmsMsg'); if (m) m.innerHTML = h; }
-  function stop(h) { say(h + '<div style="margin-top:10px"><button id="mmsX" style="font:700 14px system-ui;padding:6px 14px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer">Close</button></div>'); document.getElementById('mmsX').onclick = function () { box.remove(); }; }
+  function say(h) { var m = document.getElementById('mmsMsg'); if (m) setH(m, h); }
+  function stop(h) { say(h); var x = document.createElement('button'); x.textContent = 'Close'; x.style.cssText = 'display:block;margin-top:10px;font:700 14px system-ui;padding:6px 14px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer'; x.onclick = function () { box.remove(); }; box.appendChild(x); }
 
   async function vinted() {
     var P = null, h = location.hash.match(/mmsale=([^&]+)/);
