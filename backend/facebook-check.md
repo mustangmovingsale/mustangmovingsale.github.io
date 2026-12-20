@@ -6,11 +6,12 @@ Marketplace ads into the sale site's admin page, where Richard taps Add or Archi
 
 ## Rules
 
-1. Use only Richard's own Chrome: the one where https://www.facebook.com/me lands on
-   facebook.com/**DaubantFFXI**. Browser numbers change, so check each time: try each connected
-   browser, starting with Browser 1, and keep the first one that lands on DaubantFFXI. If a browser
-   lands on Debbie's profile (debbie.f.anderson.1), close that tab at once and move on. Never use
-   Debbie's Chrome and never go into her account. If none shows DaubantFFXI, stop and say so.
+1. Use only Richard's own Chrome. Its Claude in Chrome name is **"Rich's Chrome Browser"**: select that
+   browser by name (that is Richard's standing choice, so don't ask). Then check that
+   https://www.facebook.com/me lands on facebook.com/**DaubantFFXI**. If no browser has that name, try each
+   connected browser and keep the first one where facebook.com/me lands on DaubantFFXI. If a browser lands
+   on Debbie's profile (debbie.f.anderson.1), close that tab at once and move on. Never use Debbie's Chrome
+   and never go into her account. If none shows DaubantFFXI, stop and say so.
 2. Read only. Never message, comment, like, save, follow or change anything on Facebook.
 3. Work in ONE tab and close it when done. Don't leave pages loaded.
 4. Finish with one short report with the time (America/Chicago): how many ads on her page,
