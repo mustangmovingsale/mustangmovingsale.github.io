@@ -1,0 +1,102 @@
+/* Facebook Marketplace import (Dec 19, 2026). Adds to the shared sale rules (logic.js), on the site and in the
+   Google script (copy of this file = FbLogic.gs). Debbie's Marketplace ads are read in Richard's own Chrome and
+   sent here with fbImport. Each ad is one row of the "Marketplace" sheet:
+     id (fb + listing number), url, title, price, photo, desc, status (New | Added | Archived),
+     live (y = still on her page, gone = sold or removed), firstSeen, lastSeen, goneAt, decidedAt.
+   New ads wait on the admin page until Richard taps Add or Archive. Only Added + still-listed ads show to buyers. */
+(function () {
+  if (typeof Sale === 'undefined') return;
+  var DEFAULT_URL = 'https://www.facebook.com/marketplace/profile/1143217094/';
+  var STATUSES = { New: 1, Added: 1, Archived: 1 };
+
+  function bad(m) { var e = new Error(m); e.user = true; throw e; }
+  function rows(db) { if (!db.fb) db.fb = []; return db.fb; }
+  function meta(db) { db.meta = db.meta || {}; if (!db.meta.fb) db.meta.fb = {}; return db.meta.fb; }
+  function cut(s, n) { return String(s == null ? '' : s).replace(/\s+$/, '').slice(0, n); }
+  // Listing number from a number, "fb123…" or an item link. Kept as text ("fb" + digits) so the sheet never rounds it.
+  function num(v) { var m = String(v == null ? '' : v).match(/(?:item\/|^fb|^)(\d{6,})/); return m ? m[1] : ''; }
+  function find(db, n) { var id = 'fb' + n, r = rows(db); for (var i = 0; i < r.length; i++) if (String(r[i].id) === id) return r[i]; return null; }
+  function itemUrl(n) { return 'https://www.facebook.com/marketplace/item/' + n + '/'; }
+  function isFbPic(u) { return /fbcdn\.net|facebook\.com/.test(String(u || '')); }
+  // Google script only: copies a Facebook photo into the sale's Drive folder (Facebook photo links expire).
+  function keepPhoto(u, n) { if (!u || !isFbPic(u) || typeof Sale.fbCopyPhoto !== 'function') return u; try { return Sale.fbCopyPhoto(u, n) || u; } catch (e) { return u; } }
+
+  function setLink(db, a) {
+    var u = String(a.url || '').trim();
+    if (!/^https:\/\/(www\.|m\.|web\.)?facebook\.com\/\S+$/.test(u)) bad('Please paste a facebook.com link (her Marketplace seller page).');
+    meta(db).url = u.slice(0, 300); return { ok: true, url: meta(db).url };
+  }
+
+  /* a.seen: every ad on her seller page right now [{id or url, title, price, photo}]
+     a.details: { listingNumber: { desc, photo, title, price } } read from each NEW ad's own page
+     a.complete: false if the seller page didn't fully load (then nothing is marked sold/removed) */
+  function importAds(db, a, now) {
+    var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
+    if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
+    seen.forEach(function (s) {
+      var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
+      var d = det[n] || {}, r = find(db, n), title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
+      if (!r) {
+        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '' };
+        r.photo = keepPhoto(d.photo || s.photo, n);
+        rows(db).push(r); out.added++; return;
+      }
+      r.lastSeen = now;
+      if (r.live !== 'y') { r.live = 'y'; r.goneAt = ''; out.back++; }
+      if (title && title !== r.title) { r.title = title; out.changed++; }
+      if (price && price !== String(r.price)) { r.price = price; out.changed++; }
+      if (d.desc && !r.desc) r.desc = cut(d.desc, 4000);
+      if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
+    });
+    if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n]) { r.live = 'gone'; r.goneAt = now; out.gone++; } });
+    var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete };
+    if (out.added || out.gone) {
+      var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' sold or removed on Facebook' : ''].filter(Boolean).join(', ') + '.';
+      db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
+    }
+    return out;
+  }
+
+  function setStatus(db, a, now) {
+    var st = String(a.status || ''); if (!STATUSES[st]) bad('Unknown choice.');
+    var list = [].concat(a.ids || a.id || []), n = 0;
+    list.forEach(function (x) { var r = find(db, num(x)); if (r) { r.status = st; r.decidedAt = now; n++; } });
+    if (!n) bad('That Facebook ad was not found. Reload the page.');
+    return { ok: true, n: n };
+  }
+
+  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen }; }
+  function newest(a, b) { return Number(b.firstSeen || 0) - Number(a.firstSeen || 0); }
+
+  // Sample ads for the demo preview only (admin.html?demo=1).
+  function demoSeed(db, now) {
+    if (typeof Api === 'undefined' || !Api.demo || meta(db).seeded) return;
+    meta(db).seeded = 1; meta(db).url = DEFAULT_URL; meta(db).lastRun = now - 3600000;
+    [['1111111111111111', 'Sample: Wicker patio set (4 pieces)', '$120', 'Sofa, two chairs and a glass-top table. Cushions included. Some fading on the arms.', 'Added'],
+     ['2222222222222222', 'Sample: Kids bike, 20 inch', '$35', 'Blue, training wheels removed. Tires hold air.', 'Added'],
+     ['3333333333333333', 'Sample: Crock-Pot 6 quart', '$15', 'Works great, lid and insert have no chips.', 'New'],
+     ['4444444444444444', 'Sample: Box of Christmas lights', '$10', 'About 15 strands, all tested.', 'New']].forEach(function (s, k) {
+      rows(db).push({ id: 'fb' + s[0], url: itemUrl(s[0]), title: s[1], price: s[2], photo: '', desc: s[3], status: s[4], live: 'y', firstSeen: now - k * 3600000, lastSeen: now, goneAt: '', decidedAt: '' });
+    });
+  }
+
+  var basePublic = Sale.publicView, baseAdmin = Sale.adminView;
+  Sale.publicView = function (db, now) {
+    demoSeed(db, now);
+    var out = basePublic(db, now);
+    out.fb = rows(db).filter(function (r) { return r.status === 'Added' && r.live === 'y'; }).sort(newest).map(pub);
+    return out;
+  };
+  Sale.adminView = function (db, now) {
+    demoSeed(db, now);
+    var out = baseAdmin(db, now), m = meta(db);
+    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
+    out.fbMeta = { url: m.url || DEFAULT_URL, lastRun: m.lastRun || '', last: m.last || null };
+    return out;
+  };
+  Sale.adminActions.fbImport = importAds;
+  Sale.adminActions.fbSet = setStatus;
+  Sale.adminActions.fbLink = setLink;
+  Sale.fbNum = num;
+  Sale.FB_DEFAULT_URL = DEFAULT_URL;
+})();

@@ -1,0 +1,25 @@
+/* "Also on Facebook Marketplace" page: Debbie's ads that Richard added on the admin page (Dec 19, 2026). */
+(function () {
+  var ads = [], q = '', open = {};
+  var grid = document.getElementById('grid'), count = document.getElementById('count');
+  function short(s) { s = String(s || ''); return s.length > 400 ? s.slice(0, 400).replace(/\s+\S*$/, '') + '…' : s; }
+  function draw() {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var list = ads.filter(function (a) { var t = (a.title + ' ' + a.desc).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    count.textContent = ads.length ? list.length + (list.length === ads.length ? '' : ' of ' + ads.length) + ' item' + (ads.length === 1 ? '' : 's') : '';
+    if (!ads.length) { grid.innerHTML = '<div class="empty">Nothing here right now. Check back soon, or <a href="index.html">browse the rest of our sale</a>.</div>'; return; }
+    if (!list.length) { grid.innerHTML = '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
+    grid.innerHTML = list.map(function (a) {
+      var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
+      return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
+        '<a class="ph" href="' + esc(a.url) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(a.title) + ' on Facebook">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') + '</a>' +
+        '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (a.price ? '<div class="pr">' + esc(a.price) + '</div>' : '') +
+        (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
+        '<a class="go" href="' + esc(a.url) + '" target="_blank" rel="noopener">View on Facebook ↗</a></div></article>';
+    }).join('');
+  }
+  grid.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; draw(); });
+  document.getElementById('q').addEventListener('input', function () { q = this.value.trim(); draw(); });
+  Api.quiet('view').then(function (v) { ads = v.fb || []; draw(); })
+    .catch(function () { grid.innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
+})();
