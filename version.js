@@ -40,7 +40,7 @@
     }));
   }
   function pictures() {
-    var V = window.V; if (!V || !window.phSz || !matchMedia('(max-width:760px)').matches) return Promise.resolve(); // phones only (small copies)
+    var V = window.V; if (!V || !window.phSz) return Promise.resolve(); // phones get small copies, computers the full pictures the lists show (Dec 20)
     var seen = {}, urls = [];
     V.items.forEach(function (i) { if (i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && i.photos[0]) { var u = phSz(i.photos[0], 400); if (!seen[u]) { seen[u] = 1; urls.push(u); } } });
     var k = 0;
