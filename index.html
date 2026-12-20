@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.19-2344">
+<meta name="site-version" content="2026.12.19-2348">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -112,7 +112,7 @@ textarea{min-height:80px}
 <link rel="stylesheet" href="fun.css">
 <link rel="stylesheet" href="floor.css?v=4">
 <link rel="stylesheet" href="dollhouse.css?v=2">
-<link rel="stylesheet" href="entrance.css?v=3">
+<link rel="stylesheet" href="entrance.css?v=4">
 <link rel="stylesheet" href="viewer.css?v=3">
 <link rel="stylesheet" href="trail.css?v=2">
 <link rel="stylesheet" href="fullscreen.css?v=2">
@@ -138,6 +138,7 @@ textarea{min-height:80px}
       <nav class="tabs" id="tabs" aria-label="Rooms"></nav>
       <div class="actions">
         <button class="btn line" data-surprise="1">🎲 Surprise me</button>
+        <button class="btn line" id="overBtn" title="See our whole property from above" onclick="Entrance.overhead()">🛰️ Whole property (1.8 acres)</button>
         <button class="btn line" id="qrBtn" title="Show the sale's QR code and ways to share it">📱 QR code &amp; share</button>
         <button class="btn line" id="mineBtn">My offers and favorites</button>
         <button class="btn gold" id="bundleBtn">My bundle (0)</button>
@@ -166,7 +167,6 @@ textarea{min-height:80px}
         <button class="en-hot" data-enin="1" style="left:22.5%;top:31.2%;width:29.5%;height:10.6%" aria-label="Garage doors: come on in"></button>
       </div>
       <button class="en-sign" data-enin="1">Come on in! <span class="ar">↖</span></button>
-      <button class="btn line en-drive" data-enover="1">🛰️ Whole property (1.8 acres)</button>
     </div>
     <div class="en-cap"><p>Tap the front door to step inside and look around.</p><div class="btns3"><button class="btn line en-capover" data-enover="1">🛰️ Whole property (1.8 acres)</button><button class="btn navy" data-enin="1">Come on in 🚪</button></div></div>
   </section>

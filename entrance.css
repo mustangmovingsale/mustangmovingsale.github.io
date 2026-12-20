@@ -10,7 +10,7 @@ body:not(.outside) #entrance{display:none}
 .en-hot:focus-visible{outline:3px solid #FFD58A}
 .en-door{box-shadow:0 0 0 0 rgba(255,214,120,.9);animation:englow 2.4s infinite}
 @keyframes englow{50%{box-shadow:0 0 0 6px rgba(255,214,120,0)}}
-.en-sign{position:absolute;left:48%;top:42.5%;translate:-50% 0;display:flex;align-items:center;gap:6px;background:#FFF8EA;border:2px solid #9A5C08;border-radius:12px;padding:6px 14px 8px;font:700 clamp(18px,2.4vw,34px)/1 Caveat,cursive;color:#9A5C08;box-shadow:0 6px 14px rgba(60,40,10,.3);rotate:-4deg;cursor:pointer;transition:transform .2s}
+.en-sign{position:absolute;left:57%;top:56%;translate:-50% 0;display:flex;align-items:center;gap:6px;background:#FFF8EA;border:2px solid #9A5C08;border-radius:12px;padding:6px 14px 8px;font:700 clamp(18px,2.4vw,34px)/1 Caveat,cursive;color:#9A5C08;box-shadow:0 6px 14px rgba(60,40,10,.3);rotate:-4deg;cursor:pointer;transition:transform .2s}
 .en-sign:hover,.en-sign:focus-visible{transform:scale(1.06);outline:none}
 .en-sign .ar{font-family:Inter,sans-serif;font-size:.8em;color:#1F3A5F}
 .en-cap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
@@ -19,12 +19,9 @@ body:not(.outside) #entrance{display:none}
 .en-over img{width:100%;display:block;border-radius:10px}
 .en-over .lbl{position:absolute;left:12px;top:12px;background:rgba(31,58,95,.92);color:#fff;font-weight:700;border-radius:999px;padding:6px 14px;font-size:16px}
 /* Dec 19: computer only — the front-door line is gone and Whole property sits on the driveway between the pillars. */
-.en-drive{position:absolute;left:57%;top:58%;transform:translateX(-50%);box-shadow:0 6px 16px rgba(30,20,5,.35);white-space:nowrap;cursor:pointer}
-.en-drive:hover{background:#F3F6FB}
 @media (min-width:761px){.en-cap p,.en-cap .en-capover{display:none}.en-cap{justify-content:flex-end}}
 @media (max-width:760px){
-  .en-drive{display:none}
-  .en-frame{aspect-ratio:4/3}
+    .en-frame{aspect-ratio:4/3}
   .en-stage{inset:auto;left:0;top:0;width:205%;height:auto;aspect-ratio:2048/1000;transform:translate(-30%,-12%)}
   .en.going .en-stage{transform:translate(-210%,-150%) scale(4.5)}
   .en-sign{left:35%;top:41.5%;font-size:22px;padding:5px 10px 6px}
