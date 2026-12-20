@@ -1,6 +1,6 @@
 /* Sale site buttons (Dec 19, 2026): "🏠 House List View" (house.html) on top and "📘 … on Facebook Marketplace"
    (fb.html, only when there are Facebook ads) below it, stacked on the right of the pickup line under the
-   header, made bold and bright so they're easy to spot. Phone: the same two, stacked, above the listings. */
+   header, made bold and bright so they're easy to spot. Phone: just the header pair (the duplicate under the bulk strip was removed Dec 19). */
 (function () {
   var st = document.createElement('style');
   st.textContent =
@@ -32,9 +32,9 @@
   var tries = 0, t = setInterval(function () {
     if (++tries > 120) { clearInterval(t); return; }
     var v = window.V; if (!v) return;
-    var n = (v.fb || []).length, pk = document.getElementById('pickup'), bulk = document.getElementById('pvBulk');
+    var n = (v.fb || []).length, pk = document.getElementById('pickup');
     if (pk && !document.getElementById('fbLink')) { var a = document.createElement('div'); a.id = 'fbLink'; a.className = 'fbls'; a.innerHTML = links(n); pk.parentNode.appendChild(a); }
-    if (bulk && !document.getElementById('pvFbLink')) { var b = document.createElement('div'); b.id = 'pvFbLink'; b.className = 'pv-fbls'; b.innerHTML = links(n, true); bulk.parentNode.insertBefore(b, bulk.nextSibling); }
-    if (document.getElementById('fbLink') && (bulk ? document.getElementById('pvFbLink') : tries > 40)) clearInterval(t);
+    // Dec 19: no second copy of the buttons on phones; the header pair is enough
+    if (document.getElementById('fbLink')) clearInterval(t);
   }, 500);
 })();

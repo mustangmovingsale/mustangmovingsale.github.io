@@ -108,9 +108,8 @@ var Phone = (function () {
       '<div id="pvNew"></div>' +
       '<nav class="pv-chips sm" id="pvFilt" aria-label="Filters"></nav>' +
       '<div class="pv-row2"><label class="pv-sort">Sort <select id="pvSort"><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option><option value="loved">Most loved</option></select></label>' +
-      '<button class="pv-size" data-pvsize="1">📏 Size</button><button class="btn gold pv-swipe" data-pvswipe="1">👆 Swipe to browse</button></div>' +
+      '<button class="pv-size" data-pvsize="1">📏 Size</button></div>' +
       '<div class="pv-sizebox" id="pvSizeBox" hidden><label>Largest side up to <input id="pvMax" type="number" min="1" inputmode="numeric"> inches</label><button data-pvsizeclear="1">Clear</button></div>' +
-      '<div class="pv-count" id="pvCount"></div><div class="pv-grid" id="pvGrid"></div><div id="pvMore"></div>' +
       '<div class="pv-foot"><b>Pickup</b><span id="pvPick"></span>' +
       '<div class="pv-qr"><img src="qr.svg" alt="QR code that opens mustangmovingsale.github.io" width="132" height="132"><span><b>Our sale\'s QR code</b>Show this to a friend. They point their phone camera at it to open the sale.</span></div>' +
       '<div class="pv-fb"><button class="btn navy" data-pvmsg="1">Message us</button><button class="btn line" data-pvshareall="1">📤 Share our sale</button></div></div>' +
@@ -124,7 +123,7 @@ var Phone = (function () {
     el.Max.addEventListener('input', function () { pMax = +this.value || 0; draw(); });
   }
   function draw() {
-    if (!el.Grid || !V) return;
+    if (!el.Rooms || !V) return;
     var show = on();
     document.getElementById('phoneView').hidden = !show;
     if (!show) return;
@@ -143,12 +142,7 @@ var Phone = (function () {
     el.Filt.innerHTML = F.map(function (f) { return '<button data-pvfilt="' + f[0] + '" class="' + (pFilt === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('');
     el.Filt.hidden = !!pQ;
     document.querySelector('[data-pvsize]').classList.toggle('on', !!pMax);
-    var groups = sorted(Rooms.group(filtered(), pQ ? { min: 2 } : undefined));
-    var n = groups.length, where = pQ ? 'for “' + esc(pQ) + '”' : pRoom ? 'in the ' + esc(floorName(pRoom).toLowerCase()) : 'around the house';
-    el.Count.innerHTML = n + (n === 1 ? ' listing ' : ' listings ') + where + (pQ ? ' <button class="pv-clear" data-pvclear="1">Clear search</button>' : '');
-    el.Grid.innerHTML = n ? groups.map(card).join('') :
-      '<div class="empty">' + (pQ ? 'Nothing matched. Try another word.' : pRoom && !counts[pRoom] && pFilt === 'all' && !pMax ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here right now. Try another filter.') + '</div>';
-    el.More.innerHTML = pQ && bx.some(function (b) { return b.boxList; }) ? '<button class="btn line pv-boxq" data-pvboxq="1">🧰 Also look inside the treasure boxes (like the comic list)</button>' : '';
+    // Dec 19: the phone listings grid and Swipe to browse were removed (the House List View covers browsing)
     el.Bubble.hidden = !bundle.length; el.Bubble.querySelector('b').textContent = bundle.length;
   }
 
@@ -289,7 +283,7 @@ var Phone = (function () {
     document.body.classList.toggle('phone', on());
     MQ.addEventListener('change', function () { document.body.classList.toggle('phone', on()); if (!on() && pRoom) { window.room = pRoom; } if (window.V) render(); });
     new MutationObserver(fixSheet).observe(document.getElementById('sheetBody'), { childList: true });
-    setInterval(function () { if (on() && V && !document.hidden && el.Grid.querySelector('.pc-tm')) draw(); }, 60000); // keep countdowns current
+    // (countdown refresh removed with the phone listings grid, Dec 19)
   }
   init();
   return { on: on, draw: draw };
