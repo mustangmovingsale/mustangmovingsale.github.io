@@ -90,6 +90,20 @@ var Fb = (function () {
   /* For the check (Claude in Chrome / Claude Code), run from this admin page in Richard's Chrome:
      Fb.known() → listing numbers already imported or archived (no need to open those ads again)
      Fb.runImport({ seen: [...], details: {...}, complete: true }) → saves and returns the counts */
+  /* Hand-off from the Facebook tab: the check opens admin.html?tab=fb#fbimport=<JSON> in the same tab
+     (photo links can't leave Facebook any other way). Once signed in, it saves and shows the result. */
+  function fromHash() {
+    var m = location.hash.match(/^#fbimport=(.+)$/); if (!m) return;
+    var data; try { data = JSON.parse(decodeURIComponent(m[1])); } catch (e) { window.fbImportResult = { error: 'Bad import data.' }; return; }
+    try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
+    var tries = 0, t = setInterval(function () {
+      if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; } return; }
+      clearInterval(t); window.fbImportResult = { running: true };
+      runImport(data).then(function (out) { window.fbImportResult = out; tab = 'fb'; render(); })
+        .catch(function (er) { window.fbImportResult = { error: er.message }; alertMsg(er.message); });
+    }, 500);
+  }
+  fromHash();
   function known() { return list().map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
   function runImport(data) { return call('fbImport', data).then(function (out) { return reload().then(function () { return out; }); }); }
   return { view: view, wire: wire, known: known, runImport: runImport, url: function () { return meta().url; } };
