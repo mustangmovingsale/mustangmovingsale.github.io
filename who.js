@@ -28,8 +28,8 @@ var Who = (function () {
   function load(force) {
     if (S.busy || (!force && S.data && Date.now() - S.at < 300000 && S.data.days >= S.days)) return;
     S.busy = true;
-    Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) { S.busy = false; S.data = d; S.at = Date.now(); if (typeof tab !== 'undefined' && tab === 'people') render(); })
-      .catch(function () { S.busy = false; S.data = { ok: false }; if (typeof tab !== 'undefined' && tab === 'people') render(); });
+    Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) { S.busy = false; S.data = d; S.at = Date.now(); if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); })
+      .catch(function () { S.busy = false; S.data = { ok: false }; if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); });
   }
   function fmt(t, o) { try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o)).format(new Date(t)); } catch (e) { return new Date(t).toLocaleString(); } }
   function day(t) { return fmt(t, { year: 'numeric', month: '2-digit', day: '2-digit' }); }
