@@ -6,9 +6,10 @@ Marketplace ads into the sale site's admin page, where Richard taps Add or Archi
 
 ## Rules
 
-1. Use only Richard's own Chrome. Its Claude in Chrome name is **"Rich's Chrome Browser"**: select that
-   browser by name (that is Richard's standing choice, so don't ask). Then check that
-   https://www.facebook.com/me lands on facebook.com/**DaubantFFXI**. If no browser has that name, try each
+1. Use only Richard's own Chrome: select the browser whose deviceId is
+   **7703f196-88ea-4f3b-bf25-d70069465193**, whatever name it shows (names change; this is Richard's
+   standing choice, so don't ask). Then check that
+   https://www.facebook.com/me lands on facebook.com/**DaubantFFXI**. If no browser has that deviceId, try each
    connected browser and keep the first one where facebook.com/me lands on DaubantFFXI. If a browser lands
    on Debbie's profile (debbie.f.anderson.1), close that tab at once and move on. Never use Debbie's Chrome
    and never go into her account. If none shows DaubantFFXI, stop and say so.
