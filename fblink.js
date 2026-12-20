@@ -26,7 +26,7 @@
   function links(n, phone) {
     var c = phone ? 'pv-fbl' : 'fbl';
     var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>House view Items list<span class="go">›</span></a>';
-    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>' + n + ' more on Facebook' + (phone ? '' : ' Marketplace') + '<span class="go">›</span></a>';
+    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>Facebook Items list<span class="go">›</span></a>';
     return h;
   }
   var tries = 0, t = setInterval(function () {
