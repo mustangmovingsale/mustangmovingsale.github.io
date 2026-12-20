@@ -91,7 +91,9 @@ function fbBookmark() {
     var inp = await until(function () { return [].slice.call(document.querySelectorAll('input')).filter(function (i) { return vis(i) && /name|phone|number/i.test((i.placeholder || '') + ' ' + (i.getAttribute('aria-label') || '')); })[0]; }, 15000);
     if (!inp) return fail(/pair|qr/i.test(document.body.innerText) ? 'Messages isn\'t paired with your Phone yet. On your Phone open Messages → your picture → <b>Device pairing</b> and scan the code on this page, then click <b>Text it</b> again.' : 'I couldn\'t find where to type the number.');
     type(inp, P.to);
-    var pick = await until(function () { return [].slice.call(document.querySelectorAll('button, [role=option], mw-contact-selector-button')).filter(function (b) { var t = b.innerText || ''; return vis(b) && (/send to/i.test(t) || (digits && t.replace(/\D/g, '').slice(-10) === digits)); })[0]; }, 8000);
+    // Dec 20: click Google's real "Send to +1…" button (its outer mw-contact-selector-button wrapper ignores clicks).
+    var pick = await until(function () { var m = function (b) { var t = b.innerText || ''; return vis(b) && (/send to/i.test(t) || (digits && t.replace(/\D/g, '').slice(-10) === digits)); };
+      return [].slice.call(document.querySelectorAll('mw-contact-selector-button button, button')).filter(m)[0] || [].slice.call(document.querySelectorAll('[role=option]')).filter(m)[0]; }, 8000);
     if (pick) pick.click(); else inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
     var ta = await until(function () { return [].slice.call(document.querySelectorAll('textarea, [contenteditable=true]')).filter(vis)[0]; }, 12000);
     if (!ta) return fail('I couldn\'t open the chat with ' + who + '.');
