@@ -5,7 +5,8 @@
    Uses globals from admin.html (A, call, esc, when, render, tab). */
 function fbPrice(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
 var Fb = (function () {
-  var editLink = false, openArch = false, openGone = false, catEdit = '', catDel = '';
+  var editLink = false, openArch = false, openGone = false, catEdit = '', catDel = '', aPick = 'all', aShut = {};
+  try { aShut = JSON.parse(localStorage.getItem('fb_ashut') || '{}') || {}; } catch (e) {}
 
   function css() {
     if (document.getElementById('fbCss')) return;
@@ -30,7 +31,8 @@ var Fb = (function () {
       '.fbx .fbpick{display:flex!important;flex-direction:row;text-align:left;margin:0;align-items:center;gap:6px;width:100%;font-weight:700;font-size:13px;color:#1B3A6B}.fbsel{flex:1;min-width:0;font:600 14px Inter,system-ui,sans-serif;color:#1B3A6B;padding:6px 8px;border:1.5px solid #C9B99A;border-radius:8px;background:#fff}' +
       '.fbcats{margin-top:14px}.fbcat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #EEE4D3}.fbcat:first-of-type{border-top:0}.fbcat .nm{flex:1;min-width:180px;font-weight:800;color:#1B3A6B;font-size:16px}.fbcat .nm small{font-weight:600;color:#2B4A75}' +
       '.fbcat input{flex:1;min-width:200px;font:600 15px Inter,system-ui,sans-serif;padding:8px 10px;border:1.5px solid #C9B99A;border-radius:8px;color:#1B3A6B}.fbcat .btn.sm{min-height:36px;padding:5px 10px;font-size:14px}.fbcat.del{background:#FCEDEA;border-radius:10px;padding:8px 10px;color:#7A2219}.fbcat.del select{font:inherit;padding:4px 6px}' +
-      '.fbcathd{margin:12px 0 6px;font:800 16px Inter,system-ui,sans-serif;color:#1B3A6B}' +
+      '.fbcathd{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 6px;padding:4px 0 6px;background:none;border:0;border-bottom:2px solid #E3A946;cursor:pointer;text-align:left;font:800 17px Inter,system-ui,sans-serif;color:#1B3A6B}.fbcathd span{margin-left:auto;font-size:14px;background:#FFF1D6;border-radius:999px;padding:3px 11px}' +
+      '.fbchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.fbchips button{font:700 14px Inter,system-ui,sans-serif;color:#1F3A5F;background:#fff;border:2px solid #1F3A5F;border-radius:999px;padding:5px 12px;min-height:36px;cursor:pointer}.fbchips button.on{background:#1F3A5F;color:#fff}' +
       '.fbtag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#FFE7B0;color:#5A3A00}.fbtag.gone{background:#F2D3CF;color:#7A2219}';
     document.head.appendChild(st);
   }
@@ -72,6 +74,16 @@ var Fb = (function () {
     }).join('');
     return h + '<div class="fbcat add"><input id="fbCatNew" placeholder="New category name" maxlength="60"><button class="btn green" data-fbcatadd="1" title="Add this category at the bottom of the list">➕ Add category</button></div></div>';
   }
+  // "On the sale site": category buttons at the top (All or one) and fold-up sections, remembered per device.
+  function onSite(on) {
+    var cs = cats(); if (aPick !== 'all' && !catOf(aPick)) aPick = 'all';
+    var h = '<div class="fbchips"><button data-fbpickcat="all" class="' + (aPick === 'all' ? 'on' : '') + '" title="Show every category">All (' + on.length + ')</button>' +
+      cs.map(function (c) { var n = on.filter(function (r) { return r.cat === c.id; }).length; return '<button data-fbpickcat="' + esc(c.id) + '" class="' + (aPick === c.id ? 'on' : '') + '" title="Show only ' + esc(c.name) + '">' + esc(c.name) + ' (' + n + ')</button>'; }).join('') + '</div>';
+    return h + cs.filter(function (c) { return aPick === 'all' || c.id === aPick; }).map(function (c) {
+      var g = on.filter(function (r) { return r.cat === c.id; }), sh = !!aShut[c.id];
+      return '<button class="fbcathd" data-fbfold="' + esc(c.id) + '" aria-expanded="' + !sh + '" title="' + (sh ? 'Show' : 'Hide') + ' this category">' + esc(c.name) + ' (' + g.length + ')<span>' + (sh ? '▸ Show' : '▾ Hide') + '</span></button>' + (sh ? '' : grid(g, 'No ads in this category yet.'));
+    }).join('');
+  }
   function grid(rs, empty) { return rs.length ? '<div class="fbgrid">' + rs.map(card).join('') + '</div>' : '<p class="fbnote">' + empty + '</p>'; }
 
   function view() {
@@ -89,7 +101,7 @@ var Fb = (function () {
       '<p class="fbnote" style="margin:8px 0 0">' + last + '<br>The check button works only on the Laptop. Anywhere else, open Claude and tap <b>Run now</b> on the scheduled task <b>Facebook ads check</b>. A check takes a few minutes; then tap Refresh list.</p></div>' +
       '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
-      (on.length ? cats().map(function (c) { var g = on.filter(function (r) { return r.cat === c.id; }); return '<div class="fbcathd">' + esc(c.name) + ' (' + g.length + ')</div>' + grid(g, 'No ads in this category yet.'); }).join('') : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Also on Facebook Marketplace" page.')) +
+      (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Also on Facebook Marketplace" page.')) +
       catBox(on) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
       '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>Sold or removed on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that disappear from her page land here and leave the sale site.') + '</details></div>';
@@ -100,8 +112,10 @@ var Fb = (function () {
     var root = document.getElementById('main'); if (!root) return;
     ['fbArch', 'fbGone'].forEach(function (id) { var d = document.getElementById(id); if (d) d.ontoggle = function () { if (id === 'fbArch') openArch = d.open; else openGone = d.open; }; });
     root.onclick = function (e) {
-      var b = e.target.closest('[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove]'); if (!b || tab !== 'fb' || b.disabled) return;
+      var b = e.target.closest('[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove],[data-fbpickcat],[data-fbfold]'); if (!b || tab !== 'fb' || b.disabled) return;
       var d = b.dataset;
+      if (d.fbpickcat) { aPick = d.fbpickcat; if (aPick !== 'all') aShut[aPick] = false; render(); return; }
+      if (d.fbfold) { aShut[d.fbfold] = !aShut[d.fbfold]; try { localStorage.setItem('fb_ashut', JSON.stringify(aShut)); } catch (x) {} render(); return; }
       if (catClick(d)) return;
       if (d.fbedit) { editLink = true; render(); var i = document.getElementById('fbUrl'); if (i) i.focus(); }
       else if (d.fbcancel) { editLink = false; render(); }
