@@ -11,15 +11,24 @@
     var h = +m[4], ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12;
     return 'Version ' + (+m[2]) + '/' + (+m[3]) + ' ' + h + ':' + m[5] + ' ' + ap;
   }
-  // Dec 19: "Loading…" shows at the bottom from the start; the version replaces it only when everything is done.
-  var el = null;
+  // Dec 19: "Loading…" shows from the start; the version replaces it only when everything is done.
+  // Phones: at the bottom. Computer (Dec 19, later): at the top, left of Sign out in the admin bar,
+  // or left of the 🔑 Admin key when not signed in.
+  var el = null, txt = '⏳ Loading…', wait = true;
   function slot() {
     if (el) return el;
-    var st = document.createElement('style'); st.textContent = '.site-ver{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#2E5185;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}.site-ver.wait{color:#7A4E0A}body:not(.outside) .site-ver{display:none}';
+    var st = document.createElement('style'); st.textContent = '.site-ver{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#2E5185;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}.site-ver.wait{color:#7A4E0A}body:not(.outside) .site-ver{display:none}' +
+      '.site-ver-top{font:700 14px Inter,system-ui,sans-serif;color:#2E5185;white-space:nowrap}.site-ver-top.wait{color:#7A4E0A}.ab .site-ver-top{color:#fff;margin-right:6px}.ab .site-ver-top.wait{color:#FFE08A}' +
+      'body:not(.outside) .site-ver-top,body.ab-on header .site-ver-top{display:none}@media (min-width:761px){.site-ver{display:none}}@media (max-width:760px){.site-ver-top{display:none}}';
     document.head.appendChild(st);
-    el = document.createElement('div'); el.className = 'site-ver wait'; el.textContent = '⏳ Loading…'; document.body.appendChild(el); return el;
+    el = document.createElement('div'); document.body.appendChild(el); paint(); return el;
   }
-  function show() { var e = slot(); e.className = 'site-ver'; e.textContent = label(); }
+  function paint() {
+    if (el) { el.className = 'site-ver' + (wait ? ' wait' : ''); el.textContent = txt; }
+    Array.prototype.forEach.call(document.querySelectorAll('.site-ver-top'), function (t) { t.className = 'site-ver-top' + (wait ? ' wait' : ''); t.textContent = txt; });
+  }
+  window.SiteVer = { paint: paint };
+  function show() { txt = label(); wait = false; slot(); paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slot); else slot();
   // Background loading: the other pages and their code, then the pictures the lists show first.
   function pagesAndCode() {

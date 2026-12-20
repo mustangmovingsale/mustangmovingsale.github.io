@@ -84,8 +84,9 @@ var AdminBar = (function () {
       h += chip(adminHref('tab=items&ifilt=Pending'), '⏳', counts.pending, 'pending', 'items:Pending', 'See pending sales');
       if (counts.drafts) h += chip(adminHref('tab=items&ifilt=draft'), '📝', counts.drafts, counts.drafts === 1 ? 'draft' : 'drafts', 'items:draft', 'See drafts: saved but not on the site yet');
     }
-    h += '<span class="ab-sep"></span><button class="ab-out" data-about="1" title="Sign out of admin on this device">🚪 Sign out</button></div>';
+    h += '<span class="ab-sep"></span><span class="site-ver-top"></span><button class="ab-out" data-about="1" title="Sign out of admin on this device">🚪 Sign out</button></div>';
     bar.innerHTML = h;
+    if (window.SiteVer) SiteVer.paint(); // Dec 19: version sits left of Sign out (landing page, computer)
     setH();
     sheetStrip();
   }
