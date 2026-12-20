@@ -71,6 +71,7 @@ var Arr = (function () {
   function handles() { return '<span class="h-rot" data-h="rot" title="Drag to rotate"></span><span class="h-size" data-h="size" title="Drag to resize"></span>'; }
   function decHtml(p) { return Decor.html(p, true, K()).replace('class="ap dec', 'class="ap dec' + (sel === 'dc:' + p.id ? ' sel' : '')).replace(/<\/div>$/, (sel === 'dc:' + p.id ? handles() : '') + '</div>'); }
   function view() {
+    room0();
     var FL = floorsList(), a = art(), u = unit ? itemOf(unit) : null, pl = placedHere(), tr = tray();
     var counts = {}; A.items.forEach(function (i) { if (i.host && i.host.indexOf('F:') === 0) counts[i.host.slice(2)] = (counts[i.host.slice(2)] || 0) + 1; });
     var h = '<h2>Room floors</h2><p class="small" style="margin-top:-6px">Arrange each room\'s sales floor. Drag a piece to move it, pull the corner to resize, use the round handle to rotate. The plants, platforms, stools, rugs and shelves are pieces too. Changes save as you go, and the public room shows exactly this.</p>' +
@@ -165,7 +166,8 @@ var Arr = (function () {
     moved.forEach(function (i) { save(i); }); if (dec) saveDec();
     return moved.length || dec;
   }
-  function draw() { var key = floor + '|' + unit; if (key !== U.key) { U.key = key; U.stack = []; U.last = snap(); } var r = rescue(); $('main').innerHTML = view(); wire(); refreshStale(); if (r) setStatus('Moved pieces that were off the edge back into the room ✓'); }
+  function room0() { var key = floor + '|' + unit; if (key !== U.key) { U.key = key; U.stack = []; U.last = snap(); } } // a new room starts a fresh Undo list
+  function draw() { room0(); var r = rescue(); $('main').innerHTML = view(); wire(); refreshStale(); if (r) setStatus('Moved pieces that were off the edge back into the room ✓'); }
 
   function selectPiece(id) {
     sel = id;
