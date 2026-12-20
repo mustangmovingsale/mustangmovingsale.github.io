@@ -11,11 +11,16 @@
     var h = +m[4], ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12;
     return 'Version ' + (+m[2]) + '/' + (+m[3]) + ' ' + h + ':' + m[5] + ' ' + ap;
   }
-  function show() {
-    var el = document.createElement('div'); el.className = 'site-ver'; el.textContent = label();
-    var st = document.createElement('style'); st.textContent = '.site-ver{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#2E5185;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}body:not(.outside) .site-ver{display:none}';
-    document.head.appendChild(st); document.body.appendChild(el);
+  // Dec 19: "Loading…" shows at the bottom from the start; the version replaces it only when everything is done.
+  var el = null;
+  function slot() {
+    if (el) return el;
+    var st = document.createElement('style'); st.textContent = '.site-ver{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#2E5185;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}.site-ver.wait{color:#7A4E0A}body:not(.outside) .site-ver{display:none}';
+    document.head.appendChild(st);
+    el = document.createElement('div'); el.className = 'site-ver wait'; el.textContent = '⏳ Loading…'; document.body.appendChild(el); return el;
   }
+  function show() { var e = slot(); e.className = 'site-ver'; e.textContent = label(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slot); else slot();
   // Background loading: the other pages and their code, then the pictures the lists show first.
   function pagesAndCode() {
     return Promise.all(['house.html', 'fb.html', 'guide.html'].map(function (u) {
