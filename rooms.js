@@ -404,6 +404,7 @@ var Rooms = (function () {
       var pi = itemById(p.dataset.sf), go = pi && Sale.portalOf(pi);
       if (go && !e.target.closest('[data-sf] [data-sf]')) { closePop(); goRoom(go); return; } // Dec 20: a shop sign opens the shop
       if (pi && pi.shelf && !e.target.closest('[data-sf] [data-sf]')) { closePop(); Floor.openUnit(pi.id); }
+      else if (pi && pi.kind === 'box') { closePop(); openBox(pi.id, true); } // Dec 20: a whole set in a room opens straight to the set (no chest animation)
       else { closePop(); openItem(p.dataset.sf); }
       return;
     }

@@ -14,6 +14,7 @@ var Shops = (function () {
   // Lots and collections: the lot box goes where its pieces are.
   function inShop(i, k) {
     if (!Sale.fits(i.room, k)) return false;
+    if (i.kind === 'box' && String(i.host || '') === 'F:' + k) return true; // a whole set standing in the shop as one piece
     if (i.kind === 'box') return (V.items || []).some(function (x) { return x.lot === i.id && Sale.spotFloor(x, find) === k; });
     if (!i.host && i.lot) { var L = find(i.lot); return !!L && inShop(L, k); } // an unplaced piece of a lot that's in the shop
     return Sale.spotFloor(i, find) === k;
