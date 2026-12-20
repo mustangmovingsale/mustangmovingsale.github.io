@@ -17,7 +17,7 @@ header{background:var(--navy);color:#fff}
 header .wrap{display:flex;min-width:0;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
 header b{font-size:20px}
 nav{display:flex;gap:6px;flex-wrap:wrap}
-nav button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;min-height:44px}
+nav button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;padding:8px 9px;font-weight:700;min-height:44px}
 nav button.on{background:#fff;color:var(--navy)}
 .badge{background:var(--gold);color:#3A2400;border-radius:99px;padding:0 7px;margin-left:4px;font-size:13px}
 .btn{border:0;border-radius:9px;padding:8px 14px;font-weight:700;min-height:44px;cursor:pointer}
@@ -53,6 +53,7 @@ textarea{min-height:70px}
 .prev{display:flex;gap:8px;flex-wrap:wrap}.prev img{width:110px;height:110px;object-fit:cover;border-radius:8px}
 .err{color:var(--red);font-weight:700}.ok{color:var(--green);font-weight:700}
 [hidden]{display:none!important}
+.rqc.rqnew{border:2px solid var(--gold);background:#FFFBF0}.rqwho{font-weight:600;margin-top:2px}.rqtext{white-space:pre-wrap;font-size:17px;margin:8px 0}.rqlink{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}.rqi{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:4px 4px 4px 10px;background:#F7F9FC}.bsm{min-height:36px;padding:4px 10px;font-size:14px}
 .sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lbl{display:block;font-weight:600;margin-bottom:4px}details.more>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 0}.eph{width:130px}.eph img{width:130px;height:110px;object-fit:cover;border-radius:8px;display:block}.eph input{width:100%;margin-top:4px}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.filters button{background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-weight:600;min-height:40px}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .login{max-width:420px;margin:60px auto}
@@ -185,6 +186,7 @@ textarea{min-height:70px}
     <button data-tab="add">Add item</button>
     <button data-tab="lot">Add a lot</button>
     <button data-tab="floors">Room floors</button>
+    <button data-tab="requests">🔍 Requests<span class="badge" id="rBadge" hidden></span></button>
     <button data-tab="offers">Offers</button>
     <button data-tab="people">Buyers</button>
     <button data-tab="totals">Totals</button>
@@ -195,7 +197,7 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=4"></script>
+<script src="logic.js?v=6"></script>
 <script src="fb-logic.js?v=12"></script>
 <script src="api.js?v=7"></script>
 <script src="floor.js?v=7"></script>
@@ -212,11 +214,12 @@ textarea{min-height:70px}
 <script src="pic.js?v=1"></script>
 <script src="gemedit.js?v=6"></script>
 <script src="sign.js?v=1"></script>
-<script src="adminbar.js?v=4"></script>
+<script src="adminbar.js?v=7"></script>
 <script src="fbbook.js?v=5"></script>
 <script src="fbadmin.js?v=14"></script>
 <script src="housegroups.js?v=4"></script>
 <script src="houseadmin.js?v=2"></script>
+<script src="reqadmin.js?v=1"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -261,10 +264,11 @@ function pill(s, i) { if (i && i.draft) return '<span class="pill p-Draft">Draft
 function render() {
   var unseen = A.log.filter(function (n) { return !n.seen; }).length;
   $('nBadge').hidden = !unseen; $('nBadge').textContent = unseen;
+  var rn = ReqAdmin.newCount(); $('rBadge').hidden = !rn; $('rBadge').textContent = rn;
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
   AdminBar.adminTabChanged(tab);
   drawEditBanner();
-  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, people: people, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
+  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, requests: ReqAdmin.view, people: people, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();
   if (tab === 'floors') Arr.wire();
@@ -272,6 +276,7 @@ function render() {
   if (tab === 'items') wireItems();
   if (tab === 'fb') Fb.wire();
   if (tab === 'house') HouseAdmin.wire();
+  if (tab === 'requests') ReqAdmin.wire();
 }
 
 // Edit mode (Dec 18): opened from "✏️ Edit this room" on the sales site. Changes save as you go; Done goes back to that room.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.20-0220">
+<meta name="site-version" content="2026.12.20-0424">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -37,8 +37,9 @@ header.top .wrap{position:relative}header.top .toprow{padding-right:38px}body.ph
 .pickup{font-size:14px;color:var(--ink2);font-weight:600;padding:0}
 /* Dec 19: search sits on the pickup line so the buttons move up beside the title (one less header line) */
 /* Dec 19: compact header buttons so the whole row fits beside the title (computers) */
-@media (min-width:901px){header .actions{gap:6px}header .actions .btn{padding:6px 11px;font-size:14px;min-height:40px}#overBtn{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding-top:4px;padding-bottom:4px}#overBtn small{font-size:12px;font-weight:600}header .actions .ab-key{padding:6px 9px;font-size:17px}header .actions .site-ver-top{font-size:12px}}
-#overBtn small{display:block}
+@media (min-width:901px){header .actions{gap:6px}header .actions .btn{padding:6px 11px;font-size:14px;min-height:40px}#overBtn,#reqBtn{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding-top:4px;padding-bottom:4px}#overBtn small,#reqBtn small{font-size:12px;font-weight:600}header .actions .ab-key{padding:6px 9px;font-size:17px}header .actions .site-ver-top{font-size:12px}}
+#overBtn small,#reqBtn small{display:block}
+.rq-pics{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.rq-pic{position:relative}.rq-pic img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block;border:1px solid #D9E0EA}.rq-pic button{position:absolute;top:-8px;right:-8px;width:30px;height:30px;min-height:0;border-radius:50%;border:2px solid #fff;background:#A8322A;color:#fff;font-weight:700;cursor:pointer;padding:0}.rq-add{cursor:pointer;display:inline-flex;align-items:center;gap:6px}.rq-add small{font-weight:600}
 .pickrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:0 0 10px}
 body.phone .pickrow{display:none!important}
 .banner{background:var(--navy);color:#fff;margin:18px 0 0;border-radius:14px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
@@ -119,7 +120,7 @@ textarea{min-height:80px}
 <link rel="stylesheet" href="viewer.css?v=3">
 <link rel="stylesheet" href="trail.css?v=2">
 <link rel="stylesheet" href="fullscreen.css?v=2">
-<link rel="stylesheet" href="phone.css?v=9">
+<link rel="stylesheet" href="phone.css?v=10">
 <link rel="icon" href="favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="16x16" href="img/icon-16.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png?v=2">
@@ -140,7 +141,7 @@ textarea{min-height:80px}
       </div>
       <nav class="tabs" id="tabs" aria-label="Rooms"></nav>
       <div class="actions">
-        <button class="btn line" data-surprise="1">🎲 Surprise me</button>
+        <button class="btn line" id="reqBtn" data-rqopen="" title="Tell us what you're looking for. Most of what we're selling isn't listed yet."><span>🔍 Looking for</span><small>something?</small></button>
         <button class="btn line" id="overBtn" title="See our whole property from above" onclick="Entrance.overhead()"><span>🛰️ Whole property</span><small>1.8 acres</small></button>
         <button class="btn line" id="qrBtn" title="Show the sale's QR code and ways to share it">📱 QR code &amp; share</button>
         <button class="btn line" id="mineBtn">My offers and favorites</button>
@@ -238,7 +239,7 @@ textarea{min-height:80px}
 <div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
-<script src="logic.js?v=5"></script>
+<script src="logic.js?v=6"></script>
 <script src="fb-logic.js?v=12"></script>
 <script src="api.js?v=7"></script>
 <script src="floor.js?v=8"></script>
@@ -248,12 +249,13 @@ textarea{min-height:80px}
 <script src="picsize.js?v=1"></script>
 <script src="viewer.js?v=6"></script>
 <script src="bundles.js?v=2"></script>
-<script src="rooms.js?v=21"></script>
+<script src="rooms.js?v=22"></script>
+<script src="requests.js?v=1"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="nav.js?v=2"></script>
 <script src="extlinks.js?v=1"></script>
 <script src="entrance.js?v=7"></script>
-<script src="adminbar.js?v=6"></script>
+<script src="adminbar.js?v=7"></script>
 <script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
 var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=6', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
 try { if (localStorage.getItem('ms_pw')) AdminTools.load(); } catch (e) {}</script>
@@ -483,7 +485,7 @@ function bundleDlg() {
   document.querySelectorAll('[data-bname]').forEach(function (inp) { inp.addEventListener('change', function () { Bundles.rename(inp.dataset.bname, inp.value); syncB(); render(); }); });
 }
 function mineDlg() {
-  openDlg('My offers and favorites', '<p style="margin:0">Enter the phone number or email you used. You\'ll see only your own offers and favorites. Adding it here also keeps your favorites for your next visit and other devices.</p>' + contactFields(false) + '<div class="err" id="dErr"></div><div id="mine"></div>',
+  openDlg('My offers and favorites', '<p style="margin:0">Enter the phone number or email you used. You\'ll see only your own offers, favorites and requests. Adding it here also keeps your favorites for your next visit and other devices.</p>' + contactFields(false) + '<div class="err" id="dErr"></div><div id="mine"></div>',
     '<button class="btn line" data-close>Close</button><button class="btn navy" id="go">Look up</button>');
   document.getElementById('go').onclick = function () {
     var c = readContact(); busy(true);
@@ -501,6 +503,7 @@ function mineDlg() {
           (o.status === 'open' ? '<span style="display:flex;gap:6px"><input type="number" min="1" placeholder="New amount" style="width:130px" id="r_' + o.id + '"><button class="btn navy" style="min-height:44px" data-raise="' + o.id + '">Raise</button></span>' : '') + '</div>';
       }).join('') : '<p>No offers found for that phone or email.</p>';
       h += '<h3 style="font-size:18px;margin-top:10px">Your favorites</h3>' + (Object.keys(myFavs).length ? Object.keys(myFavs).map(function (id) { var i = itemById(id); return i ? '<div class="brow"><span>' + esc(i.name) + ' #' + id + '</span><span>' + esc(i.status) + '</span></div>' : ''; }).join('') : '<p>No favorites yet.</p>');
+      h += Req.mine(r.requests);
       document.getElementById('mine').innerHTML = h; render();
     }).catch(fail);
   };
@@ -579,7 +582,7 @@ Entrance.init(); Trail.init(); document.body.classList.add('has-trail');
 AdminBar.init();
 load(); setInterval(load, 120000);
 </script>
-<script src="phone.js?v=7"></script>
+<script src="phone.js?v=8"></script>
 <script src="counts.js?v=2"></script>
 <script src="version.js?v=6"></script>
 <script src="fblink.js?v=11"></script>

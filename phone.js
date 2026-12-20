@@ -138,7 +138,8 @@ var Phone = (function () {
     var nf = Object.keys(myFavs).filter(function (id) { return itemById(id); }).length, nb = Bundles.total();
     el.Filt.innerHTML = '<button data-pvfavs="1" title="See the items you saved with ♡">♥ My favorites <small>' + nf + '</small></button>' +
       '<button data-pvbundle="1" title="See your bundles and make an offer on any of them">🧺 My bundle' + (Bundles.list().length > 1 ? 's' : '') + ' <small>' + nb + '</small></button>' +
-      '<button data-pvmine="1" title="Look up your offers by phone or email">📋 My offers</button>';
+      '<button data-pvmine="1" title="Look up your offers and requests by phone or email">📋 My offers</button>' +
+      '<button data-rqopen="" title="Tell us what you\'re looking for. Most of what we\'re selling isn\'t listed yet.">🔍 Looking for…?</button>';
     // Dec 19: the phone listings grid and Swipe to browse were removed (the House List View covers browsing)
     var bt = Bundles.total(); el.Bubble.hidden = !bt; el.Bubble.querySelector('b').textContent = bt; el.Bubble.setAttribute('aria-label', 'Open my bundles (' + bt + ' items)');
   }
@@ -255,7 +256,8 @@ var Phone = (function () {
     function vrow(a) { return '<a class="brow pv-favrow" href="' + esc(a.url) + '" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pc-no">📷</span>') + '<span><b>' + esc(a.title) + '</b><br>' + esc(a.price || '') + ' · View on Vinted ↗</span><span class="go">›</span></a>'; }
     function part(t, L, V2) { var n = L.length + (V2 ? V2.length : 0); return '<h3>' + t + ' <small>(' + n + ')</small></h3>' + (n ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + (V2 || []).map(vrow).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
     el.Res.innerHTML = '<div class="pv-res"><div class="pv-reshd"><b>Results for “' + esc(pQ) + '”</b><button data-pvclear="1" title="Clear the search">✕ Clear</button></div>' +
-      part('🏠 House view Items list', house) + part('🛍️ More Items list', fb, vt) + '</div>';
+      part('🏠 House view Items list', house) + part('🛍️ More Items list', fb, vt) +
+      (house.length || fb.length || vt.length ? '' : '<button class="btn navy" data-rqopen="' + esc(pQ) + '" title="Most of what we\'re selling isn\'t listed yet">🔍 Tell us you\'re looking for this</button>') + '</div>';
   }
 
   /* ---------- my favorites (Dec 19) ---------- */

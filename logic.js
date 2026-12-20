@@ -32,7 +32,7 @@ var Sale = (function () {
   function uid(db, p) { db.meta.seq = (db.meta.seq || 0) + 1; return p + db.meta.seq.toString(36) + Math.random().toString(36).slice(2, 6); }
   function ids(s) { return String(s || '').split(',').filter(function (x) { return x; }); }
 
-  function empty() { return { items: [], displays: [], offers: [], contacts: [], favs: [], log: [], meta: { counters: {}, seq: 0 } }; }
+  function empty() { return { items: [], displays: [], offers: [], contacts: [], favs: [], log: [], requests: [], meta: { counters: {}, seq: 0 } }; }
   function isOn(v) { return v === true || v === 'y' || v === 'TRUE' || v === 1; }
   // Drafts (Dec 18): saved but not on the site yet. Separate from items hidden on purpose (status Hidden).
   function isDraft(it) { return !!it && isOn(it.draft); }
@@ -238,13 +238,14 @@ var Sale = (function () {
   // Rule 41: buyers see only their own offers and favorites.
   function lookup(db, a) {
     var c = findContact(db, a.phone, a.email);
-    if (!c) return { offers: [], favorites: [] };
+    if (!c) return { offers: [], favorites: [], requests: [] };
     var offers = db.offers.filter(function (o) { return o.contactId === c.id && o.kind !== 'grab'; }).map(function (o) {
       return { id: o.id, kind: o.kind, amount: o.amount, status: o.status, created: o.created,
         items: ids(o.items).map(function (id) { var it = item(db, id); return { id: id, name: it ? it.name : id, status: it ? it.status : '' }; }) };
     });
     var favs = db.favs.filter(function (f) { return f.contactId === c.id; }).map(function (f) { return f.itemId; });
-    return { name: c.name, contact: { name: c.name || '', phone: c.phone || '', email: c.email || '', bestTime: c.bestTime || '' }, offers: offers, favorites: favs };
+    var rq = reqs(db).filter(function (r) { return r.contactId === c.id; }).sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, false); });
+    return { name: c.name, contact: { name: c.name || '', phone: c.phone || '', email: c.email || '', bestTime: c.bestTime || '' }, offers: offers, favorites: favs, requests: rq };
   }
 
   function message(db, a, now) {
@@ -252,6 +253,61 @@ var Sale = (function () {
     var c = useContact(db, a.contact, now, false);
     note(db, now, 'message', 'Message from ' + who(c) + ': ' + text + reach(c), []);
     return { ok: true };
+  }
+
+  /* ---------- "Looking for something?" requests (Dec 20) ----------
+     A buyer tells us what they want: contact info, a note and up to 3 pictures. Requests never go in the activity
+     log (so nothing is emailed); they flag on the admin page only. Linking items to a request adds them to that
+     buyer's favorites, and Richard lets them know himself. */
+  var REQ_STATUS = ['New', 'Checking', 'Have it', "Don't have it", 'Listed', 'Closed'];
+  function reqs(db) { if (!db.requests) db.requests = []; return db.requests; }
+  function reqById(db, id) { var L = reqs(db); for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  function request(db, a, now) {
+    var text = String(a.text || '').trim().slice(0, 2000);
+    var photos = strs(a.photos).filter(function (u) { return /^(https:|data:image\/)/.test(u); }).slice(0, 3);
+    if (!text && !photos.length) err('Please tell us what you are looking for, or add a picture.');
+    var c = useContact(db, a.contact, now, true);
+    var open = reqs(db).filter(function (r) { return r.contactId === c.id && r.status !== 'Closed'; }).length;
+    if (open >= 20) err('You already have a lot of open requests. We will get back to you on those first.');
+    var r = { id: uid(db, 'r'), time: now, contactId: c.id, text: text, photos: JSON.stringify(photos), status: 'New', items: '', adminNote: '', updated: now };
+    reqs(db).push(r);
+    return { ok: true, id: r.id };
+  }
+  function reqPics(v) { if (Array.isArray(v)) return v; try { var L = JSON.parse(v || '[]'); return Array.isArray(L) ? L : []; } catch (e) { return ids(v); } }
+  function reqOut(db, r, admin) {
+    var o = { id: r.id, time: num(r.time), text: r.text || '', photos: reqPics(r.photos), status: r.status || 'New', updated: num(r.updated),
+      items: ids(r.items).map(function (id) { var it = item(db, id); return { id: id, name: it ? it.name : id, status: it ? it.status : '' }; }) };
+    if (admin) { o.adminNote = r.adminNote || ''; o.contact = contactOut(contact(db, r.contactId)); }
+    return o;
+  }
+  // Admin: change a request's status or private note.
+  function reqUpdate(db, a, now) {
+    var r = reqById(db, a.id); if (!r) err('Request not found.');
+    if (a.status !== undefined) { if (REQ_STATUS.indexOf(a.status) < 0) err('Unknown status.'); r.status = a.status; }
+    if (a.adminNote !== undefined) r.adminNote = String(a.adminNote || '').slice(0, 2000);
+    r.updated = now; return { ok: true };
+  }
+  // Admin: tie items to a request. Each one goes into that buyer's favorites; the request becomes Listed.
+  function reqLink(db, a, now) {
+    var r = reqById(db, a.id); if (!r) err('Request not found.');
+    var add = strs(a.itemIds).map(function (x) { return String(x).trim().toUpperCase(); }).filter(Boolean), have = ids(r.items), bad = [];
+    add.forEach(function (id) {
+      var it = item(db, id); if (!it || it.copyOf) { bad.push(id); return; }
+      if (have.indexOf(it.id) < 0) have.push(it.id);
+      var dev = 'req:' + r.id, f = null;
+      for (var i = 0; i < db.favs.length; i++) if (db.favs[i].itemId === it.id && db.favs[i].contactId === r.contactId) f = db.favs[i];
+      if (!f) db.favs.push({ itemId: it.id, device: dev, contactId: r.contactId, created: now });
+    });
+    if (bad.length) err('No item numbered ' + bad.join(', ') + '. Check the # and try again.');
+    r.items = have.join(','); if (have.length) r.status = 'Listed'; r.updated = now;
+    return { ok: true };
+  }
+  // Admin: untie one item (its favorite added by the request goes too).
+  function reqUnlink(db, a, now) {
+    var r = reqById(db, a.id); if (!r) err('Request not found.');
+    r.items = ids(r.items).filter(function (x) { return x !== a.itemId; }).join(',');
+    db.favs = db.favs.filter(function (f) { return !(f.itemId === a.itemId && f.device === 'req:' + r.id); });
+    r.updated = now; return { ok: true };
   }
 
   /* ---------- What the public sees (no amounts, no contact info) ---------- */
@@ -601,7 +657,7 @@ var Sale = (function () {
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
     });
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
-    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
+    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
   function contactOut(c) { return c ? { id: c.id, name: c.name, phone: c.phone, email: c.email, bestTime: c.bestTime || '' } : null; }
   function offerOut(db, o) {
@@ -616,10 +672,11 @@ var Sale = (function () {
     return m + ' ' + d.getDate() + ', ' + h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap;
   }
 
-  var buyerActions = { grab: grab, offer: makeOffer, raise: raiseOffer, favorite: favorite, lookup: lookup, message: message };
+  var buyerActions = { grab: grab, offer: makeOffer, raise: raiseOffer, favorite: favorite, lookup: lookup, message: message, request: request };
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
-    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty };
+    addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty,
+    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink };
 
   return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };

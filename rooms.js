@@ -381,7 +381,7 @@ var Rooms = (function () {
             if (g.n) return '<button class="res" data-box="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + g.n + ' matching pieces in this lot · ' + esc(i.roomName) + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>';
             return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
           boxHits.map(function (h) { return '<button class="res" data-boxq="' + h.b.id + '" data-q="' + esc(q) + '"><span class="ph2">🧰</span><span style="flex:1"><b>' + h.n.toLocaleString() + ' match' + (h.n === 1 ? '' : 'es') + ' inside the ' + esc(h.b.name) + ' treasure box</b><small>' + esc(h.ex) + '</small></span><span>›</span></button>'; }).join('') +
-          '</div>' : '<p>Nothing matched yet. Try another word, or tap "Surprise me" to wander.</p>') + '</div>';
+          '</div>' : '<p>Nothing matched yet. Most of what we\'re selling isn\'t listed, so we may still have it.</p><button class="btn navy" data-rqopen="' + esc(q) + '" title="Tell us what you\'re looking for and we\'ll check">🔍 Tell us what you\'re looking for</button>') + '</div>';
       var s = document.getElementById('sheet'); if (!s.open) s.showModal();
     };
     draw([]);
@@ -390,13 +390,6 @@ var Rooms = (function () {
       var m = L.rows.filter(function (r) { var s = r.join(' ').toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); });
       return m.length ? { b: b, n: m.length, ex: m.slice(0, 3).map(function (r) { return r.slice(0, 2).join(' #'); }).join(', ') + (m.length > 3 ? '…' : '') } : null;
     }); })).then(function (r) { r = r.filter(Boolean); if (r.length && document.getElementById('sheet').open) draw(r); });
-  }
-
-  /* ---------- surprise me (rule 78) ---------- */
-  function surprise() {
-    var pool = items().filter(function (i) { return i.status !== 'Sold' && i.kind !== 'fixture'; });
-    if (!pool.length) return;
-    openAt(pool[Math.floor(Math.random() * pool.length)].id);
   }
 
   /* ---------- clicks ---------- */
@@ -441,7 +434,6 @@ var Rooms = (function () {
       var bt = document.querySelector('#sheetBody h2'), nm = bt ? bt.textContent : '';
       Viewer.open(ph, Math.max(0, sibs.indexOf(t)), nm || (t.querySelector('img') ? t.querySelector('img').alt : ''));
     }
-    else if (d.surprise) surprise();
     else if (popEl && !t.closest('.sf-pop')) closePop();
   }, true);
   document.addEventListener('click', function (e) {
@@ -474,5 +466,5 @@ var Rooms = (function () {
     var t = e.target.closest('#sheet [data-bundle],#sheet [data-fav]'); if (t && cur) setTimeout(function () { var i = itemById(cur.id); if (i) { cur = i; if (i.kind === 'box') drawBox(i); else drawItem(); } }, 50);
   });
 
-  return { group: group, mainOf: mainOf, chestFloor: chestFloor, takeFocus: takeFocus, decorate: decorate, openItem: openItem, openAt: openAt, search: search, surprise: surprise, openChest: openChest, parseCsv: parseCsv };
+  return { group: group, mainOf: mainOf, chestFloor: chestFloor, takeFocus: takeFocus, decorate: decorate, openItem: openItem, openAt: openAt, search: search, openChest: openChest, parseCsv: parseCsv };
 })();
