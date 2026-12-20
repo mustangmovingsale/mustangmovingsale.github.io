@@ -25,11 +25,21 @@ var Who = (function () {
   function nm(k, isAct) { if (isAct && k === 'grab') return 'Grab Its'; if (isAct && k === 'offer') return 'Offers'; if (isAct && k === 'request') return 'Requests'; if (isAct && k === 'message') return 'Messages'; if (isAct && k === 'qr') return 'QR code opened'; if (isAct && k === 'bulkOffer') return 'Whole-house offers'; return NAMES[k] || k; }
 
   /* ---------- data ---------- */
-  function load(force) {
-    if (S.busy || (!force && S.data && Date.now() - S.at < 300000 && S.data.days >= S.days)) return;
-    S.busy = true;
-    Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) { S.busy = false; S.data = d; S.at = Date.now(); if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); })
-      .catch(function () { S.busy = false; S.data = { ok: false }; if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); });
+  // Dec 20: retries on its own (up to 3 tries) — the first call can fail while the admin page is still signing in.
+  function load(force, tries) {
+    if (S.busy || (!force && S.data && S.data.ok && Date.now() - S.at < 300000 && S.data.days >= S.days)) return;
+    S.busy = true; tries = tries || 0;
+    var show = function () { if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); };
+    Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) {
+      S.busy = false;
+      if (!d || !d.ok) throw new Error((d && d.error) || 'not ok');
+      S.data = d; S.at = Date.now(); show();
+    }).catch(function (er) {
+      S.busy = false;
+      try { console.warn('Visits load failed (try ' + (tries + 1) + '):', er && er.message); } catch (e) {}
+      if (tries < 2) { setTimeout(function () { load(true, tries + 1); }, 3000 * (tries + 1)); return; }
+      S.data = { ok: false }; show();
+    });
   }
   function fmt(t, o) { try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o)).format(new Date(t)); } catch (e) { return new Date(t).toLocaleString(); } }
   function day(t) { return fmt(t, { year: 'numeric', month: '2-digit', day: '2-digit' }); }
