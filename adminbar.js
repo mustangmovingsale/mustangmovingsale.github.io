@@ -60,6 +60,7 @@ var AdminBar = (function () {
   function draw() {
     sfAdmin();
     if (!signedIn) { if (bar) bar.hidden = true; document.body.classList.remove('ab-on'); keyBtn(); return; }
+    if (window.AdminTools) AdminTools.load(); // Dec 19: admin-only tools load once signed in
     css();
     if (!bar) { bar = document.createElement('div'); bar.id = 'adminBar'; bar.className = 'ab'; document.body.insertBefore(bar, document.body.firstChild); bar.addEventListener('click', onBarClick); }
     bar.hidden = false; document.body.classList.add('ab-on'); keyBtn();

@@ -134,8 +134,23 @@ var Api = (function () {
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.error) throw new Error(j.error); return j; });
   }
+  /* Dec 19 (speed): the sale's item data, shown at once from the copy saved on this device, then checked with
+     Google in the background. onData(v, fromCopy) runs right away with the saved copy (if there is one) and again
+     only if Google's answer differs. One copy is shared by the sale page and both list pages. Buying (Grab It,
+     offers, messages) always goes straight to Google, so nobody acts on an old status. */
+  var VKEY = 'ms_view_copy';
+  function strip(v) { var o = {}; for (var k in v) if (k !== 'now') o[k] = v[k]; return JSON.stringify(o); }
+  function view(onData, busy, fresh) {
+    var shown = '';
+    if (!demo && !fresh) { try { var c = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (c && c.v) { shown = strip(c.v); onData(c.v, true); } } catch (e) {} }
+    return (busy && !shown ? call : rawCall)('view').then(function (v) {
+      if (!demo) { try { localStorage.setItem(VKEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
+      if (strip(v) !== shown) onData(v, false);
+      return v;
+    }, function (e) { if (shown) return null; throw e; });
+  }
   // quiet: background work (like cutouts made while the page is open) that no button started, so no Busy badge.
-  return { call: call, quiet: rawCall, demo: demo, resetDemo: function () { localStorage.removeItem('ms_demo_db4'); } };
+  return { call: call, quiet: rawCall, view: view, demo: demo, resetDemo: function () { localStorage.removeItem('ms_demo_db4'); } };
 })();
 
 function deviceId() {

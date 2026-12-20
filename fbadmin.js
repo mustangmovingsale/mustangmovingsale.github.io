@@ -52,7 +52,7 @@ var Fb = (function () {
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
-      '<div class="m">' + (gone ? '<span class="fbtag gone">Sold or removed on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
+      '<div class="m">' + (gone ? '<span class="fbtag gone">No longer active on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';
   }
   // Categories box: shown in this order on the buyers' page.
@@ -92,7 +92,7 @@ var Fb = (function () {
     var m = meta(), rs = list(), live = rs.filter(function (r) { return r.live === 'y'; });
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
-    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last ? ' — ' + m.last.listed + ' ads on her page, ' + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' sold or removed' : '') + (m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
+    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last ? ' — ' + m.last.listed + ' ads on her page, ' + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.complete === false ? ' (page only partly loaded, nothing changed)' : '') : '') : 'No check has run yet.';
     var h = '<div class="fbx"><h2>📘 Facebook Marketplace</h2><div class="card">' +
       '<div class="small" style="font-weight:700;margin-bottom:4px">Debbie\'s Marketplace seller page</div>' +
       (editLink ? '<div class="fblink"><input id="fbUrl" type="url" value="' + esc(m.url) + '"><button class="btn navy" data-fbsave="1">Save link</button><button class="btn line" data-fbcancel="1">Cancel</button></div>'
@@ -105,7 +105,7 @@ var Fb = (function () {
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
       (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Facebook Items list" page.')) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
-      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>Sold or removed on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that disappear from her page land here and leave the sale site.') + '</details></div>';
+      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that drop off her active listings (sold, pending or removed on Facebook) land here. They stay on the sale site until you mark the item Sold.') + '</details></div>';
     return h;
   }
 

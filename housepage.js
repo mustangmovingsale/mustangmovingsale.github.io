@@ -38,7 +38,7 @@
     var key = s.dataset.hcat, was = ic[key]; ic[key] = s.value; show();
     Api.call('itemCat', { key: key, cat: s.value }, pw).catch(function (er) { if (was) ic[key] = was; else delete ic[key]; show(); alert('Not saved: ' + er.message); });
   });
-  Api.quiet('view').then(function (v) {
+  Api.view(function (v) {
     V = v; cats = v.fbCats || []; ic = v.itemCats || {}; FavBundle.button();
     document.getElementById('fbCount').textContent = ' (' + ListCounts.fb(v) + ')'; document.getElementById('houseCount').textContent = ' (' + ListCounts.house(v) + ')';
     show();

@@ -31,7 +31,7 @@
      a.details: { listingNumber: { desc, photo, title, price } } read from each NEW ad's own page
      a.complete: false if the seller page didn't fully load (then nothing is marked sold/removed) */
   function importAds(db, a, now) {
-    var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
+    var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, goneNames = [], out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
     if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
     seen.forEach(function (s) {
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
@@ -53,10 +53,10 @@
       if (d.desc && !r.desc) r.desc = cut(d.desc, 4000);
       if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
-    if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n]) { r.live = 'gone'; r.goneAt = now; out.gone++; } });
+    if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n]) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
     var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete };
     if (out.added || out.gone) {
-      var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' sold or removed on Facebook' : ''].filter(Boolean).join(', ') + '.';
+      var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold' : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
     }
     syncItems(db, now);
@@ -110,8 +110,9 @@
   /* Facebook ads as real sale items (Dec 19, 2026): every ad Richard adds becomes an item in the
      "Facebook Marketplace" room (FB1, FB2, ...), so buyers can favorite it, bundle it, Grab It or make an
      offer, and it goes Pending/Sold like the house items. The room has no sales floor. The ad row keeps the
-     item's number in its "item" column. Archived ads hide their item; an ad gone from Facebook marks its
-     item Sold (unless it's already Pending or Sold on the site). */
+     item's number in its "item" column. Archived ads hide their item. Dec 19: an ad that drops off her active
+     listings (sold, pending or removed on Facebook) no longer marks its item Sold; the item keeps its status and
+     stays listed, and Richard gets a notice so he can mark it Sold himself. Only Sold takes it off the site. */
   if (!Sale.roomCode('FB')) Sale.ROOMS.push(['FB', 'Facebook Marketplace']);
   function pnum(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; }
   function itemOf(db, id) { if (!id) return null; for (var i = 0; i < db.items.length; i++) if (db.items[i].id === id) return db.items[i]; return null; }
@@ -126,8 +127,8 @@
         }
         if (it.status === 'Hidden') it.status = 'Available';
         if (open || it.status === 'Available') { it.name = r.title || it.name; var p = pnum(r.price); it.price = p > 0 ? p : ''; if (r.photo && String(it.photos).split(',')[0] !== r.photo) it.photos = r.photo; if (r.desc && !it.details) it.details = r.desc; }
-      } else if (it && r.live !== 'y') {
-        if (it.status === 'Available' || it.status === 'Offers open' || it.status === 'Hidden') { it.status = 'Sold'; it.soldPrice = ''; it.soldAt = now; it.windowEnds = ''; }
+      } else if (it && r.status === 'Added') {
+        if (it.status === 'Hidden') it.status = 'Available'; // gone from Facebook: keep it listed until marked Sold
       } else if (it && open) it.status = 'Hidden';
     });
     return made;
@@ -165,7 +166,7 @@
     demoSeed(db, now);
     var out = basePublic(db, now);
     var cs = cats(db);
-    out.fb = rows(db).filter(function (r) { var it = itemOf(db, r.item); return r.status === 'Added' && r.live === 'y' && !(it && (it.status === 'Sold' || it.status === 'Hidden')); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
+    out.fb = rows(db).filter(function (r) { var it = itemOf(db, r.item); return r.status === 'Added' && (it ? !(it.status === 'Sold' || it.status === 'Hidden') : r.live === 'y'); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
     out.fbCats = cs;
     out.itemCats = itemCats(db);
     return out;

@@ -25,7 +25,7 @@
   var grid = document.getElementById('grid');
   grid.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; show(); });
   FavBundle.wire(grid, function (k) { var a = ads.filter(function (x) { return x.id === k; })[0], it = a && byItem[a.item]; return it ? [it] : null; }, show);
-  Api.quiet('view').then(function (v) {
+  Api.view(function (v) {
     ads = v.fb || []; cats = v.fbCats || []; byItem = {}; (v.items || []).forEach(function (i) { byItem[i.id] = i; });
     FavBundle.button(); show();
     document.getElementById('fbCount').textContent = ' (' + ListCounts.fb(v) + ')'; document.getElementById('houseCount').textContent = ' (' + ListCounts.house(v) + ')';

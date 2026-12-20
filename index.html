@@ -229,8 +229,8 @@ textarea{min-height:80px}
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
 <script src="logic.js?v=5"></script>
-<script src="fb-logic.js?v=5"></script>
-<script src="api.js?v=6"></script>
+<script src="fb-logic.js?v=6"></script>
+<script src="api.js?v=7"></script>
 <script src="floor.js?v=8"></script>
 <script src="decor/decor-data.js?v=3"></script>
 <script src="decor.js?v=4"></script>
@@ -242,10 +242,10 @@ textarea{min-height:80px}
 <script src="dollhouse.js?v=7"></script>
 <script src="nav.js?v=1"></script>
 <script src="entrance.js?v=7"></script>
-<script src="adminbar.js?v=3"></script>
-<script src="pic.js?v=1"></script>
-<script src="gemedit.js?v=6"></script>
-<script src="sign.js?v=1"></script>
+<script src="adminbar.js?v=4"></script>
+<script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
+var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=6', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
+try { if (localStorage.getItem('ms_pw')) AdminTools.load(); } catch (e) {}</script>
 <script src="trail.js?v=2"></script>
 <script>
 var V = null, room = '', filt = 'all', bundle = [], myFavs = {};
@@ -275,7 +275,9 @@ function applyDeep() {
   if (d.at) setTimeout(function () { Rooms.openAt(d.at); }, 400); // Dec 19: admin 📍 links open the room focused on a display
   if (d.bundle) setTimeout(bundleDlg, 300); // Dec 19: "My bundle" on the House List View opens the bundle here to send the offer
 }
-function load() { return Api.call('view').then(function (v) { V = v; render(); applyDeep(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
+// Dec 19: the first load shows the saved copy at once; later loads (after a purchase, every 2 minutes) go straight to Google.
+var firstLoad = true;
+function load() { var f = !firstLoad; firstLoad = false; return Api.view(function (v) { V = v; render(); applyDeep(); }, true, f).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
 
 // Item counts per sales floor (fixtures and sold items don't count).
 // Dec 19: a treasure box kept in the treasure chest counts (and lists) in the room where the chest sits, not its own room.
@@ -566,6 +568,7 @@ load(); setInterval(load, 120000);
 </script>
 <script src="phone.js?v=6"></script>
 <script src="counts.js?v=1"></script>
+<script src="version.js?v=1"></script>
 <script src="fblink.js?v=9"></script>
 <script>Nav.init();</script>
 </body>
