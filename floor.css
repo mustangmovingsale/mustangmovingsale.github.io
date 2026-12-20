@@ -115,3 +115,6 @@ body.sfz-open{overflow:hidden}
 body.in-shop #sfTitle{font-family:'Libre Caslon Text',Georgia,serif;color:#3B2412;letter-spacing:.5px}
 body.in-shop #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5530;font-style:italic}
 .sf-signsale{margin:6px 0;font-weight:600;color:#3B2412}
+/* Dec 20: Pewter Shop pieces are painted into the room; their tap areas are invisible, so hovering shows a soft glow box */
+.sf-it>img[src*="cut/hit-"]{border-radius:8px}
+.sf-it:hover>img[src*="cut/hit-"],.sf-it:focus-visible>img[src*="cut/hit-"]{background:rgba(255,226,140,.22);box-shadow:0 0 14px rgba(255,214,140,.9)}
