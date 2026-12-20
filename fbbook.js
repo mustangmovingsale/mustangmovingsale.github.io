@@ -95,9 +95,24 @@ function fbBookmark() {
     var pick = await until(function () { var m = function (b) { var t = b.innerText || ''; return vis(b) && (/send to/i.test(t) || (digits && t.replace(/\D/g, '').slice(-10) === digits)); };
       return [].slice.call(document.querySelectorAll('mw-contact-selector-button button, button')).filter(m)[0] || [].slice.call(document.querySelectorAll('[role=option]')).filter(m)[0]; }, 8000);
     if (pick) pick.click(); else inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
-    var ta = await until(function () { return [].slice.call(document.querySelectorAll('textarea, [contenteditable=true]')).filter(vis)[0]; }, 12000);
-    if (!ta) return fail('I couldn\'t open the chat with ' + who + '.');
-    if (ta.tagName === 'TEXTAREA') type(ta, P.msg || ''); else { ta.focus(); document.execCommand('insertText', false, P.msg || ''); }
+    // Dec 20: wait until the chat itself has opened (address leaves /new) and its message box is ready, then type
+    // and check the words really landed (Google swaps the box while the chat loads), trying again if not.
+    await until(function () { return location.pathname.indexOf('/conversations/new') < 0; }, 12000);
+    function box2() { return [].slice.call(document.querySelectorAll('textarea, [contenteditable=true]')).filter(function (e) { return vis(e) && /message/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '') + ' ' + (e.getAttribute('data-placeholder') || '')); })[0] || [].slice.call(document.querySelectorAll('mws-message-compose [contenteditable=true], mws-message-compose textarea')).filter(vis)[0]; }
+    var want = String(P.msg || ''), ok = false;
+    for (var tr = 0; tr < 6 && !ok; tr++) {
+      var ta = await until(box2, 8000);
+      if (!ta) break;
+      await sleep(700);
+      ta = box2() || ta;
+      var have = (ta.value != null && ta.tagName === 'TEXTAREA' ? ta.value : ta.innerText) || '';
+      if (have.trim().indexOf(want.slice(0, 20).trim()) < 0) type(ta, want);
+      await sleep(500);
+      ta = box2() || ta;
+      have = (ta.tagName === 'TEXTAREA' ? ta.value : ta.innerText) || '';
+      ok = have.trim().indexOf(want.slice(0, 20).trim()) >= 0;
+    }
+    if (!ok) return fail('The chat with ' + who + ' opened, but the message wouldn\'t go in.');
     try { window.name = ''; sessionStorage.removeItem('mmstext'); } catch (e) {}
     stop('✓ Text to <b>' + who + '</b> is filled in.<br>Check it, then press <b>Send</b> (➤). Nothing was sent yet.');
   }
