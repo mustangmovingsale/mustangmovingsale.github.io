@@ -10,7 +10,24 @@ var Decor = (function () {
   function defaults(key) { return ((D.rooms || {})[key] || []).map(function (d) { var o = {}; for (var k in d) o[k] = d[k]; return o; }); }
   // The pieces for one floor: the admin's saved arrangement, or the starting one.
   // Dec 19: the room's name sign is a movable piece too. Rooms arranged before it existed get it at its painted spot.
-  function list(key, saved) {
+  /* Dec 20: the old group pictures (plant groups, stool sets, crates, workbench with plants) are split into single
+     pieces, each movable on its own. A room still holding a group gets its pieces where the group stood (same size,
+     turn and flip); the piece items sat on keeps the group's id so they stay on it. */
+  function split(p, key) {
+    var sp = (D.split || {})[p.src], L = sp && (D.layouts || {})[sp.layout]; if (!L) return [p];
+    var W = sp.size[0], H = sp.size[1], s = (p.ph || 10) / H, ar = (window.Floor && Floor.emptyArt && Floor.emptyArt(key) || {}).ar || 2.4;
+    var th = (p.rot || 0) * Math.PI / 180, c = Math.cos(th), si = Math.sin(th);
+    return L.parts.map(function (q, j) {
+      var x0 = q[1] / L.W * W, x1 = q[3] / L.W * W, y0 = q[2] / L.H * H, y1 = q[4] / L.H * H;
+      var dx = ((x0 + x1) / 2 - W / 2) * s, dy = ((y0 + y1) / 2 - H / 2) * s; if (p.flip) dx = -dx;
+      var rx = dx * c - dy * si, ry = dx * si + dy * c, src = 'decor/p-' + q[0] + '.webp', inf = info(src) || {};
+      return { id: j === (L.keep || 0) ? p.id : (p.id + 'p' + j).slice(0, 24), src: src, px: Math.round((p.px + rx / ar) * 100) / 100, py: Math.round((p.py + ry) * 100) / 100,
+        ph: Math.round((y1 - y0) * s * 100) / 100, rot: p.rot || 0, flip: !!p.flip, pz: p.pz || 0, use: !!inf.use, surf: inf.surf || 0 };
+    });
+  }
+  function splitAll(L, key) { var out = []; L.forEach(function (p) { out.push.apply(out, split(p, key)); }); return out; }
+  function list(key, saved) { return splitAll(list0(key, saved), key); }
+  function list0(key, saved) {
     var s = saved && saved[key]; if (!Array.isArray(s)) return defaults(key);
     var sg = defaults(key).filter(function (d) { return d.sign; })[0];
     return sg && !s.some(function (d) { return d.src === sg.src; }) ? s.concat([sg]) : s;
