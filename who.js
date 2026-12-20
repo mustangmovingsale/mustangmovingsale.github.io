@@ -30,7 +30,15 @@ var Who = (function () {
   function load(force, tries) {
     if (S.busy || (!force && S.data && S.data.ok && Date.now() - S.at < 300000 && S.data.days >= S.days)) return;
     S.busy = true; tries = tries || 0;
-    var show = function () { if (typeof tab !== 'undefined' && (tab === 'people' || tab === 'visits')) render(); };
+    var show = function () {
+      S.silent = false;
+      if (typeof tab === 'undefined' || (tab !== 'people' && tab !== 'visits')) return;
+      // Keep what's open (step-by-step lists) and the scroll spot when the live refresh redraws the page.
+      var openD = [].map.call(document.querySelectorAll('#main details[open][data-dk]'), function (d) { return d.dataset.dk; }), y = window.scrollY;
+      render();
+      openD.forEach(function (k) { var d = document.querySelector('#main details[data-dk="' + k + '"]'); if (d) d.open = true; });
+      window.scrollTo(0, y);
+    };
     Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) {
       S.busy = false;
       if (!d || !d.ok) throw new Error((d && d.error) || 'not ok');
@@ -130,7 +138,7 @@ var Who = (function () {
     var evs = v[12] || [], h = '';
     if (a) h += '<div class="small" style="margin-left:14px"><b>Did:</b> ' + esc(a) + '</div>';
     if (its) h += '<div class="small" style="margin-left:14px"><b>Items:</b> ' + esc(its) + '</div>';
-    if (evs.length) h += '<details style="margin-left:14px"><summary class="small" style="cursor:pointer;font-weight:700">Step by step (' + evs.length + ')</summary><div class="small" style="max-height:260px;overflow:auto">' +
+    if (evs.length) h += '<details data-dk="' + esc(v[0] + '_' + v[2]) + '" style="margin-left:14px"><summary class="small" style="cursor:pointer;font-weight:700">Step by step (' + evs.length + ')</summary><div class="small" style="max-height:260px;overflow:auto">' +
       evs.map(function (e) { return '<div><b>' + esc(fmt(v[0] + e[0] * 1000, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</b> ' + esc(String(e[1]).replace(/→ ([A-Za-z_:.]+)/, function (m, k) { return '→ ' + nm(k); })) + '</div>'; }).join('') + '</div></details>';
     return h;
   }
@@ -155,13 +163,34 @@ var Who = (function () {
     });
     return h + '</table></div>';
   }
+  // Dec 20: live view — who is on the site right now (activity in the last 3 minutes). The Visits tab refreshes
+  // itself every minute while it's open and on screen; visitors' pages report every minute.
+  function liveBox() {
+    var now = Date.now(), live = visits().filter(function (v) { return now - v[1] < 180000; }).sort(function (a, b) { return b[1] - a[1]; });
+    var h = '<div class="card" style="border:2px solid #2E8B57;margin-bottom:12px"><div class="row" style="margin-top:0;justify-content:space-between;align-items:center"><h3 style="margin:0">🟢 On the site now <span class="small">(' + live.length + ')</span></h3>' +
+      '<span class="small" style="font-weight:700">Updated ' + esc(fmt(S.at || now, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + ' · refreshes every minute</span></div>';
+    if (!live.length) return h + '<p class="small" style="margin-bottom:0">Nobody right now.</p></div>';
+    live.forEach(function (v) {
+      var evs = v[12] || [], here = '', last = [];
+      for (var i = evs.length - 1; i >= 0; i--) { var t = String(evs[i][1]); if (!here && /^→ /.test(t)) here = t.slice(2); else if (!/^→ /.test(t) && last.length < 3) last.push(t); }
+      if (!here) { var sk = Object.keys(v[6] || {}); here = sk[sk.length - 1] || ''; }
+      var k = (function () { var c = owner(v[2]); return c ? 'c:' + c.id : 'd:' + v[2]; })();
+      h += '<div style="padding:6px 0;border-top:1px solid #E3E8F0"><b>' + esc(who(k)) + '</b> · ' + esc(v[3]) + ' · on ' + esc(mins(Math.max(0, (v[1] - v[0]) / 60000))) +
+        (here ? ' · now: <b>' + esc(nm(here.replace(/ #.*/, '')) + (/ #/.test(here) ? ' ' + here.replace(/^[^#]*/, '') : '')) + '</b>' : '') +
+        (last.length ? '<div class="small">' + esc(last.join(' · ')) + '</div>' : '') + '</div>';
+    });
+    return h + '</div>';
+  }
+  setInterval(function () { if (typeof tab !== 'undefined' && tab === 'visits' && document.visibilityState === 'visible' && document.getElementById('app') && !S.busy) { S.silent = true; load(true); } }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && typeof tab !== 'undefined' && tab === 'visits' && !S.busy && Date.now() - S.at > 60000) { S.silent = true; load(true); } });
   function visitsView() {
     var d = S.data;
     var h = chips('vdays', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']], S.days) +
       chips('vkind', [['all', 'Everyone'], ['known', 'People we know', 'Visits from devices of people who sent us something'], ['out', 'Visitors', 'Devices we can\'t tie to a person yet']], S.kind);
     if (!d) { load(); return h + '<p>Loading visits…</p>'; }
     if (!d.ok) return h + '<p>Visits are unavailable right now. <button class="btn line bsm" data-vreload="1" title="Try loading the visits again">Try again</button></p>';
-    if (S.busy) h += '<p class="small">Updating…</p>';
+    if (S.busy && !S.silent) h += '<p class="small">Updating…</p>';
+    h += liveBox();
     var all = visits().filter(function (v) { var k = !!owner(v[2]); return S.kind === 'all' || (S.kind === 'known' ? k : !k); });
     var ppl = {}, totMin = 0, phone = 0, act = 0, known = {};
     all.forEach(function (v) { var k = keyOf(v); (ppl[k] || (ppl[k] = {}))[day(v[0])] = 1; totMin += Math.max(0, (v[1] - v[0]) / 60000); if (/^phone/.test(v[3])) phone++; if (active(v)) act++; if (owner(v[2])) known[owner(v[2]).id] = 1; });

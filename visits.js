@@ -188,7 +188,7 @@ var Visits = (function () {
     if (!v.ev.length) ev('opened ' + ({ house: 'House list', more: 'More Items list', guide: 'Guide' }[PAGE] || 'the sale site') + (document.referrer && host(document.referrer) !== location.hostname ? ' from ' + host(document.referrer) : ''));
     setTimeout(tick, 1500);
     setTimeout(send, 10000);
-    setInterval(function () { if (document.visibilityState === 'visible') send(); }, 120000); // long visits still show up
+    setInterval(function () { if (document.visibilityState === 'visible') { tick(); send(); } }, 60000); // Dec 20: every minute, for the admin's live view
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   return { item: item, sheet: sheet, search: search, act: act, send: send };
