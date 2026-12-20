@@ -145,3 +145,4 @@ body.pv-swon{overflow:hidden}
 
 body.phone .sheet .fbphotos{display:flex;justify-content:center;margin:8px 0 0;color:#1877F2;border-color:#1877F2;font-weight:800;text-decoration:none;min-height:44px;align-items:center}
 a.pv-favrow{text-decoration:none}
+#pvFilt .pv-rqb{padding-top:1px;padding-bottom:1px}.pv-rq{display:flex;flex-direction:column;align-items:center;line-height:1.05;text-align:center}#pvFilt .pv-rq small{display:block;min-width:0;border-radius:0;font-size:.82em;font-weight:600;background:none;padding:0;margin:0;color:inherit}

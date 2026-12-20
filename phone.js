@@ -139,7 +139,7 @@ var Phone = (function () {
     el.Filt.innerHTML = '<button data-pvfavs="1" title="See the items you saved with ♡">♥ My favorites <small>' + nf + '</small></button>' +
       '<button data-pvbundle="1" title="See your bundles and make an offer on any of them">🧺 My bundle' + (Bundles.list().length > 1 ? 's' : '') + ' <small>' + nb + '</small></button>' +
       '<button data-pvmine="1" title="Look up your offers and requests by phone or email">📋 My offers</button>' +
-      '<button data-rqopen="" title="Tell us what you\'re looking for. Most of what we\'re selling isn\'t listed yet.">🔍 Looking for…?</button>';
+      '<button class="pv-rqb" data-rqopen="" title="Tell us what you\'re looking for. Most of what we\'re selling isn\'t listed yet."><span class="pv-rq">🔍 Looking for something<small>not posted yet?</small></span></button>';
     // Dec 19: the phone listings grid and Swipe to browse were removed (the House List View covers browsing)
     var bt = Bundles.total(); el.Bubble.hidden = !bt; el.Bubble.querySelector('b').textContent = bt; el.Bubble.setAttribute('aria-label', 'Open my bundles (' + bt + ' items)');
   }
