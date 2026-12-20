@@ -19,7 +19,14 @@
   function itemUrl(n) { return 'https://www.facebook.com/marketplace/item/' + n + '/'; }
   function isFbPic(u) { return /fbcdn\.net|facebook\.com/.test(String(u || '')); }
   // Google script only: copies a Facebook photo into the sale's Drive folder (Facebook photo links expire).
-  function keepPhoto(u, n) { if (!u || !isFbPic(u) || typeof Sale.fbCopyPhoto !== 'function') return u; try { return Sale.fbCopyPhoto(u, n) || u; } catch (e) { return u; } }
+  // Dec 20: photos for one import are copied all at once first (Sale.fbCopyPhotos), then picked up here.
+  var copied = {};
+  function keepPhoto(u, n) { if (!u || !isFbPic(u)) return u; if (copied[u]) return copied[u]; if (typeof Sale.fbCopyPhoto !== 'function') return u; try { return Sale.fbCopyPhoto(u, n) || u; } catch (e) { return u; } }
+  function copyAll(list) {
+    copied = {}; list = list.filter(function (x) { return x.u && isFbPic(x.u); });
+    if (!list.length || typeof Sale.fbCopyPhotos !== 'function') return;
+    try { copied = Sale.fbCopyPhotos(list) || {}; } catch (e) { copied = {}; }
+  }
 
   function setLink(db, a) {
     var u = String(a.url || '').trim();
@@ -29,15 +36,17 @@
 
   /* a.seen: every ad on her seller page right now [{id or url, title, price, photo}]
      a.details: { listingNumber: { desc, photo, title, price } } read from each NEW ad's own page
-     a.complete: false if the seller page didn't fully load (then nothing is marked sold/removed) */
+     a.complete: false if the seller page didn't fully load, or it was a quick check (then nothing is marked sold/removed)
+     a.mode: 'quick' | 'full' (Dec 20 bookmark). Each seen ad may carry fbs: a status word shown on her page (Pending…). */
   function importAds(db, a, now) {
     var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, goneNames = [], out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
     if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
+    copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
     seen.forEach(function (s) {
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
       var d = det[n] || {}, r = find(db, n), title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
       if (!r) {
-        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '' };
+        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30) };
         r.photo = keepPhoto(d.photo || s.photo, n);
         rows(db).push(r); out.added++; return;
       }
@@ -49,12 +58,13 @@
       var changed = false;
       if (d.title && cut(d.title, 200) !== String(r.title)) { r.title = cut(d.title, 200); changed = true; }
       if (price && pn(price) !== null && pn(price) !== pn(r.price)) { r.price = price; changed = true; }
+      if (cut(s.fbs, 30) !== String(r.fbs || '')) { r.fbs = cut(s.fbs, 30); changed = true; }
+      if (d.desc && cut(d.desc, 4000) !== String(r.desc || '')) { if (r.desc) changed = true; r.desc = cut(d.desc, 4000); }
       if (changed) out.changed++;
-      if (d.desc && !r.desc) r.desc = cut(d.desc, 4000);
       if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
     if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n]) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
-    var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete };
+    var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full' };
     if (out.added || out.gone) {
       var txt = 'Facebook check: ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold' : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
@@ -175,7 +185,7 @@
     demoSeed(db, now);
     var out = baseAdmin(db, now), m = meta(db);
     out.fbCats = cats(db);
-    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
+    out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
     out.fbMeta = { url: m.url || DEFAULT_URL, lastRun: m.lastRun || '', last: m.last || null };
     return out;
   };

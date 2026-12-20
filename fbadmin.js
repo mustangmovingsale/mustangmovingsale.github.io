@@ -1,7 +1,8 @@
 /* Admin page "Facebook" tab (Dec 19, 2026): the saved link to Debbie's Marketplace seller page, the
    "New from Facebook" list (Add or Archive each), what's on the sale site, archived and sold/removed ads.
-   The import itself runs in Richard's own Chrome (scheduled task "Facebook ads check", or the Laptop's
-   "Check for new ads" button, which starts Claude Code). It sends what it read with Fb.runImport().
+   The import itself runs in Richard's own Chrome: Check Facebook (quick or full) opens her page and his
+   "Sale-site import" bookmark (fbbook.js, Dec 20) reads it and comes back here with #fbimport=. The scheduled
+   task "Facebook ads check" (Claude) can still do the same and sends what it read with Fb.runImport().
    Uses globals from admin.html (A, call, esc, when, render, tab). */
 function fbPrice(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
 var Fb = (function () {
@@ -33,6 +34,9 @@ var Fb = (function () {
       '.fbcat input{flex:1;min-width:200px;font:600 15px Inter,system-ui,sans-serif;padding:8px 10px;border:1.5px solid #C9B99A;border-radius:8px;color:#1B3A6B}.fbcat .btn.sm{min-height:36px;padding:5px 10px;font-size:14px}.fbcat.del{background:#FCEDEA;border-radius:10px;padding:8px 10px;color:#7A2219}.fbcat.del select{font:inherit;padding:4px 6px}' +
       '.fbcathd{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 6px;padding:4px 0 6px;background:none;border:0;border-bottom:2px solid #E3A946;cursor:pointer;text-align:left;font:800 17px Inter,system-ui,sans-serif;color:#1B3A6B}.fbcathd span{margin-left:auto;font-size:14px;background:#FFF1D6;border-radius:999px;padding:3px 11px}' +
       '.fbchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.fbchips button{font:700 14px Inter,system-ui,sans-serif;color:#1F3A5F;background:#fff;border:2px solid #1F3A5F;border-radius:999px;padding:5px 12px;min-height:36px;cursor:pointer}.fbchips button.on{background:#1F3A5F;color:#fff}' +
+      '.fbbook{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;background:#FFF7E6;border:1.5px dashed #E3A946;border-radius:12px}.fbbook .fbnote{flex:1;min-width:240px}' +
+      '.fbbm{display:inline-block;font:800 16px Inter,system-ui,sans-serif;color:#fff!important;background:#1B3A6B;border:3px solid #E3A946;border-radius:999px;padding:8px 16px;text-decoration:none;cursor:grab}' +
+      '.fbres{margin-top:10px;padding:9px 12px;border-radius:10px;font-weight:700;font-size:15px}.fbres.run{background:#FFF1D6;color:#5A3A00}.fbres.ok{background:#E3F2E6;color:#1F5A30}.fbres.err{background:#FCE3DF;color:#7A2219}' +
       '.fbtag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#FFE7B0;color:#5A3A00}.fbtag.gone{background:#F2D3CF;color:#7A2219}';
     document.head.appendChild(st);
   }
@@ -87,19 +91,37 @@ var Fb = (function () {
   }
   function grid(rs, empty) { return rs.length ? '<div class="fbgrid">' + rs.map(card).join('') + '</div>' : '<p class="fbnote">' + empty + '</p>'; }
 
+  // The bookmark is fbBookmark()'s own source (fbbook.js), so it always matches the site's current code.
+  function bookmark() { return typeof fbBookmark === 'function' ? 'javascript:' + encodeURIComponent('(' + fbBookmark.toString() + ')()') : '#'; }
+  function result() {
+    var r = window.fbImportResult; if (!r) return '';
+    if (r.running) return '<div class="fbres run">⏳ Saving the Facebook check in the background (photos are being copied). You can keep working.</div>';
+    if (r.error) return '<div class="fbres err">The Facebook check wasn\'t saved: ' + esc(r.error) + '</div>';
+    return '<div class="fbres ok">✅ Facebook check saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
+  }
+  // Check Facebook: opens her seller page with what the site already has (status, price, title), for the bookmark.
+  function check(mode) {
+    var data = { mode: mode, seller: 'debbie', known: list().map(function (r) { return { id: String(r.id).replace(/^fb/, ''), p: r.price, t: r.title, s: r.fbs || '' }; }) };
+    var j = JSON.stringify(data), u = meta().url.replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+    var w = window.open(u, 'mmsale:' + j); if (!w) location.href = u;
+  }
   function view() {
     css();
     var m = meta(), rs = list(), live = rs.filter(function (r) { return r.live === 'y'; });
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
-    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last ? ' — ' + m.last.listed + ' ads on her page, ' + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.complete === false ? ' (page only partly loaded, nothing changed)' : '') : '') : 'No check has run yet.';
+    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on her page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
     var h = '<div class="fbx"><h2>📘 Facebook Marketplace</h2><div class="card">' +
       '<div class="small" style="font-weight:700;margin-bottom:4px">Debbie\'s Marketplace seller page</div>' +
       (editLink ? '<div class="fblink"><input id="fbUrl" type="url" value="' + esc(m.url) + '"><button class="btn navy" data-fbsave="1">Save link</button><button class="btn line" data-fbcancel="1">Cancel</button></div>'
         : '<div class="fblink"><a class="fburl" href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.url) + ' ↗</a><button class="btn line" data-fbedit="1">✏️ Change link</button></div>') +
-      '<div class="fbrun"><a class="btn gold" href="salecheck://run" title="On the Laptop: starts Claude Code, which reads her page in your own Chrome and brings in new ads">🔄 Check for new ads (Laptop)</a>' +
-      '<button class="btn line" data-fbreload="1" title="Reload this list after a check finishes">↻ Refresh list</button></div>' +
-      '<p class="fbnote" style="margin:8px 0 0">' + last + '<br>The check button works only on the Laptop. Anywhere else, open Claude and tap <b>Run now</b> on the scheduled task <b>Facebook ads check</b>. A check takes a few minutes; then tap Refresh list.</p></div>' +
+      '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Opens her seller page. Then click your Sale-site import bookmark: it reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook (quick)</button>' +
+      '<button class="btn navy" data-fbcheck="full" title="Opens her seller page. Then click your Sale-site import bookmark: it reads her whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
+      '<button class="btn line" data-fbreload="1" title="Reload this list">↻ Refresh list</button></div>' +
+      '<p class="fbnote" style="margin:8px 0 0">' + last + '</p>' + result() +
+      '<div class="fbbook"><a class="fbbm" href="' + esc(bookmark()) + '" title="Drag me to your bookmarks bar" onclick="event.preventDefault();return false">📥 Sale-site import</a>' +
+      '<div class="fbnote"><b>One time:</b> drag the 📥 button to Chrome\'s bookmarks bar (on each computer you use). ' +
+      '<b>Each check:</b> tap Check Facebook above, wait for her listings to show, then click the 📥 bookmark. It reads her page in your Chrome and brings you back here, where it saves on its own.</div></div></div>' +
       catBox(on) +
       '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
@@ -113,8 +135,9 @@ var Fb = (function () {
     var root = document.getElementById('main'); if (!root) return;
     ['fbArch', 'fbGone'].forEach(function (id) { var d = document.getElementById(id); if (d) d.ontoggle = function () { if (id === 'fbArch') openArch = d.open; else openGone = d.open; }; });
     root.onclick = function (e) {
-      var b = e.target.closest('[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove],[data-fbpickcat],[data-fbfold]'); if (!b || tab !== 'fb' || b.disabled) return;
+      var b = e.target.closest('[data-fbcheck],[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove],[data-fbpickcat],[data-fbfold]'); if (!b || tab !== 'fb' || b.disabled) return;
       var d = b.dataset;
+      if (d.fbcheck) { check(d.fbcheck); return; }
       if (d.fbpickcat) { aPick = d.fbpickcat; if (aPick !== 'all') aShut[aPick] = false; render(); return; }
       if (d.fbfold) { aShut[d.fbfold] = !aShut[d.fbfold]; try { localStorage.setItem('fb_ashut', JSON.stringify(aShut)); } catch (x) {} render(); return; }
       if (catClick(d)) return;
@@ -184,7 +207,7 @@ var Fb = (function () {
     try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
     var tries = 0, t = setInterval(function () {
       if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; } return; }
-      clearInterval(t); window.fbImportResult = { running: true };
+      clearInterval(t); window.fbImportResult = { running: true }; tab = 'fb'; render();
       runImport(data).then(function (out) { window.fbImportResult = out; tab = 'fb'; render(); })
         .catch(function (er) { window.fbImportResult = { error: er.message }; alertMsg(er.message); });
     }, 500);
