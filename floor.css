@@ -10,11 +10,11 @@
 .sf-scene{position:relative;width:100%;animation:sfzoom .9s ease-out;transform-origin:50% 60%;overflow:hidden;user-select:none;-webkit-user-select:none}
 @keyframes sfzoom{from{transform:scale(1.35);opacity:0}to{transform:none;opacity:1}}
 .sf-scene>.bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.sf-it{position:absolute;display:block;cursor:pointer;outline:none;filter:drop-shadow(0 6px 6px rgba(60,40,10,.35));transition:filter .2s}
+.sf-it{position:absolute;display:block;cursor:pointer;outline:none;filter:drop-shadow(0 1px 1.5px rgba(45,28,8,.55)) drop-shadow(2px 4px 5px rgba(45,28,8,.22));transition:filter .2s} /* Dec 20: tight contact shadow so pieces sit on their shelves instead of floating */
 .sf-it>img{height:100%;width:auto;display:block;max-width:none;pointer-events:none}
 .sf-it>.nopic{display:flex;align-items:center;justify-content:center;height:100%;aspect-ratio:3/4;background:#fff;border-radius:6px;font-size:22px}
-.sf-it:hover,.sf-it:focus-visible{filter:drop-shadow(0 0 10px rgba(255,226,140,.95)) drop-shadow(0 6px 6px rgba(60,40,10,.35))}
-.sf-it .sf-it{filter:drop-shadow(0 3px 3px rgba(60,40,10,.35))}
+.sf-it:hover,.sf-it:focus-visible{filter:drop-shadow(0 0 10px rgba(255,226,140,.95)) drop-shadow(0 1px 1.5px rgba(45,28,8,.55))}
+.sf-it .sf-it{filter:drop-shadow(0 1px 1px rgba(45,28,8,.55)) drop-shadow(1px 2px 3px rgba(45,28,8,.2))}
 .sf-it.focus{animation:sfglow 1.4s ease-in-out 3}
 @keyframes sfglow{50%{filter:drop-shadow(0 0 22px rgba(255,220,120,1)) drop-shadow(0 0 6px #fff)}}
 .sf-it.sold>img{opacity:.55;filter:grayscale(.5)}
