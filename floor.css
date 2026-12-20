@@ -118,3 +118,8 @@ body.in-shop #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5
 /* Dec 20: Pewter Shop pieces are painted into the room; their tap areas are invisible, so hovering shows a soft glow box */
 .sf-it>img[src*="cut/hit-"]{border-radius:8px}
 .sf-it:hover>img[src*="cut/hit-"],.sf-it:focus-visible>img[src*="cut/hit-"]{background:rgba(255,226,140,.22);box-shadow:0 0 14px rgba(255,214,140,.9)}
+
+/* Dec 20: signs are room pieces (decor.js) */
+.sf-lbl{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(80,55,20,.3))}
+.sf-lbl.go{pointer-events:auto;cursor:pointer;animation:goPulse 2.4s ease-in-out infinite}
+.sf-lbl.go:hover,.sf-lbl.go:focus-visible{filter:drop-shadow(0 0 6px rgba(255,214,120,.9))}

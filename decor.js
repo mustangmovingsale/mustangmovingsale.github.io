@@ -21,10 +21,62 @@ var Decor = (function () {
   var REV = 2;
   function url(src) { return src && src.indexOf('decor/') === 0 && src.indexOf('?') < 0 ? src + '?r=' + REV : src; }
   function newId() { return 'd' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 4); }
-  function html(p, admin, k) {
+  function html(p, admin, k, items) {
+    if (isLabel(p)) return lblHtml(p, admin, k, items || (window.A && A.items) || (window.V && V.items) || []);
     var nm = (info(p.src) || {}).name || 'Decor';
     return '<div class="' + (admin ? 'ap dec' + (p.use ? ' use' : '') : 'sf-dec') + '"' + (admin ? ' data-ap="dc:' + p.id + '" title="' + esc(nm) + '"' : ' aria-hidden="true"') +
       ' style="' + Floor.posStyle(p, 0, k) + '">' + Floor.imgTag(url(p.src), p.flip, '') + (admin && p.use ? '<span class="dec-surf" style="top:' + surf(p) + '%"></span>' : '') + '</div>';
   }
-  return { set: set, info: info, surf: surf, url: url, REV: REV, defaults: defaults, list: list, newId: newId, html: html, data: D };
+  /* ---------- Signs as room pieces (Dec 20) ----------
+     Every sign in a room is its own piece: move it, size it, turn it and change its wording, and it shows while editing.
+     Stored with the room's decor as src "label:<target>|<wording>" (target i:<item id> = a shop sign's "Step inside" label,
+     c:<collection> = a collection sign). Empty wording = the automatic wording. A line break makes a second line.
+     Signs a room doesn't have yet are added at their old automatic spot. Signs whose item or collection is gone aren't shown. */
+  function isLabel(p) { return !!p && String(p.src || '').indexOf('label:') === 0; }
+  function lblParts(p) { var s = String(p.src).slice(6), b = s.indexOf('|'); return { t: b < 0 ? s : s.slice(0, b), w: b < 0 ? '' : s.slice(b + 1) }; }
+  function lblSrc(target, words) { return 'label:' + target + '|' + String(words || '').slice(0, 300); }
+  function shopTag(it) { var k = Sale.portalOf(it), f = k && Sale.floorInfo(k); return f ? 'Step inside the ' + f[1] + ' ›' : ''; }
+  // What signs this floor should have now: { target: { kind, def (wording), px, py, item } }
+  function wanted(key, items) {
+    var host = 'F:' + key, out = {}, on = (items || []).filter(function (i) { return i.host === host && i.status !== 'Hidden'; }), g = {};
+    on.forEach(function (i) { if (Sale.portalOf(i)) out['i:' + i.id] = { kind: 'shop', def: shopTag(i), px: i.px, py: Math.min(97, i.py + i.ph / 2 + 3), item: i }; });
+    on.forEach(function (i) { if (i.collection && i.kind === 'item' && i.ph < (Floor.SMALL || 14)) (g[i.collection] = g[i.collection] || []).push(i); });
+    Object.keys(g).forEach(function (c) {
+      var L = g[c]; if (L.length < 2) return; var x = 0, y = -1e9; L.forEach(function (i) { x += i.px; y = Math.max(y, i.py + i.ph / 2); });
+      out['c:' + c] = { kind: 'coll', def: c + '\nTap one to see it', px: x / L.length, py: Math.min(95, y + 6) };
+    });
+    return out;
+  }
+  // The room's decor list with its signs: missing ones added, gone ones dropped (only from what's drawn).
+  function withLabels(key, list, items) {
+    var w = wanted(key, items), have = {};
+    var out = (list || []).filter(function (p) { if (!isLabel(p)) return true; var t = lblParts(p).t; if (!w[t] || have[t]) return false; have[t] = 1; return true; });
+    Object.keys(w).forEach(function (t) { if (have[t]) return; var d = w[t];
+      out.push({ id: 'lb' + newId().slice(1), src: lblSrc(t, ''), px: +(+d.px).toFixed(2), py: +(+d.py).toFixed(2), ph: d.kind === 'shop' ? 5.5 : 8, rot: 0, flip: false, pz: 900, use: false, surf: 0 }); });
+    return out;
+  }
+  function lblInfo(p, items) { var t = lblParts(p).t, d = wanted('', []), o = { kind: t.indexOf('i:') === 0 ? 'shop' : 'coll', target: t, item: null, def: '' };
+    if (o.kind === 'shop') { var id = t.slice(2); o.item = (items || []).filter(function (i) { return i.id === id; })[0] || null; o.def = o.item ? shopTag(o.item) : 'Step inside ›'; }
+    else o.def = t.slice(2) + '\nTap one to see it';
+    return o; }
+  function words(p, items) { var w = lblParts(p).w; return w || lblInfo(p, items).def; }
+  function svgEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  // The sign drawn as a picture, so it grows and shrinks with its height like every other piece.
+  function lblSvg(text, kind) {
+    var lines = String(text || ' ').split('\n').slice(0, 3), shop = kind === 'shop', fs = shop ? 22 : 26, lh = fs * 1.15;
+    var wd = function (l) { return Math.max(2, l.length) * fs * (shop ? 0.56 : 0.46); }, W = Math.ceil(Math.max.apply(null, lines.map(wd)) + 30), H = Math.ceil(lines.length * lh + 14);
+    var fam = shop ? "'Libre Caslon Text',Georgia,serif" : 'Caveat,cursive', bg = shop ? '#3B2412' : '#F4E7CF', bd = shop ? '#1F120A' : '#E1C99A';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" style="height:100%;width:auto;display:block;overflow:visible">' +
+      '<rect x="1" y="1" width="' + (W - 2) + '" height="' + (H - 2) + '" rx="' + (shop ? 9 : 10) + '" fill="' + bg + '" stroke="' + bd + '" stroke-width="2"/>' +
+      lines.map(function (l, n) { var sub = !shop && n > 0;
+        return '<text x="' + (W / 2) + '" y="' + (7 + lh * (n + 0.8)) + '" text-anchor="middle" font-family="' + fam + '" font-weight="700" font-size="' + (sub ? fs * 0.8 : fs) + '" fill="' + (shop ? '#FFE7B0' : (sub ? '#1B3A6B' : '#9A5C08')) + '">' + svgEsc(l) + '</text>'; }).join('') + '</svg>';
+  }
+  function lblHtml(p, admin, k, items) {
+    var inf = lblInfo(p, items), go = inf.kind === 'shop' && inf.item ? inf.item.id : '';
+    return '<div class="' + (admin ? 'ap dec lbl' : 'sf-lbl' + (go ? ' go' : '')) + '"' +
+      (admin ? ' data-ap="dc:' + p.id + '" title="Sign: drag to move, corner to size"' : (go ? ' role="button" tabindex="0" data-lbl="' + esc(go) + '" aria-label="' + esc(words(p, items).replace(/\n/g, ' ')) + '"' : ' aria-hidden="true"')) +
+      ' style="' + Floor.posStyle(p, 0, k) + '">' + lblSvg(words(p, items), inf.kind) + '</div>';
+  }
+  return { set: set, info: info, surf: surf, url: url, REV: REV, defaults: defaults, list: list, newId: newId, html: html, data: D,
+    isLabel: isLabel, withLabels: withLabels, lblParts: lblParts, lblSrc: lblSrc, lblInfo: lblInfo, words: words, lblHtml: lblHtml };
 })();

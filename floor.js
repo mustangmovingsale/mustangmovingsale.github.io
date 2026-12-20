@@ -39,7 +39,7 @@ var Floor = (function () {
   }
   // Dec 20 rule: room pictures never show prices. Tags only say where a sign leads, or Sold / Pending.
   function tagText(i) {
-    if (i.kind === 'fixture') return window.Shops ? Shops.tag(i) : '';
+    if (i.kind === 'fixture') return ''; // Dec 20: a shop's "Step inside" sign is its own room piece now (decor.js)
     if (i.status === 'Sold') return 'Sold';
     if (i.status === 'Pending') return 'Pending';
     return '';
@@ -80,7 +80,6 @@ var Floor = (function () {
       imgTag(pic(i), i.flip, i.name) + dspSvg(i) +
       kids.map(function (k) { return pieceHtml(k, all, true); }).join('') + (kids.length ? signs(kids) : '') +
       (t ? '<span class="ht' + (i.status === 'Sold' ? ' sold' : '') + (portal && i.kind === 'fixture' ? ' go' : '') + '">' + esc(t) + '</span>' : '') +
-      (portal && i.kind !== 'fixture' && window.Shops ? '<span class="ht go">' + esc(Shops.tag(i)) + '</span>' : '') +
       (i.shelf ? '<span class="unitbadge">' + (i.spots ? onHost(all, i.id).length : kids.length) + ' on these shelves · tap to look</span>' : '') + '</div>';
   }
   function chestHtml(pos, k) {
@@ -97,10 +96,12 @@ var Floor = (function () {
     var saved = decor && Array.isArray(decor[key]), bg = '', dec = '';
     if (opts.flat && opts.flat.url) bg = '<img class="bg" src="' + esc(opts.flat.url) + '" alt="" draggable="false">';
     else if (!saved && n === 1) bg = a.src ? '<img class="bg" src="' + a.src + '" alt="" draggable="false">' : '';
-    else { bg = bgHtml(key, n, emptyArt(key).src); dec = window.Decor ? Decor.list(key, decor).map(function (p) { return Decor.html(p, false, k); }).join('') : ''; }
+    else { bg = bgHtml(key, n, emptyArt(key).src); dec = window.Decor ? Decor.list(key, decor).filter(function (p) { return !Decor.isLabel(p); }).map(function (p) { return Decor.html(p, false, k); }).join('') : ''; }
+    // Dec 20: every sign is its own piece (moved and sized in the room editor), drawn on top of everything.
+    var lbls = window.Decor ? Decor.withLabels(key, Decor.list(key, decor), items).filter(Decor.isLabel).map(function (p) { return Decor.lblHtml(p, false, k, items); }).join('') : '';
     var chest = hasChest && chestPos && chestPos.host === host ? chestHtml(chestPos, k) : '';
     return '<div class="sf-pan" id="sfPan"><div class="sf-scene" style="aspect-ratio:' + (a.ar * k) + '">' + bg + dec +
-      list.map(function (i) { return pieceHtml(i, items, false, k); }).join('') + signs(list.filter(function (i) { return i.ph < SMALL; }), k) + chest +
+      list.map(function (i) { return pieceHtml(i, items, false, k); }).join('') + (window.Decor ? lbls : signs(list.filter(function (i) { return i.ph < SMALL; }), k)) + chest +
       '</div></div>';
   }
 

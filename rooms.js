@@ -398,6 +398,8 @@ var Rooms = (function () {
 
   /* ---------- clicks ---------- */
   document.addEventListener('click', function (e) {
+    var lb = e.target.closest('[data-lbl]'); // Dec 20: a shop's sign (its own room piece) opens the shop
+    if (lb) { var li = itemById(lb.dataset.lbl), lg = li && Sale.portalOf(li); if (lg) { closePop(); goRoom(lg); return; } }
     var p = e.target.closest('[data-sf],[data-chest]');
     if (p && !p.matches('button')) {
       if (p.dataset.chest) { closePop(); openChest(); return; }
@@ -448,7 +450,7 @@ var Rooms = (function () {
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closePop(); Floor.closeUnit(); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sf],[data-chest]') && !e.target.matches('button')) { e.preventDefault(); e.target.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sf],[data-chest],[data-lbl]') && !e.target.matches('button')) { e.preventDefault(); e.target.click(); }
   });
   FS.track(document.getElementById('sheet'));
   // Hang-tag preview (rule 70) on computers: hover a piece on the floor for a moment; a click opens it full screen.

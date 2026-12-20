@@ -16,10 +16,10 @@ var Arr = (function () {
   function chestHere() { return A.items.some(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; }); }
   function chestItem() { var p = A.chestPos || {}; return { id: '_chest', name: 'Treasure chest', kind: 'chest', host: p.host || '', px: p.px, py: p.py, ph: p.ph, rot: p.rot, flip: p.flip === 'y' || p.flip === true, pz: p.pz, cut: Floor.CHEST, photos: [Floor.CHEST], shelf: false }; }
   // Decor for this floor (a working copy; saved as a whole list)
-  function decList() { A.decor = A.decor || {}; A.decor[floor] = Decor.list(floor, Array.isArray(A.decor[floor]) ? A.decor : null); return A.decor[floor]; } // Decor.list adds the room sign when missing
+  function decList() { A.decor = A.decor || {}; var L = Decor.list(floor, Array.isArray(A.decor[floor]) ? A.decor : null); A.decor[floor] = unit ? L : Decor.withLabels(floor, L, A.items); return A.decor[floor]; } // Dec 20: + the room's signs // Decor.list adds the room sign when missing
   function isDec(id) { return String(id).indexOf('dc:') === 0; }
   function decOf(id) { var k = String(id).slice(3), L = decList(); for (var i = 0; i < L.length; i++) if (L[i].id === k) return L[i]; return null; }
-  function decName(p) { return ((Decor.info(p.src) || {}).name) || 'Decor piece'; }
+  function decName(p) { if (Decor.isLabel(p)) return 'Sign: ' + Decor.words(p, A.items).replace(/\n/g, ' / '); return ((Decor.info(p.src) || {}).name) || 'Decor piece'; }
   function get(id) { return id === '_chest' ? chestItem() : (isDec(id) ? decOf(id) : itemOf(id)); }
   function placedHere() {
     var L = A.items.filter(function (i) { return i.host === host() && i.status !== 'Hidden'; });
@@ -89,7 +89,14 @@ var Arr = (function () {
   function barHtml() {
     var s = sel ? get(sel) : null, d = isDec(sel);
     var b = '<div class="arr-bar" id="arrBar">';
-    if (s && d) b += '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(decor)</span></b>' +
+    if (s && d && Decor.isLabel(s)) { var lw = Decor.lblParts(s).w, li = Decor.lblInfo(s, A.items);
+      b += '<b class="arr-name">🪧 Sign</b><label class="arr-lblw">Wording <textarea data-alblw="1" rows="2" aria-label="The sign\'s wording (Enter makes a second line)" placeholder="' + esc(li.def) + '">' + esc(lw || li.def) + '</textarea></label>' +
+        (lw ? '<button class="btn line" data-alblreset="1" title="Go back to the automatic wording">Automatic wording</button>' : '') +
+        '<button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
+        '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
+        '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
+        '<span class="small">Drag to move it, pull the corner to size it.' + (li.kind === 'shop' ? ' Buyers click it to step inside.' : '') + '</span>'; }
+    else if (s && d) b += '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(decor)</span></b>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
       '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
@@ -266,6 +273,12 @@ var Arr = (function () {
       var r = stageRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
       files.forEach(function (f, n) { addPicture(f, Math.max(2, Math.min(98, x + n * 4)) * K(), Math.max(5, Math.min(95, y))); });
     };
+    // Dec 20: a sign's wording: saves as you type (Enter makes a second line)
+    var lw = document.querySelector('[data-alblw]');
+    if (lw) lw.oninput = function () { var p = get(sel); if (!p || !Decor.isLabel(p)) return; var inf = Decor.lblInfo(p, A.items), v = lw.value.replace(/\r/g, '').trim();
+      p.src = Decor.lblSrc(Decor.lblParts(p).t, v === inf.def ? '' : v);
+      var el = document.querySelector('[data-ap="dc:' + p.id + '"]'); if (el) { var t = document.createElement('div'); t.innerHTML = Decor.lblHtml(p, true, K(), A.items); el.replaceChild(t.firstElementChild.firstElementChild, el.querySelector('svg')); }
+      clearTimeout(quickT.lbl); setStatus('Saving…'); quickT.lbl = setTimeout(function () { saveDec(); }, 700); };
     // quick name / price in the bar: saves as you type
     [].slice.call(document.querySelectorAll('[data-qname],[data-qprice]')).forEach(function (inp) {
       inp.oninput = function () {
@@ -407,6 +420,7 @@ var Arr = (function () {
     if (d.arot0 && i) { setPos(i, { rot: 0 }); save(i); draw(); return true; }
     // Dec 19: nudge the turn 1 degree at a time (the round handle is hard to fine-tune)
     if (d.arotby && i) { var nr = Math.round((i.rot || 0) + Number(d.arotby)); nr = ((nr % 360) + 540) % 360 - 180; setPos(i, { rot: nr }); save(i); draw(); return true; }
+    if (d.alblreset && i && Decor.isLabel(i)) { i.src = Decor.lblSrc(Decor.lblParts(i).t, ''); saveDec(); draw(); return true; }
     if (d.ause && i && isDec(sel)) { i.use = !i.use; if (!i.use) riders(i).forEach(function (x) { x.on = ''; save(x); }); saveDec(); draw(); return true; }
     if (d.adecdel && i && isDec(sel)) {
       var L2 = decList(); L2.splice(L2.indexOf(i), 1); riders(i).forEach(function (x) { x.on = ''; }); sel = ''; saveDec(); draw(); return true;
@@ -451,7 +465,7 @@ var Arr = (function () {
       .reduce(function (p, f) { return p.then(function () { return flatten(f); }); }, Promise.resolve());
   }
   function flatten(f) {
-    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).slice().sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).filter(function (p) { return !Decor.isLabel(p); }).sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
     var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
     var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
     return Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(Decor.url(p.src)); }))).then(function (ims) {
