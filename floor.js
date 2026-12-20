@@ -30,12 +30,19 @@ var Floor = (function () {
     return parts.map(function (p) { var W = p[2] - p[1]; return '<div class="bgpart" style="left:' + (p[0] / T * 100) + '%;width:' + (W / T * 100 + 0.08) + '%"><img src="' + esc(src) + '" alt="" draggable="false" style="width:' + (100 / W * 100) + '%;margin-left:' + (-p[1] / W * 100) + '%"></div>'; }).join('');
   }
   function pic(i) { return i.cut || i.photos[0] || ''; }
-  function tagText(i) {
+  function priceText(i) { // the price line, for real-photo lists only (never on the room picture)
     if (i.kind === 'fixture') return window.Shops ? Shops.tag(i) : ''; // Dec 20: a shop sign says where it leads
     if (i.lotOnly && i.status !== 'Sold') { var L = i.lot && typeof itemById === 'function' && window.V ? itemById(i.lot) : null; return L && L.price ? dollars(L.price) + ' for the set' : 'Lot only'; } // Dec 20: show the set's price
     if (i.status === 'Sold') return 'Sold';
     if (i.status === 'Pending') return 'Pending';
     return (i.price ? dollars(i.price) : 'Make an offer') + (i.qty > 1 && i.avail > 1 ? ' · ' + i.avail + ' left' : '');
+  }
+  // Dec 20 rule: room pictures never show prices. Tags only say where a sign leads, or Sold / Pending.
+  function tagText(i) {
+    if (i.kind === 'fixture') return window.Shops ? Shops.tag(i) : '';
+    if (i.status === 'Sold') return 'Sold';
+    if (i.status === 'Pending') return 'Pending';
+    return '';
   }
   function posStyle(p, extraZ, k) {
     return 'left:' + (k && k !== 1 ? +(p.px / k).toFixed(3) : p.px) + '%;top:' + p.py + '%;height:' + p.ph + '%;z-index:' + Math.max(1, 60 + (p.pz || 0) + (extraZ || 0)) +
@@ -60,7 +67,7 @@ var Floor = (function () {
       var pr = ps.length ? (lo === hi ? dollars(lo) : dollars(lo) + '–' + dollars(hi)) + ' each' : 'Make an offer';
       var lots = L.filter(function (i) { return i.lotOnly && i.lot; }), Lb = lots.length === L.length && typeof itemById === 'function' && window.V ? itemById(lots[0].lot) : null;
       if (Lb && Lb.price) pr = dollars(Lb.price) + ' for the whole set'; // Dec 20: sold only as a set
-      return '<span class="sf-sign" style="left:' + (x / L.length / k) + '%;top:' + Math.min(96, y + 3) + '%">' + esc(c) + '<br><small>' + pr + ' · tap one</small></span>';
+      return '<span class="sf-sign" style="left:' + (x / L.length / k) + '%;top:' + Math.min(96, y + 3) + '%">' + esc(c) + '<br><small>Tap one to see it</small></span>'; // Dec 20: no prices on the room picture
     }).join('');
   }
 
@@ -138,7 +145,7 @@ var Floor = (function () {
     z.querySelector('.sfz-title').textContent = u.name;
     z.querySelector('.sfz-sub').textContent = kids.length ? kids.length + ' piece' + (kids.length === 1 ? '' : 's') + ' on these shelves. Tap one to see it up close.' : 'Nothing on these shelves yet.';
     z.querySelector('.sfz-body').innerHTML = moreOf(kids) + unitHtml(u, V.items) +
-      (kids.length ? '<div class="dlist on">' + kids.map(function (k) { return '<button class="mini" data-item="' + k.id + '">' + (k.photos[0] ? '<img src="' + esc(k.photos[0]) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(k.name) + '<small>' + esc(tagText(k)) + '</small></span></button>'; }).join('') + '</div>' : '');
+      (kids.length ? '<div class="dlist on">' + kids.map(function (k) { return '<button class="mini" data-item="' + k.id + '">' + (k.photos[0] ? '<img src="' + esc(k.photos[0]) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(k.name) + '<small>' + esc(priceText(k)) + '</small></span></button>'; }).join('') + '</div>' : '');
     var own = z.querySelector('.sfz-own');
     own.hidden = u.kind === 'fixture'; own.dataset.item = u.id;
     own.textContent = 'See the ' + (u.name.length > 34 ? 'shelving unit' : u.name) + (u.price ? ' (' + dollars(u.price) + ')' : '');
