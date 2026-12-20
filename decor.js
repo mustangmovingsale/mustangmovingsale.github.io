@@ -6,7 +6,16 @@
 var Decor = (function () {
   var D = window.DECOR_DATA || { set: [], rooms: {} };
   function set() { return D.set || []; }
-  function info(src) { var s = set(); for (var i = 0; i < s.length; i++) if (s[i].src === src) return s[i]; return null; }
+  function info(src) { var s = set(); for (var i = 0; i < s.length; i++) if (s[i].src === src) return s[i]; return custom(src); }
+  /* Dec 20: the admin's own decor pictures (dropped into a room as Decor). Their name rides along in the address
+     ("…#n=Big%20fern"), so they need no list of their own: every one used in any room shows in the decor list. */
+  function custom(src) { var m = /#n=([^&]*)/.exec(String(src || '')); return m ? { name: decodeURIComponent(m[1]) || 'My decor', src: src, use: false, surf: 10, ph: 25, mine: true } : null; }
+  function customSrc(url, name) { return String(url).split('#')[0] + '#n=' + encodeURIComponent(String(name || 'My decor').slice(0, 60)); }
+  /* Dec 20: a piece kept out of sight ("parked", id starts with pk): a removed room sign or doorway that must not come back
+     on its own, or the last copy of one of the admin's own decor pictures, kept so it stays in the decor list. */
+  function parked(p) { return !!p && /^pk/.test(String(p.id || '')); }
+  function shown(p) { return !parked(p); }
+  function isDoor(p) { return !!p && /^decor\/door-/.test(String(p.src || '')); }
   function defaults(key) { return ((D.rooms || {})[key] || []).map(function (d) { var o = {}; for (var k in d) o[k] = d[k]; return o; }); }
   // The pieces for one floor: the admin's saved arrangement, or the starting one.
   // Dec 19: the room's name sign is a movable piece too. Rooms arranged before it existed get it at its painted spot.
@@ -30,7 +39,17 @@ var Decor = (function () {
   function list0(key, saved) {
     var s = saved && saved[key]; if (!Array.isArray(s)) return defaults(key);
     var sg = defaults(key).filter(function (d) { return d.sign; })[0];
-    return sg && !s.some(function (d) { return d.src === sg.src; }) ? s.concat([sg]) : s;
+    var out = sg && !s.some(function (d) { return d.src === sg.src; }) ? s.concat([sg]) : s;
+    // Dec 20: doorways came out of the painted walls and became pieces. A room arranged before that gets its doorway
+    // back where it was painted (moved over with the room's added width), unless its doorways were removed on purpose.
+    var dr = (D.doors || {})[key];
+    if (dr && !out.some(isDoor)) {
+      var o = {}; for (var q in dr) o[q] = dr[q];
+      var sl = Sale.slice(key), n = Math.max(1, (((window.A && A.floorN) || (window.V && V.floorN) || {})[key]) || 1);
+      if (o.px >= sl[1]) o.px = Math.round((o.px + (n - 1) * (sl[1] - sl[0])) * 100) / 100;
+      out = [o].concat(out);
+    }
+    return out;
   }
   // Where items sit on a piece: the shared set's value, so a fix to a piece reaches rooms already arranged (Dec 19).
   function surf(p) { var i = info(p.src); return i && i.surf ? i.surf : (p.surf || 10); }
@@ -39,6 +58,7 @@ var Decor = (function () {
   function url(src) { return src && src.indexOf('decor/') === 0 && src.indexOf('?') < 0 ? src + '?r=' + REV : src; }
   function newId() { return 'd' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 4); }
   function html(p, admin, k, items) {
+    if (parked(p)) return '';
     if (isLabel(p)) return lblHtml(p, admin, k, items || (window.A && A.items) || (window.V && V.items) || []);
     var nm = (info(p.src) || {}).name || 'Decor';
     return '<div class="' + (admin ? 'ap dec' + (p.use ? ' use' : '') : 'sf-dec') + '"' + (admin ? ' data-ap="dc:' + p.id + '" title="' + esc(nm) + '"' : ' aria-hidden="true"') +
@@ -67,12 +87,14 @@ var Decor = (function () {
   // The room's decor list with its signs: missing ones added, gone ones dropped (only from what's drawn).
   function withLabels(key, list, items) {
     var w = wanted(key, items), have = {};
-    var out = (list || []).filter(function (p) { if (!isLabel(p)) return true; var t = lblParts(p).t; if (!w[t] || have[t]) return false; have[t] = 1; return true; });
+    var out = (list || []).filter(function (p) { if (!isLabel(p)) return true; var t = lblParts(p).t; if (t.indexOf('f:') === 0) return true; if (!w[t] || have[t]) return false; have[t] = 1; return true; });
     Object.keys(w).forEach(function (t) { if (have[t]) return; var d = w[t];
       out.push({ id: 'lb' + newId().slice(1), src: lblSrc(t, ''), px: +(+d.px).toFixed(2), py: +(+d.py).toFixed(2), ph: d.kind === 'shop' ? 5.5 : 8, rot: 0, flip: false, pz: 900, use: false, surf: 0 }); });
     return out;
   }
-  function lblInfo(p, items) { var t = lblParts(p).t, d = wanted('', []), o = { kind: t.indexOf('i:') === 0 ? 'shop' : 'coll', target: t, item: null, def: '' };
+  // Dec 20: free signs (target f:s… shop style, f:c… note style) are the admin's own: any wording, no automatic one.
+  function lblInfo(p, items) { var t = lblParts(p).t, d = wanted('', []), o = { kind: t.indexOf('i:') === 0 || t.indexOf('f:s') === 0 ? 'shop' : 'coll', target: t, item: null, def: '', free: t.indexOf('f:') === 0 };
+    if (o.free) return o;
     if (o.kind === 'shop') { var id = t.slice(2); o.item = (items || []).filter(function (i) { return i.id === id; })[0] || null; o.def = o.item ? shopTag(o.item) : 'Step inside ›'; }
     else o.def = t.slice(2) + '\nTap one to see it';
     return o; }
@@ -89,11 +111,13 @@ var Decor = (function () {
         return '<text x="' + (W / 2) + '" y="' + (7 + lh * (n + 0.8)) + '" text-anchor="middle" font-family="' + fam + '" font-weight="700" font-size="' + (sub ? fs * 0.8 : fs) + '" fill="' + (shop ? '#FFE7B0' : (sub ? '#1B3A6B' : '#9A5C08')) + '">' + svgEsc(l) + '</text>'; }).join('') + '</svg>';
   }
   function lblHtml(p, admin, k, items) {
+    if (parked(p)) return '';
     var inf = lblInfo(p, items), go = inf.kind === 'shop' && inf.item ? inf.item.id : '';
     return '<div class="' + (admin ? 'ap dec lbl' : 'sf-lbl' + (go ? ' go' : '')) + '"' +
       (admin ? ' data-ap="dc:' + p.id + '" title="Sign: drag to move, corner to size"' : (go ? ' role="button" tabindex="0" data-lbl="' + esc(go) + '" aria-label="' + esc(words(p, items).replace(/\n/g, ' ')) + '"' : ' aria-hidden="true"')) +
       ' style="' + Floor.posStyle(p, 0, k) + '">' + lblSvg(words(p, items), inf.kind) + '</div>';
   }
   return { set: set, info: info, surf: surf, url: url, REV: REV, defaults: defaults, list: list, newId: newId, html: html, data: D,
+    custom: custom, customSrc: customSrc, parked: parked, shown: shown, isDoor: isDoor,
     isLabel: isLabel, withLabels: withLabels, lblParts: lblParts, lblSrc: lblSrc, lblInfo: lblInfo, words: words, lblHtml: lblHtml };
 })();

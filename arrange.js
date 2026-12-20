@@ -20,6 +20,14 @@ var Arr = (function () {
   function isDec(id) { return String(id).indexOf('dc:') === 0; }
   function decOf(id) { var k = String(id).slice(3), L = decList(); for (var i = 0; i < L.length; i++) if (L[i].id === k) return L[i]; return null; }
   function decName(p) { if (Decor.isLabel(p)) return 'Sign: ' + Decor.words(p, A.items).replace(/\n/g, ' / '); return ((Decor.info(p.src) || {}).name) || 'Decor piece'; }
+  // Dec 20: the decor list = the shared set + every one of the admin's own decor pictures used in any room.
+  function lib() {
+    var out = Decor.set().slice(), seen = {}; out.forEach(function (d) { seen[d.src] = 1; });
+    Object.keys(A.decor || {}).forEach(function (f) { (Array.isArray(A.decor[f]) ? A.decor[f] : []).forEach(function (p) {
+      var c = !Decor.isLabel(p) && Decor.custom(p.src); if (c && !seen[p.src]) { seen[p.src] = 1; out.push(c); } }); });
+    return out;
+  }
+  function copiesOf(src) { var n = 0; Object.keys(A.decor || {}).forEach(function (f) { (Array.isArray(A.decor[f]) ? A.decor[f] : []).forEach(function (p) { if (p.src === src && Decor.shown(p)) n++; }); }); return n; }
   function get(id) { return id === '_chest' ? chestItem() : (isDec(id) ? decOf(id) : itemOf(id)); }
   function placedHere() {
     var L = A.items.filter(function (i) { return i.host === host() && i.status !== 'Hidden'; });
@@ -50,6 +58,16 @@ var Arr = (function () {
       (!i.cut && i.id !== '_chest' && !ghost ? '<span class="apwarn">No cutout yet</span>' : '') + (i.draft ? '<span class="apdraft">Draft</span>' : '') +
       (sel === i.id ? handles() : '') + '</div>';
   }
+  // Dec 20: exact sizing for any selected piece (the corner handle is hard to match between two pieces)
+  function sizeBtns() { return '<span class="arr-size"><button class="btn line" data-asize="-1" title="A little smaller">−</button><span class="small">Size</span><button class="btn line" data-asize="1" title="A little bigger">+</button></span>'; }
+  // Dec 20: Undo, and what a dropped or pasted picture becomes (an item for sale, or reusable decor)
+  function dropMode() { try { return localStorage.getItem('arr_dropmode') === 'decor' ? 'decor' : 'item'; } catch (e) { return 'item'; } }
+  function toolsHtml() {
+    if (unit) return '<button class="btn line" data-aundo="1"' + (U.stack.length ? '' : ' disabled') + ' title="Undo the last change (Ctrl+Z)">↶ Undo</button>';
+    var m = dropMode();
+    return '<button class="btn line" data-aundo="1"' + (U.stack.length ? '' : ' disabled') + ' title="Undo the last change (Ctrl+Z)">↶ Undo</button>' +
+      '<span class="arr-drop"><span class="small">Dropped pictures become</span><button class="btn ' + (m === 'item' ? 'navy' : 'line') + '" data-adrop="item">Items for sale</button><button class="btn ' + (m === 'decor' ? 'navy' : 'line') + '" data-adrop="decor">Decor</button></span><span class="arr-sep"></span>';
+  }
   function handles() { return '<span class="h-rot" data-h="rot" title="Drag to rotate"></span><span class="h-size" data-h="size" title="Drag to resize"></span>'; }
   function decHtml(p) { return Decor.html(p, true, K()).replace('class="ap dec', 'class="ap dec' + (sel === 'dc:' + p.id ? ' sel' : '')).replace(/<\/div>$/, (sel === 'dc:' + p.id ? handles() : '') + '</div>'); }
   function view() {
@@ -69,7 +87,7 @@ var Arr = (function () {
     h += barHtml();
     var ratio = unit ? '' : 'aspect-ratio:' + (a.ar * K()) + ';width:' + (100 * K()) + '%;min-width:' + Math.round(900 * K()) + 'px;';
     h += '<div class="arr-pan" id="arrPan"><div class="arr-stage' + (unit ? ' unitstage' : '') + '" id="arrStage" style="' + ratio + '">' +
-      (unit ? '<img class="ubg" id="arrBg" src="' + esc(a.src || '') + '" alt="" draggable="false">' + (u && u.dsp ? Displays.svg(u.dsp) : '') : Floor.bgHtml(floor, nOf(), a.src) + decList().map(decHtml).join('')) +
+      (unit ? '<img class="ubg" id="arrBg" src="' + esc(a.src || '') + '" alt="" draggable="false">' + (u && u.dsp ? Displays.svg(u.dsp) : '') : Floor.bgHtml(floor, nOf(), a.src) + decList().filter(Decor.shown).map(decHtml).join('')) +
       pl.map(pieceHtml).join('') + '</div></div>';
     h += '<h3 style="margin:16px 0 6px">Off the ' + (unit ? 'shelves' : 'floor') + ' (' + tr.length + ')</h3>' +
       (tr.length ? '<div class="arr-tray">' + tr.map(function (i) {
@@ -80,35 +98,37 @@ var Arr = (function () {
       var units = pl.filter(function (i) { return i.shelf; });
       if (units.length) h += '<p class="small">Shelving units and displays here: ' + units.map(function (x) { return '<button class="btn line" style="min-height:36px;padding:4px 10px" data-aunit="' + x.id + '">' + esc(x.name) + '</button>'; }).join(' ') + ' (or double-tap one on the floor)</p>';
       h += '<div class="row"><button class="btn navy" data-adspnew="1">🗄 Build a display here</button></div>';
-      h += '<details class="more arr-decset"' + (A._decOpen ? ' open' : '') + '><summary>Room decor: add a plant, platform, stool, rug or shelf (' + Decor.set().length + ' pieces, shared by every room)</summary>' +
-        '<div class="arr-tray">' + Decor.set().map(function (d, k) { return '<div class="arr-ti" data-adec="' + k + '" title="Tap to add, or drag onto the floor">' + Floor.imgTag(Decor.url(d.src), false) + '<span>' + esc(d.name) + (d.use ? '<em class="u">items can sit on it</em>' : '') + '</span></div>'; }).join('') + '</div>' +
+      h += '<details class="more arr-decset"' + (A._decOpen ? ' open' : '') + '><summary>Room decor: add a plant, platform, stool, rug, shelf, doorway or sign (' + lib().length + ' pieces, shared by every room)</summary>' +
+        '<div class="row" style="margin:6px 0"><button class="btn gold" data-asignnew="1">🪧 Add a sign</button><span class="small">Your own pictures: set "Dropped pictures become" (in the bar above the room) to Decor, then drop or paste a picture onto the room. It joins this list for every room.</span></div>' +
+        '<div class="arr-tray">' + lib().map(function (d, k) { return '<div class="arr-ti" data-adec="' + k + '" title="Tap to add, or drag onto the floor">' + Floor.imgTag(Decor.url(d.src), false) + '<span>' + esc(d.name) + (d.mine ? '<em class="u">your picture</em>' : '') + (d.use ? '<em class="u">items can sit on it</em>' : '') + '</span></div>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn line" data-adecreset="1">Put this room\'s decor back the way it started</button></div></details>';
     }
     return h;
   }
   function barHtml() {
     var s = sel ? get(sel) : null, d = isDec(sel);
-    var b = '<div class="arr-bar" id="arrBar">';
+    var b = '<div class="arr-bar" id="arrBar">' + toolsHtml();
     if (s && d && Decor.isLabel(s)) { var lw = Decor.lblParts(s).w, li = Decor.lblInfo(s, A.items);
       b += '<b class="arr-name">🪧 Sign</b><label class="arr-lblw">Wording <textarea data-alblw="1" rows="2" aria-label="The sign\'s wording (Enter makes a second line)" placeholder="' + esc(li.def) + '">' + esc(lw || li.def) + '</textarea></label>' +
-        (lw ? '<button class="btn line" data-alblreset="1" title="Go back to the automatic wording">Automatic wording</button>' : '') +
+        (lw && !li.free ? '<button class="btn line" data-alblreset="1" title="Go back to the automatic wording">Automatic wording</button>' : '') +
         '<button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
         '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
-        '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
-        '<span class="small">Drag to move it, pull the corner to size it.' + (li.kind === 'shop' ? ' Buyers click it to step inside.' : '') + '</span>'; }
-    else if (s && d) b += '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(decor)</span></b>' +
+        '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' + sizeBtns() +
+        '<button class="btn line" data-adup="1" title="Make a copy of this sign next to it">⧉ Duplicate</button><button class="btn red" data-adecdel="1">Remove</button>' +
+        '<span class="small">Drag to move it, pull the corner to size it.' + (li.kind === 'shop' && !li.free ? ' Buyers click it to step inside.' : '') + '</span>'; }
+    else if (s && d) b += (Decor.custom(s.src) ? '<label class="arr-lblw" style="min-width:160px">Name <input data-adecname="1" value="' + esc(decName(s)) + '" aria-label="This decor picture\'s name"></label>' : '<b class="arr-name">' + esc(decName(s)) + ' <span class="small">(' + (Decor.isDoor(s) ? 'doorway' : 'decor') + ')</span></b>') +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
-      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' + sizeBtns() +
       '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
       '<button class="btn ' + (s.use ? 'green' : 'line') + '" data-ause="1">' + (s.use ? '✓ Items can sit on it' : 'Let items sit on it') + '</button>' +
-      '<button class="btn red" data-adecdel="1">Remove</button>';
+      '<button class="btn line" data-adup="1" title="Make a copy next to it, same size and turn">⧉ Duplicate</button><button class="btn red" data-adecdel="1">Remove</button>';
     else if (s && s.id !== '_chest') b += '<span class="arr-quick"><b>#' + esc(s.id) + '</b><input data-qname="' + esc(s.id) + '" value="' + esc(s.name) + '" aria-label="Name" title="Name: type to change it, it saves as you go">' +
       '<label>$<input data-qprice="' + esc(s.id) + '" value="' + esc(s.price || '') + '" inputmode="decimal" placeholder="offer" aria-label="Price (leave empty for make an offer)" title="Price: leave empty for make an offer"></label>' +
       (s.draft ? '<button class="btn green" data-golive="' + esc(s.id) + '" title="Show it to buyers">🟢 Put it on sale</button>' : '') + '</span>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
-      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' + sizeBtns() +
       '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' +
       '<button class="btn line" data-edit="' + esc(s.id) + '" data-goitems="1" title="Change its photos, size, story and more">✏️ All its details</button>' +
       (s.photos && s.photos.length ? '<button class="btn gold" data-gedit="' + esc(s.id) + '" title="Have Gemini edit this item\'s picture (like isolating it from the background), free in the Gemini app">✨ Edit picture with Gemini</button><button class="btn line" data-gpaste="' + esc(s.id) + '" title="Replace this item\'s picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>' : '') +
@@ -120,7 +140,7 @@ var Arr = (function () {
     else if (s) b += '<b class="arr-name">#' + esc(s.id === '_chest' ? 'chest' : s.id) + ' ' + esc(s.name) + '</b>' +
       '<button class="btn line" data-aflip="1">↔ Flip</button><button class="btn line" data-az="1">Front</button><button class="btn line" data-az="-1">Back</button>' +
       '<button class="btn line" data-arotby="-1" title="Turn it 1 degree to the left">↺ 1°</button><button class="btn line" data-arot0="1">' + Math.round(s.rot || 0) + '° · Level</button>' +
-      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' +
+      '<button class="btn line" data-arotby="1" title="Turn it 1 degree to the right">↻ 1°</button>' + sizeBtns() +
       (s.id !== '_chest' ? '<button class="btn line" data-astr="1">📐 Straighten or tip back</button>' : '') +
       (s.id !== '_chest' ? '<button class="btn line" data-edit="' + esc(s.id) + '" data-goitems="1" title="Change its name, price, photos, size and story">✏️ Edit its details</button>' : '') +
       (s.id !== '_chest' && s.photos && s.photos.length ? '<button class="btn gold" data-gedit="' + esc(s.id) + '" title="Have Gemini edit this item\'s picture (like isolating it from the background), free in the Gemini app">✨ Edit picture with Gemini</button><button class="btn line" data-gpaste="' + esc(s.id) + '" title="Replace this item\'s picture (or add one) with a picture you copied, like one from Gemini">📋 Paste new picture</button>' : '') +
@@ -145,7 +165,7 @@ var Arr = (function () {
     moved.forEach(function (i) { save(i); }); if (dec) saveDec();
     return moved.length || dec;
   }
-  function draw() { var r = rescue(); $('main').innerHTML = view(); wire(); refreshStale(); if (r) setStatus('Moved pieces that were off the edge back into the room ✓'); }
+  function draw() { var key = floor + '|' + unit; if (key !== U.key) { U.key = key; U.stack = []; U.last = snap(); } var r = rescue(); $('main').innerHTML = view(); wire(); refreshStale(); if (r) setStatus('Moved pieces that were off the edge back into the room ✓'); }
 
   function selectPiece(id) {
     sel = id;
@@ -154,19 +174,61 @@ var Arr = (function () {
       x.querySelectorAll(':scope>.h-rot,:scope>.h-size').forEach(function (h) { h.remove(); });
       if (on) x.insertAdjacentHTML('beforeend', handles());
     });
-    var b = $('arrBar'); if (b) b.outerHTML = barHtml();
+    var b = $('arrBar'); if (b) { b.outerHTML = barHtml(); wireBar(); }
   }
+
+  /* ---------- undo (Dec 20) ----------
+     The room's state after each saved change: its decor list (with signs and doorways) and where every item and the chest sit.
+     Changes saved within a moment of each other (like the items riding on a moved shelf) undo together. */
+  var U = { key: '', stack: [], last: null, at: 0, busy: false };
+  function snap() {
+    return JSON.stringify({ d: unit ? null : decList(), c: A.chestPos || null,
+      i: A.items.map(function (x) { return [x.id, x.host || '', x.px, x.py, x.ph, x.rot, x.flip, x.pz, x.on || '']; }) });
+  }
+  function mark() {
+    if (U.busy) return; var now = snap();
+    if (U.last === null) { U.last = now; return; }
+    if (now === U.last) return;
+    if (Date.now() - U.at > 500) { U.stack.push(U.last); if (U.stack.length > 40) U.stack.shift(); }
+    U.last = now; U.at = Date.now();
+    var b = document.querySelector('[data-aundo]'); if (b) b.disabled = false;
+  }
+  function undo() {
+    if (!U.stack.length) return setStatus('Nothing to undo.');
+    var prev = JSON.parse(U.stack.pop()), jobs = [];
+    U.busy = true; setStatus('Undoing…');
+    if (prev.d && !unit) { A.decor = A.decor || {}; A.decor[floor] = prev.d; jobs.push(call('saveDecor', { floor: floor, list: prev.d, moved: [] })); }
+    var was = {}; prev.i.forEach(function (r) { was[r[0]] = r; });
+    A.items.forEach(function (x) {
+      var r = was[x.id]; if (!r) return;
+      var cur = [x.id, x.host || '', x.px, x.py, x.ph, x.rot, x.flip, x.pz, x.on || ''];
+      if (JSON.stringify(cur) === JSON.stringify(r)) return;
+      x.host = r[1]; x.px = r[2]; x.py = r[3]; x.ph = r[4]; x.rot = r[5]; x.flip = r[6]; x.pz = r[7]; x.on = r[8];
+      jobs.push(r[1] ? call('place', { itemId: x.id, host: r[1], x: r[2], y: r[3], h: r[4], rot: r[5] || 0, flip: !!r[6], z: r[7] || 0, on: r[8] }) : call('unplace', { itemId: x.id }));
+    });
+    if (JSON.stringify(prev.c || null) !== JSON.stringify(A.chestPos || null)) {
+      var c = prev.c; A.chestPos = c;
+      jobs.push(c && c.host ? call('place', { itemId: '_chest', host: c.host, x: c.px, y: c.py, h: c.ph, rot: c.rot || 0, flip: !!c.flip, z: c.pz || 0, on: '' }) : call('unplace', { itemId: '_chest' }));
+    }
+    sel = ''; U.last = snap(); U.busy = false; draw();
+    Promise.all(jobs).then(function () { setStatus('Undone ✓'); A.flat = A.flat || {}; A.flat[floor] = null; flatSoon(floor); }).catch(function (e) { setStatus(''); alertBox(e.message); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+    var st = $('arrStage'); if (!st || !st.isConnected || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); undo();
+  });
 
   /* ---------- saving ---------- */
   function setStatus(t) { status = t; var el = $('arrStatus'); if (el) el.textContent = t; }
   function save(i) {
     if (isDec('dc:' + i.id) && decOf('dc:' + i.id) === i) return saveDec();
     var p = { itemId: i.id, host: i.host, x: i.px, y: i.py, h: i.ph, rot: i.rot || 0, flip: !!i.flip, z: i.pz || 0, on: i.on || '' };
-    setStatus('Saving…');
+    mark(); setStatus('Saving…');
     return call('place', p).then(function () { setStatus('Saved ✓'); }).catch(function (e) { setStatus(''); alertBox(e.message); });
   }
   function saveDec(moved) {
-    setStatus('Saving…');
+    mark(); setStatus('Saving…');
     var f = floor;
     return call('saveDecor', { floor: f, list: decList(), moved: moved || [] }).then(function () { setStatus('Saved ✓'); A.flat = A.flat || {}; A.flat[f] = null; flatSoon(f); }).catch(function (e) { setStatus(''); alertBox(e.message); });
   }
@@ -234,7 +296,7 @@ var Arr = (function () {
     });
   }
   function addDecor(k, x, y) {
-    var d = Decor.set()[k]; if (!d) return;
+    var d = lib()[k]; if (!d) return;
     var p = { id: Decor.newId(), src: d.src, px: x, py: y, ph: d.ph || 25, rot: 0, flip: false, pz: -1, use: !!d.use, surf: d.surf || 10 };
     decList().push(p); sel = 'dc:' + p.id; A._decOpen = true; saveDec(); draw();
   }
@@ -271,8 +333,17 @@ var Arr = (function () {
       var files = [].slice.call(e.dataTransfer.files).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name); });
       if (!files.length) return setStatus('That wasn\'t a picture.');
       var r = stageRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
-      files.forEach(function (f, n) { addPicture(f, Math.max(2, Math.min(98, x + n * 4)) * K(), Math.max(5, Math.min(95, y))); });
+      files.forEach(function (f, n) { (dropMode() === 'decor' && !unit ? addDecorPicture : addPicture)(f, Math.max(2, Math.min(98, x + n * 4)) * K(), Math.max(5, Math.min(95, y))); });
     };
+    wireBar();
+  }
+  // The bar's typing boxes (sign wording, decor name, item name/price); wired again whenever the bar is redrawn.
+  function wireBar() {
+    // Dec 20: your own decor picture's name: saves as you type, on every copy in every room
+    var dn = document.querySelector('[data-adecname]');
+    if (dn) dn.oninput = function () { var p = get(sel); if (!p || !Decor.custom(p.src)) return; var old = p.src, nw = Decor.customSrc(old, dn.value.trim() || 'My decor'), fl = [];
+      Object.keys(A.decor || {}).forEach(function (f) { var hit = false; (Array.isArray(A.decor[f]) ? A.decor[f] : []).forEach(function (x) { if (x.src === old) { x.src = nw; hit = true; } }); if (hit && f !== floor) fl.push(f); });
+      clearTimeout(quickT.dn); setStatus('Saving…'); quickT.dn = setTimeout(function () { saveDec(); fl.forEach(function (f) { call('saveDecor', { floor: f, list: A.decor[f], moved: [] }); }); }, 700); };
     // Dec 20: a sign's wording: saves as you type (Enter makes a second line)
     var lw = document.querySelector('[data-alblw]');
     if (lw) lw.oninput = function () { var p = get(sel); if (!p || !Decor.isLabel(p)) return; var inf = Decor.lblInfo(p, A.items), v = lw.value.replace(/\r/g, '').trim();
@@ -297,11 +368,30 @@ var Arr = (function () {
     var f = [].slice.call((e.clipboardData || {}).items || []).filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); }).map(function (it) { return it.getAsFile(); })[0];
     if (!f) return; e.preventDefault();
     var pan = $('arrPan'), r = stageRect(), vx = !unit && pan ? (pan.scrollLeft + pan.clientWidth / 2) / r.width * 100 : 50;
-    addPicture(f, Math.max(5, Math.min(95, vx)) * K(), unit ? 50 : 60);
+    (dropMode() === 'decor' && !unit ? addDecorPicture : addPicture)(f, Math.max(5, Math.min(95, vx)) * K(), unit ? 50 : 60);
   });
   function nameFrom(fn) {
     var n = String(fn || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
     return !n || /^(img|pxl|dsc|dscn|mvimg|photo|image|screenshot|scan|pasted|20\d\d)\b/i.test(n) || /^\d+$/.test(n) || /^[a-f0-9 ]{16,}$/i.test(n) ? 'New item' : n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  /* Dec 20: a picture dropped or pasted while "Dropped pictures become: Decor" is on becomes reusable room decor, not an item.
+     Its background is cut away first (unless it's already see-through), then it joins the decor list for every room. */
+  function addDecorPicture(file, x, y) {
+    var st = $('arrStage'); if (!st) return;
+    var ph = document.createElement('div'); ph.className = 'ap adding'; ph.setAttribute('style', Floor.posStyle({ px: x, py: y, ph: 25 }, 5, K()));
+    ph.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt=""><span class="apwarn">Cutting out…</span>'; st.appendChild(ph);
+    setStatus('Adding your decor picture (cutting out its background)…');
+    var name = nameFrom(file.name); if (name === 'New item') name = 'My decor';
+    shrink(file).then(function (sh) { return sh.alpha ? sh.data : Cutout.auto(sh.data); })
+      .then(function (data) { return call('upload', { images: [{ name: 'decor-' + Date.now() + (data.indexOf('image/webp') > 0 ? '.webp' : '.png'), data: data }] }); })
+      .then(function (u) {
+        var top = allZ().reduce(function (m, z) { return Math.max(m, z); }, 0);
+        var p = { id: Decor.newId(), src: Decor.customSrc(u.urls[0], name), px: +x.toFixed(2), py: +y.toFixed(2), ph: 25, rot: 0, flip: false, pz: top + 1, use: false, surf: 10 };
+        var l = inside(p, p.px, p.py); p.px = l.px; p.py = l.py;
+        decList().push(p); sel = 'dc:' + p.id; ph.remove(); A._decOpen = true;
+        return saveDec().then(function () { draw(); setStatus('Added as decor ✓ Give it a name above. It\'s in the decor list for every room now.'); var n = document.querySelector('[data-adecname]'); if (n) { n.focus(); n.select(); } });
+      })
+      .catch(function (e) { ph.remove(); setStatus(''); alertBox('The decor picture could not be added: ' + e.message); });
   }
   function addPicture(file, x, y) {
     var st = $('arrStage'); if (!st) return;
@@ -372,9 +462,9 @@ var Arr = (function () {
       if (!d.moved) return;
       if (isDec(d.id)) saveDec(d.rid.map(function (r) { return { id: r.i.id, px: r.i.px, py: r.i.py }; }));
       else if (d.mode === 'move' && unitDsp() && cellAt(Displays.cells(unitDsp()), i.px, i.py) !== d.cell) {
-        shelfFit(i, i.px, i.py).then(function (p) { if (p) { setPos(i, p); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) b.outerHTML = barHtml(); });
+        shelfFit(i, i.px, i.py).then(function (p) { if (p) { setPos(i, p); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) { b.outerHTML = barHtml(); wireBar(); } });
       }
-      else { if (d.mode === 'move') { snapOnto(i); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) b.outerHTML = barHtml(); }
+      else { if (d.mode === 'move') { snapOnto(i); d.el.setAttribute('style', Floor.posStyle(i, 0, K())); } save(i); var b = $('arrBar'); if (b) { b.outerHTML = barHtml(); wireBar(); } }
       var rb = document.querySelector('[data-arot0]'); if (rb) rb.textContent = Math.round(i.rot || 0) + '° · Level';
     };
     st.onpointerup = end; st.onpointercancel = end;
@@ -423,7 +513,31 @@ var Arr = (function () {
     if (d.alblreset && i && Decor.isLabel(i)) { i.src = Decor.lblSrc(Decor.lblParts(i).t, ''); saveDec(); draw(); return true; }
     if (d.ause && i && isDec(sel)) { i.use = !i.use; if (!i.use) riders(i).forEach(function (x) { x.on = ''; save(x); }); saveDec(); draw(); return true; }
     if (d.adecdel && i && isDec(sel)) {
-      var L2 = decList(); L2.splice(L2.indexOf(i), 1); riders(i).forEach(function (x) { x.on = ''; }); sel = ''; saveDec(); draw(); return true;
+      var L2 = decList(), auto = Decor.isLabel(i) && !Decor.lblInfo(i, A.items).free, mine = !Decor.isLabel(i) && Decor.custom(i.src) && copiesOf(i.src) <= 1;
+      riders(i).forEach(function (x) { x.on = ''; });
+      // Dec 20: a removed room sign or doorway is kept out of sight so it doesn't come back by itself; the last copy of
+      // your own decor picture is kept out of sight too, so it stays in the decor list for later.
+      if (auto || Decor.isDoor(i) || mine) i.id = ('pk' + i.id).slice(0, 24); else L2.splice(L2.indexOf(i), 1);
+      sel = ''; saveDec(); draw(); setStatus('Removed ✓ (Undo brings it back)'); return true;
+    }
+    if (d.aundo) { undo(); return true; }
+    if (d.adrop) { try { localStorage.setItem('arr_dropmode', d.adrop); } catch (e) {} var bb = $('arrBar'); if (bb) { bb.outerHTML = barHtml(); wireBar(); } return true; }
+    if (d.asize && i) {
+      var f2 = Number(d.asize) > 0 ? 1.06 : 1 / 1.06; setPos(i, { ph: +Math.max(0.5, Math.min(300, (i.ph || 10) * f2)).toFixed(2) });
+      var el2 = document.querySelector('#arrStage [data-ap="' + sel + '"]'); if (el2) el2.setAttribute('style', Floor.posStyle(i, 0, K()));
+      clearTimeout(quickT.size); quickT.size = setTimeout(function () { save(i); }, 450); return true;
+    }
+    if (d.adup && i && isDec(sel)) {
+      var cp = {}; for (var q in i) cp[q] = i[q];
+      cp.id = Decor.newId(); cp.px = +Math.min(100 * K() - 1, i.px + 6).toFixed(2); cp.pz = (i.pz || 0) + 1;
+      if (Decor.isLabel(i)) { var inf = Decor.lblInfo(i, A.items); cp.src = Decor.lblSrc('f:' + (inf.kind === 'shop' ? 's' : 'c') + cp.id, Decor.words(i, A.items)); }
+      decList().push(cp); sel = 'dc:' + cp.id; saveDec(); draw(); return true;
+    }
+    if (d.asignnew) {
+      var pan = $('arrPan'), r0 = stageRect(), vx = pan ? (pan.scrollLeft + pan.clientWidth / 2) / r0.width * 100 : 50;
+      var sg = { id: Decor.newId(), src: '', px: +(Math.max(5, Math.min(95, vx)) * K()).toFixed(2), py: 30, ph: 8, rot: 0, flip: false, pz: 900, use: false, surf: 0 };
+      sg.src = Decor.lblSrc('f:c' + sg.id, 'New sign'); decList().push(sg); sel = 'dc:' + sg.id; saveDec(); draw();
+      var ta = document.querySelector('[data-alblw]'); if (ta) { ta.focus(); ta.select(); } return true;
     }
     if (d.adecreset) {
       if (!confirm('Put the plants, platforms, stools, rugs and shelves in this room back the way they started? Items stay where they are.')) return true;
@@ -437,7 +551,8 @@ var Arr = (function () {
     if (d.aown) { Build.open({ unit: d.aown }); return true; }
     if (d.aoff) {
       var it = get(d.aoff); setStatus('Saving…');
-      call('unplace', { itemId: d.aoff }).then(function () { if (d.aoff === '_chest') A.chestPos = null; else { it.host = ''; it.on = ''; } sel = ''; status = 'Saved ✓'; draw(); }).catch(function (e) { alertBox(e.message); });
+      if (d.aoff === '_chest') A.chestPos = null; else { it.host = ''; it.on = ''; } mark();
+      call('unplace', { itemId: d.aoff }).then(function () { sel = ''; status = 'Saved ✓'; draw(); }).catch(function (e) { alertBox(e.message); });
       return true;
     }
     if (d.acut) { Cutout.open(d.acut, function (url) { var x = itemOf(d.acut); if (x) x.cut = url; if (tab === 'floors') draw(); else render(); }); return true; }
@@ -447,7 +562,7 @@ var Arr = (function () {
   function setWidth(n) {
     var sl = Sale.slice(floor), w = sl[1] - sl[0], old = nOf(); n = Math.max(1, Math.min(Sale.MAXW, n)); if (n === old) return;
     var cut = sl[1] + (old - 1) * w - 0.001, shift = (n - old) * w;
-    if (n < old) { var lo = sl[1] + (n - 1) * w, hi = sl[1] + (old - 1) * w, busy = decList().filter(function (p) { return p.px > lo && p.px < hi; });
+    if (n < old) { var lo = sl[1] + (n - 1) * w, hi = sl[1] + (old - 1) * w, busy = decList().filter(function (p) { return Decor.shown(p) && p.px > lo && p.px < hi; });
       if (busy.length) return alertBox('Move the decor out of the last section first (like the ' + decName(busy[0]).toLowerCase() + ').'); }
     var list = decList().map(function (p) { var o = {}; for (var q in p) o[q] = p[q]; if (o.px >= cut) o.px = Math.round((o.px + shift) * 100) / 100; return o; });
     setStatus('Saving…'); var f = floor;
@@ -457,15 +572,15 @@ var Arr = (function () {
   function flatSoon(f) { clearTimeout(flatT); flatMsg = 'Updating the phone picture…'; var m = $('arrFlat'); if (m) m.textContent = flatMsg; flatT = setTimeout(function () { flatten(f); }, 2500); }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   // Dec 19: bump FLAT_REV when shared decor pictures are cleaned up, so each room's phone/flat picture is made again.
-  var FLAT_REV = 2, staleDone = false;
-  function flatSig(f) { var n = Math.max(1, (A.floorN || {})[f] || 1); return n + ':' + Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).length + ':r' + FLAT_REV; }
+  var FLAT_REV = 3, staleDone = false;
+  function flatSig(f) { var n = Math.max(1, (A.floorN || {})[f] || 1); return n + ':' + Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).filter(Decor.shown).length + ':r' + FLAT_REV; }
   function refreshStale() {
     if (staleDone || !A.flat) return; staleDone = true;
     Object.keys(A.flat).filter(function (f) { return A.flat[f] && A.flat[f].url && A.flat[f].sig !== flatSig(f); })
       .reduce(function (p, f) { return p.then(function () { return flatten(f); }); }, Promise.resolve());
   }
   function flatten(f) {
-    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).filter(function (p) { return !Decor.isLabel(p); }).sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
+    var n = Math.max(1, (A.floorN || {})[f] || 1), k = Floor.kOf(f, n), ea = Floor.emptyArt(f), list = Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).filter(function (p) { return !Decor.isLabel(p) && Decor.shown(p); }).sort(function (a, b) { return (a.pz || 0) - (b.pz || 0); });
     var H = 640, W = Math.round(H * ea.ar * k); if (W > 14000) { H = Math.round(H * 14000 / W); W = 14000; }
     var sl = Sale.slice(f), T = Sale.roomTotal(f, n);
     return Promise.all([loadImg(ea.src)].concat(list.map(function (p) { return loadImg(Decor.url(p.src)); }))).then(function (ims) {
