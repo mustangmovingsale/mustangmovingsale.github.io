@@ -32,7 +32,7 @@ var Floor = (function () {
   function pic(i) { return i.cut || i.photos[0] || ''; }
   function tagText(i) {
     if (i.kind === 'fixture') return window.Shops ? Shops.tag(i) : ''; // Dec 20: a shop sign says where it leads
-    if (i.lotOnly && i.status !== 'Sold') return 'Lot only';
+    if (i.lotOnly && i.status !== 'Sold') { var L = i.lot && typeof itemById === 'function' && window.V ? itemById(i.lot) : null; return L && L.price ? dollars(L.price) + ' for the set' : 'Lot only'; } // Dec 20: show the set's price
     if (i.status === 'Sold') return 'Sold';
     if (i.status === 'Pending') return 'Pending';
     return (i.price ? dollars(i.price) : 'Make an offer') + (i.qty > 1 && i.avail > 1 ? ' · ' + i.avail + ' left' : '');
@@ -58,6 +58,8 @@ var Floor = (function () {
       L.forEach(function (i) { x += i.px; y = Math.max(y, i.py + i.ph / 2); });
       var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
       var pr = ps.length ? (lo === hi ? dollars(lo) : dollars(lo) + '–' + dollars(hi)) + ' each' : 'Make an offer';
+      var lots = L.filter(function (i) { return i.lotOnly && i.lot; }), Lb = lots.length === L.length && typeof itemById === 'function' && window.V ? itemById(lots[0].lot) : null;
+      if (Lb && Lb.price) pr = dollars(Lb.price) + ' for the whole set'; // Dec 20: sold only as a set
       return '<span class="sf-sign" style="left:' + (x / L.length / k) + '%;top:' + Math.min(96, y + 3) + '%">' + esc(c) + '<br><small>' + pr + ' · tap one</small></span>';
     }).join('');
   }
