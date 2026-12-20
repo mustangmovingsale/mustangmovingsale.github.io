@@ -5,7 +5,7 @@
    Uses globals from admin.html (A, call, esc, when, render, tab). */
 function fbPrice(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
 var Fb = (function () {
-  var editLink = false, openArch = false, openGone = false;
+  var editLink = false, openArch = false, openGone = false, catEdit = '', catDel = '';
 
   function css() {
     if (document.getElementById('fbCss')) return;
@@ -27,22 +27,50 @@ var Fb = (function () {
       '.fbc .m{color:#2B4A75;font-size:13px;font-weight:600}' +
       '.fbc .bt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:auto;padding-top:6px}.fbc .fbopen{font-weight:700;font-size:14px;color:#1F3A5F}.fbc .bt .btn{padding:7px 12px;font-size:14px}' +
       '.fbx details{margin-top:14px}.fbx summary{cursor:pointer;font:700 17px Inter,system-ui,sans-serif;color:#1B3A6B;padding:6px 0}' +
+      '.fbx .fbpick{display:flex!important;flex-direction:row;text-align:left;margin:0;align-items:center;gap:6px;width:100%;font-weight:700;font-size:13px;color:#1B3A6B}.fbsel{flex:1;min-width:0;font:600 14px Inter,system-ui,sans-serif;color:#1B3A6B;padding:6px 8px;border:1.5px solid #C9B99A;border-radius:8px;background:#fff}' +
+      '.fbcats{margin-top:14px}.fbcat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #EEE4D3}.fbcat:first-of-type{border-top:0}.fbcat .nm{flex:1;min-width:180px;font-weight:800;color:#1B3A6B;font-size:16px}.fbcat .nm small{font-weight:600;color:#2B4A75}' +
+      '.fbcat input{flex:1;min-width:200px;font:600 15px Inter,system-ui,sans-serif;padding:8px 10px;border:1.5px solid #C9B99A;border-radius:8px;color:#1B3A6B}.fbcat .btn.sm{min-height:36px;padding:5px 10px;font-size:14px}.fbcat.del{background:#FCEDEA;border-radius:10px;padding:8px 10px;color:#7A2219}.fbcat.del select{font:inherit;padding:4px 6px}' +
+      '.fbcathd{margin:12px 0 6px;font:800 16px Inter,system-ui,sans-serif;color:#1B3A6B}' +
       '.fbtag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#FFE7B0;color:#5A3A00}.fbtag.gone{background:#F2D3CF;color:#7A2219}';
     document.head.appendChild(st);
   }
   function list() { return (A && A.fb) || []; }
   function meta() { return (A && A.fbMeta) || { url: (window.Sale && Sale.FB_DEFAULT_URL) || '' }; }
+  function cats() { return (A && A.fbCats) || []; }
+  function catOf(id) { return cats().filter(function (c) { return c.id === id; })[0]; }
+  function catSelect(attr, id, cur) {
+    return '<select class="fbsel" ' + attr + '="' + esc(id) + '" title="Category on the buyers\' page">' + cats().map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
+  }
   function card(r) {
     var gone = r.live !== 'y', b = '<a class="fbopen" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on Facebook ↗</a>';
     if (gone) { /* only the link */ }
-    else if (r.status === 'New') b = '<button class="btn green" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show this ad on the sale site\'s Facebook page">➕ Add</button><button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Keep it off the sale site">🗄️ Archive</button>' + b;
-    else if (r.status === 'Added') b = '<button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Take it off the sale site">🗄️ Archive</button>' + b;
-    else b = '<button class="btn line" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show it on the sale site">➕ Add</button>' + b;
+    else if (r.status === 'Added') b = '<label class="fbpick">Category ' + catSelect('data-fbmove', r.id, r.cat) + '</label><button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Take it off the sale site">🗄️ Archive</button>' + b;
+    else b = '<label class="fbpick">Add to ' + catSelect('data-fbpick', r.id, (cats()[0] || {}).id) + '</label><button class="btn green" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show this ad on the sale site\'s Facebook page, in the category picked above">➕ Add</button>' +
+      (r.status === 'New' ? '<button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Keep it off the sale site">🗄️ Archive</button>' : '') + b;
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
       '<div class="m">' + (gone ? '<span class="fbtag gone">Sold or removed on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';
+  }
+  // Categories box: shown in this order on the buyers' page.
+  function catBox(on) {
+    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(buyers see them in this order)</span></div>';
+    h += cs.map(function (c, k) {
+      var n = on.filter(function (r) { return r.cat === c.id; }).length;
+      if (catEdit === c.id) return '<div class="fbcat"><input id="fbCatName" value="' + esc(c.name) + '" maxlength="60"><button class="btn navy" data-fbcatsave="' + esc(c.id) + '">Save</button><button class="btn line" data-fbcatcancel="1">Cancel</button></div>';
+      if (catDel === c.id) {
+        var others = cs.filter(function (x) { return x.id !== c.id; });
+        return '<div class="fbcat del"><b>Delete “' + esc(c.name) + '”?</b>' + (n ? ' Its ' + n + ' ad' + (n === 1 ? '' : 's') + ' move to <select id="fbCatTo">' + others.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' : ' It has no ads.') +
+          '<button class="btn red" data-fbcatdelok="' + esc(c.id) + '">🗑️ Delete it</button><button class="btn line" data-fbcatcancel="1">Cancel</button></div>';
+      }
+      return '<div class="fbcat"><span class="nm">' + esc(c.name) + ' <small>(' + n + ' ad' + (n === 1 ? '' : 's') + ')</small></span>' +
+        '<button class="btn line sm" data-fbcatmove="up" data-cid="' + esc(c.id) + '"' + (k ? '' : ' disabled') + ' title="Move this category up">↑ Up</button>' +
+        '<button class="btn line sm" data-fbcatmove="down" data-cid="' + esc(c.id) + '"' + (k < cs.length - 1 ? '' : ' disabled') + ' title="Move this category down">↓ Down</button>' +
+        '<button class="btn line sm" data-fbcatren="' + esc(c.id) + '" title="Rename this category">✏️ Rename</button>' +
+        '<button class="btn line sm" data-fbcatdel="' + esc(c.id) + '"' + (cs.length > 1 ? '' : ' disabled') + ' title="Delete this category">🗑️ Delete</button></div>';
+    }).join('');
+    return h + '<div class="fbcat add"><input id="fbCatNew" placeholder="New category name" maxlength="60"><button class="btn green" data-fbcatadd="1" title="Add this category at the bottom of the list">➕ Add category</button></div></div>';
   }
   function grid(rs, empty) { return rs.length ? '<div class="fbgrid">' + rs.map(card).join('') + '</div>' : '<p class="fbnote">' + empty + '</p>'; }
 
@@ -60,7 +88,9 @@ var Fb = (function () {
       '<button class="btn line" data-fbreload="1" title="Reload this list after a check finishes">↻ Refresh list</button></div>' +
       '<p class="fbnote" style="margin:8px 0 0">' + last + '<br>The check button works only on the Laptop. Anywhere else, open Claude and tap <b>Run now</b> on the scheduled task <b>Facebook ads check</b>. A check takes a few minutes; then tap Refresh list.</p></div>' +
       '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
-      '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' + grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Also on Facebook Marketplace" page.') +
+      '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
+      (on.length ? cats().map(function (c) { var g = on.filter(function (r) { return r.cat === c.id; }); return '<div class="fbcathd">' + esc(c.name) + ' (' + g.length + ')</div>' + grid(g, 'No ads in this category yet.'); }).join('') : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Also on Facebook Marketplace" page.')) +
+      catBox(on) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
       '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>Sold or removed on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that disappear from her page land here and leave the sale site.') + '</details></div>';
     return h;
@@ -70,8 +100,9 @@ var Fb = (function () {
     var root = document.getElementById('main'); if (!root) return;
     ['fbArch', 'fbGone'].forEach(function (id) { var d = document.getElementById(id); if (d) d.ontoggle = function () { if (id === 'fbArch') openArch = d.open; else openGone = d.open; }; });
     root.onclick = function (e) {
-      var b = e.target.closest('[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload]'); if (!b || tab !== 'fb') return;
+      var b = e.target.closest('[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove]'); if (!b || tab !== 'fb' || b.disabled) return;
       var d = b.dataset;
+      if (catClick(d)) return;
       if (d.fbedit) { editLink = true; render(); var i = document.getElementById('fbUrl'); if (i) i.focus(); }
       else if (d.fbcancel) { editLink = false; render(); }
       else if (d.fbsave) {
@@ -81,10 +112,49 @@ var Fb = (function () {
       } else if (d.fbreload) reload();
       else if (d.fbset) {
         var r = list().filter(function (x) { return x.id === d.id; })[0]; if (!r) return;
-        var was = r.status; r.status = d.fbset; render();
-        call('fbSet', { id: d.id, status: d.fbset }).catch(function (er) { r.status = was; render(); alertMsg(er.message); });
+        var sel = document.querySelector('[data-fbpick="' + d.id + '"]'), cat = d.fbset === 'Added' && sel ? sel.value : '';
+        var was = r.status, wasCat = r.cat; r.status = d.fbset; if (cat) r.cat = cat; render();
+        call('fbSet', { id: d.id, status: d.fbset, cat: cat }).catch(function (er) { r.status = was; r.cat = wasCat; render(); alertMsg(er.message); });
       }
     };
+    root.onchange = function (e) {
+      var s = e.target.closest('[data-fbmove]'); if (!s || tab !== 'fb') return;
+      var r = list().filter(function (x) { return x.id === s.dataset.fbmove; })[0]; if (!r) return;
+      var was = r.cat; r.cat = s.value; render();
+      call('fbCat', { id: r.id, cat: s.value }).catch(function (er) { r.cat = was; render(); alertMsg(er.message); });
+    };
+    root.onkeydown = function (e) {
+      if (e.key !== 'Enter' || tab !== 'fb') return;
+      if (e.target.id === 'fbCatNew') catClick({ fbcatadd: 1 });
+      else if (e.target.id === 'fbCatName') catClick({ fbcatsave: catEdit });
+    };
+  }
+  // Category edits show at once and save in the background (put back if the save fails).
+  function catClick(d) {
+    var cs = A.fbCats = A.fbCats || [], snap = JSON.stringify(cs), fbSnap = list().map(function (r) { return r.cat; });
+    function undo(er) { A.fbCats = JSON.parse(snap); list().forEach(function (r, k) { r.cat = fbSnap[k]; }); render(); alertMsg(er.message); }
+    if (d.fbcatadd) {
+      var i = document.getElementById('fbCatNew'), nm = i ? i.value.trim() : ''; if (!nm) { if (i) i.focus(); return true; }
+      var tmp = { id: 'tmp' + Date.now(), name: nm }; cs.push(tmp); render();
+      call('fbCats', { op: 'add', name: nm }).then(function (o) { tmp.id = o.id; render(); }).catch(undo);
+    } else if (d.fbcatren) { catEdit = d.fbcatren; catDel = ''; render(); var n = document.getElementById('fbCatName'); if (n) { n.focus(); n.select(); } }
+    else if (d.fbcatcancel) { catEdit = ''; catDel = ''; render(); }
+    else if (d.fbcatsave) {
+      var c = catOf(d.fbcatsave), v = (document.getElementById('fbCatName') || {}).value || ''; v = v.trim(); if (!c || !v) return true;
+      c.name = v; catEdit = ''; render();
+      call('fbCats', { op: 'rename', id: c.id, name: v }).catch(undo);
+    } else if (d.fbcatdel) { catDel = d.fbcatdel; catEdit = ''; render(); }
+    else if (d.fbcatdelok) {
+      var id = d.fbcatdelok, toEl = document.getElementById('fbCatTo'), rest = cs.filter(function (x) { return x.id !== id; }), to = toEl ? toEl.value : (rest[0] || {}).id;
+      list().forEach(function (r) { if (r.cat === id) r.cat = to; }); A.fbCats = rest; catDel = ''; render();
+      call('fbCats', { op: 'delete', id: id, moveTo: to }).catch(undo);
+    } else if (d.fbcatmove) {
+      var k = cs.map(function (x) { return x.id; }).indexOf(d.cid), j = d.fbcatmove === 'up' ? k - 1 : k + 1;
+      if (k < 0 || j < 0 || j >= cs.length) return true;
+      var t = cs[k]; cs[k] = cs[j]; cs[j] = t; render();
+      call('fbCats', { op: d.fbcatmove, id: d.cid }).catch(undo);
+    } else return false;
+    return true;
   }
   function alertMsg(m) { var n = document.createElement('div'); n.className = 'card'; n.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9999;background:#FCE3DF;color:#7A2219;font-weight:700;max-width:420px'; n.textContent = 'Not saved: ' + m; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 6000); }
 

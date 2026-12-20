@@ -57,15 +57,50 @@
     return out;
   }
 
+  /* Categories (Dec 19, 2026): an ordered list Richard can rename, add to, reorder and delete, kept in
+     meta.fb.cats as [{id, name}]. Each ad's category id is in its "cat" column. The first time categories
+     are used, the two starting ones are made and every ad already added goes into the first one. */
+  function cats(db) {
+    var m = meta(db);
+    if (!m.cats) {
+      m.cats = [{ id: 'c1', name: 'New Items for Christmas' }, { id: 'c2', name: 'Miscellaneous for Sale' }]; m.catSeq = 2;
+      rows(db).forEach(function (r) { if (r.status === 'Added' && !r.cat) r.cat = 'c1'; });
+    }
+    return m.cats;
+  }
+  function catOk(db, id) { return cats(db).some(function (c) { return c.id === id; }); }
+  function catName(n) { n = String(n || '').trim().slice(0, 60); if (!n) bad('Please type a name for the category.'); return n; }
+  function setCats(db, a) {
+    var cs = cats(db), m = meta(db), i = -1, op = String(a.op || '');
+    cs.forEach(function (c, k) { if (c.id === a.id) i = k; });
+    if (op === 'add') { m.catSeq = (m.catSeq || cs.length) + 1; var c = { id: 'c' + m.catSeq, name: catName(a.name) }; cs.push(c); return { ok: true, id: c.id }; }
+    if (i < 0) bad('That category was not found. Reload the page.');
+    if (op === 'rename') cs[i].name = catName(a.name);
+    else if (op === 'up' || op === 'down') { var j = op === 'up' ? i - 1 : i + 1; if (j >= 0 && j < cs.length) { var t = cs[i]; cs[i] = cs[j]; cs[j] = t; } }
+    else if (op === 'delete') {
+      if (cs.length < 2) bad('Keep at least one category.');
+      var to = a.moveTo && a.moveTo !== a.id && catOk(db, a.moveTo) ? a.moveTo : cs[i === 0 ? 1 : 0].id;
+      rows(db).forEach(function (r) { if (r.cat === a.id) r.cat = to; });
+      cs.splice(i, 1); return { ok: true, movedTo: to };
+    } else bad('Unknown choice.');
+    return { ok: true };
+  }
+  function setCat(db, a) {
+    cats(db); if (!catOk(db, a.cat)) bad('Pick a category.');
+    var r = find(db, num(a.id)); if (!r) bad('That Facebook ad was not found. Reload the page.');
+    r.cat = a.cat; return { ok: true };
+  }
+
   function setStatus(db, a, now) {
     var st = String(a.status || ''); if (!STATUSES[st]) bad('Unknown choice.');
+    var cs = cats(db), cat = a.cat && catOk(db, a.cat) ? a.cat : '';
     var list = [].concat(a.ids || a.id || []), n = 0;
-    list.forEach(function (x) { var r = find(db, num(x)); if (r) { r.status = st; r.decidedAt = now; n++; } });
+    list.forEach(function (x) { var r = find(db, num(x)); if (r) { r.status = st; r.decidedAt = now; if (cat) r.cat = cat; else if (st === 'Added' && !catOk(db, r.cat)) r.cat = cs[0].id; n++; } });
     if (!n) bad('That Facebook ad was not found. Reload the page.');
     return { ok: true, n: n };
   }
 
-  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen }; }
+  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen, cat: r.cat || '' }; }
   function newest(a, b) { return Number(b.firstSeen || 0) - Number(a.firstSeen || 0); }
 
   // Sample ads for the demo preview only (admin.html?demo=1).
@@ -84,12 +119,15 @@
   Sale.publicView = function (db, now) {
     demoSeed(db, now);
     var out = basePublic(db, now);
-    out.fb = rows(db).filter(function (r) { return r.status === 'Added' && r.live === 'y'; }).sort(newest).map(pub);
+    var cs = cats(db);
+    out.fb = rows(db).filter(function (r) { return r.status === 'Added' && r.live === 'y'; }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
+    out.fbCats = cs;
     return out;
   };
   Sale.adminView = function (db, now) {
     demoSeed(db, now);
     var out = baseAdmin(db, now), m = meta(db);
+    out.fbCats = cats(db);
     out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
     out.fbMeta = { url: m.url || DEFAULT_URL, lastRun: m.lastRun || '', last: m.last || null };
     return out;
@@ -97,6 +135,8 @@
   Sale.adminActions.fbImport = importAds;
   Sale.adminActions.fbSet = setStatus;
   Sale.adminActions.fbLink = setLink;
+  Sale.adminActions.fbCats = setCats;
+  Sale.adminActions.fbCat = setCat;
   Sale.fbNum = num;
   Sale.FB_DEFAULT_URL = DEFAULT_URL;
 })();

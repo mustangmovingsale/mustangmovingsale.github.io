@@ -31,6 +31,7 @@ a{color:var(--navy)}
 .card .more{align-self:flex-start;background:none;border:0;padding:0;color:var(--navy);font:700 14px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 .card .go{margin-top:auto;display:block;text-align:center;background:var(--fb);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:11px 12px;min-height:44px}
 .card .go:hover{background:#0F63D1}
+.cathd{grid-column:1/-1;margin:14px 0 0;padding:0 0 6px;border-bottom:2px solid #E3A946;font:700 22px/1.2 'Libre Caslon Text',Georgia,serif;color:var(--ink)}.cathd:first-child{margin-top:0}.cathd small{font:700 15px Inter,system-ui,sans-serif;color:var(--ink2)}
 .empty{grid-column:1/-1;background:var(--card);border:1.5px dashed #C9B99A;border-radius:16px;padding:28px;text-align:center;font-weight:700;color:var(--ink2)}
 .foot{margin:18px 0 40px;font-weight:600;color:var(--ink2)}
 @media (max-width:640px){
@@ -43,5 +44,6 @@ a{color:var(--navy)}
   .card .bd{padding:9px 10px 11px;gap:4px}.card h2{font-size:15px}.card .pr{font-size:16px}
   .card .ds{font-size:14px;-webkit-line-clamp:2}
   .card .go{font-size:14px;padding:9px 8px}
+  .cathd{font-size:18px;margin-top:8px}
 }
 @media (max-width:360px){.grid{grid-template-columns:1fr}}

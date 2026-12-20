@@ -1,6 +1,6 @@
 /* "Also on Facebook Marketplace" page: Debbie's ads that Richard added on the admin page (Dec 19, 2026). */
 (function () {
-  var ads = [], q = '', open = {};
+  var ads = [], cats = [], q = '', open = {};
   var grid = document.getElementById('grid'), count = document.getElementById('count');
   function price(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
   function short(s) { s = String(s || ''); return s.length > 400 ? s.slice(0, 400).replace(/\s+\S*$/, '') + '…' : s; }
@@ -10,17 +10,24 @@
     count.textContent = ads.length ? list.length + (list.length === ads.length ? '' : ' of ' + ads.length) + ' item' + (ads.length === 1 ? '' : 's') : '';
     if (!ads.length) { grid.innerHTML = '<div class="empty">Nothing here right now. Check back soon, or <a href="index.html">browse the rest of our sale</a>.</div>'; return; }
     if (!list.length) { grid.innerHTML = '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
-    grid.innerHTML = list.map(function (a) {
-      var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
-      return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
+    // One section per category, in the order set on the admin page; empty ones are left out.
+    var known = {}; cats.forEach(function (c) { known[c.id] = 1; });
+    var groups = cats.map(function (c) { return { name: c.name, items: list.filter(function (a) { return a.cat === c.id; }) }; });
+    var rest = list.filter(function (a) { return !known[a.cat]; }); if (rest.length) groups.push({ name: cats.length ? 'More items' : '', items: rest });
+    grid.innerHTML = groups.filter(function (g) { return g.items.length; }).map(function (g) {
+      return (g.name ? '<h2 class="cathd">' + esc(g.name) + ' <small>(' + g.items.length + ')</small></h2>' : '') + g.items.map(cardHtml).join('');
+    }).join('');
+  }
+  function cardHtml(a) {
+    var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
+    return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
         '<a class="ph" href="' + esc(a.url) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(a.title) + ' on Facebook">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') + '</a>' +
         '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (a.price !== '' && a.price != null ? '<div class="pr">' + esc(price(a.price)) + '</div>' : '') +
         (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
         '<a class="go" href="' + esc(a.url) + '" target="_blank" rel="noopener">View on Facebook ↗</a></div></article>';
-    }).join('');
   }
   grid.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; draw(); });
   document.getElementById('q').addEventListener('input', function () { q = this.value.trim(); draw(); });
-  Api.quiet('view').then(function (v) { ads = v.fb || []; draw(); })
+  Api.quiet('view').then(function (v) { ads = v.fb || []; cats = v.fbCats || []; draw(); })
     .catch(function () { grid.innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
 })();
