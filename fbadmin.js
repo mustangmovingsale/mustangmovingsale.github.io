@@ -3,6 +3,7 @@
    The import itself runs in Richard's own Chrome (scheduled task "Facebook ads check", or the Laptop's
    "Check for new ads" button, which starts Claude Code). It sends what it read with Fb.runImport().
    Uses globals from admin.html (A, call, esc, when, render, tab). */
+function fbPrice(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
 var Fb = (function () {
   var editLink = false, openArch = false, openGone = false;
 
@@ -38,7 +39,7 @@ var Fb = (function () {
     else if (r.status === 'Added') b = '<button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Take it off the sale site">🗄️ Archive</button>' + b;
     else b = '<button class="btn line" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show it on the sale site">➕ Add</button>' + b;
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
-      '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price ? '<div class="p">' + esc(r.price) + '</div>' : '') +
+      '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
       '<div class="m">' + (gone ? '<span class="fbtag gone">Sold or removed on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';

@@ -2,6 +2,7 @@
 (function () {
   var ads = [], q = '', open = {};
   var grid = document.getElementById('grid'), count = document.getElementById('count');
+  function price(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
   function short(s) { s = String(s || ''); return s.length > 400 ? s.slice(0, 400).replace(/\s+\S*$/, '') + '…' : s; }
   function draw() {
     var words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -13,7 +14,7 @@
       var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
       return '<article class="card' + (open[a.id] ? ' open' : '') + '">' +
         '<a class="ph" href="' + esc(a.url) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(a.title) + ' on Facebook">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') + '</a>' +
-        '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (a.price ? '<div class="pr">' + esc(a.price) + '</div>' : '') +
+        '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (a.price !== '' && a.price != null ? '<div class="pr">' + esc(price(a.price)) + '</div>' : '') +
         (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
         '<a class="go" href="' + esc(a.url) + '" target="_blank" rel="noopener">View on Facebook ↗</a></div></article>';
     }).join('');
