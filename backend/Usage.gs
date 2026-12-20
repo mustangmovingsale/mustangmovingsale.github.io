@@ -8,7 +8,7 @@
    - Who's who: extra Buyers columns (best time, devices, extra phones/emails, your name and note, merged).
    Run visSetup() once from the editor before deploying (again whenever a column is added). */
 var VIS_KEEP_DAYS = 90, VIS_TZ = 'America/Chicago';
-var VIS_COLS = ['VisitId', 'Date', 'DeviceId', 'Device', 'Lang', 'Page', 'Start', 'End', 'Minutes', 'Sections', 'Actions', 'Times', 'Items', 'ItemTimes', 'Searches'];
+var VIS_COLS = ['VisitId', 'Date', 'DeviceId', 'Device', 'Lang', 'Page', 'Start', 'End', 'Minutes', 'Sections', 'Actions', 'Times', 'Items', 'ItemTimes', 'Searches', 'Events'];
 var VIS_MCOLS = ['Month', 'DeviceId', 'Visits', 'Minutes', 'Days'];
 ['bestTime', 'devices', 'phones', 'emails', 'alias', 'note', 'merged'].forEach(function (c) { if (TABLES.Buyers.indexOf(c) < 0) TABLES.Buyers.push(c); });
 
@@ -27,14 +27,20 @@ function visCounts_(o, maxKeys) {
   var out = {}, n = 0;
   if (!o || typeof o !== 'object') return out;
   Object.keys(o).forEach(function (k) {
-    if (n >= (maxKeys || 40) || !/^[A-Za-z0-9:_-]{1,24}$/.test(k)) return;
+    if (n >= (maxKeys || 80) || !/^[A-Za-z0-9:._-]{1,40}$/.test(k)) return;  // Dec 20: longer keys (sites like away:cloud.clz.com), more of them
     var v = Math.max(0, Math.min(99999, Math.round((Number(o[k]) || 0) * 10) / 10));
     if (v) { out[k] = v; n++; }
   });
   return out;
 }
 
-/** From the page: v = { id, dev, st, en, sec, act, tm, it, itm, q, dv, os, lang, pg } */
+// Dec 20: step-by-step timeline [[seconds, text], …] (TRACK EVERYTHING), capped at 400 steps.
+function visEvents_(a) {
+  return (Array.isArray(a) ? a : []).slice(0, 400).map(function (e) {
+    return Array.isArray(e) ? [Math.max(0, Math.min(999999, Math.round(Number(e[0]) || 0))), String(e[1] || '').replace(/[\r\n]/g, ' ').slice(0, 70)] : null;
+  }).filter(function (e) { return e && e[1]; });
+}
+/** From the page: v = { id, dev, st, en, sec, act, tm, it, itm, q, ev, dv, os, lang, pg } */
 function visLog(v) {
   v = v || {};
   var id = String(v.id || ''), dev = String(v.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
@@ -46,11 +52,12 @@ function visLog(v) {
   var device = (v.dv === 'phone' ? 'phone' : 'computer') + (v.os ? ' · ' + String(v.os).replace(/[^A-Za-z ]/g, '').slice(0, 12) : '');
   var row = [id, Utilities.formatDate(new Date(st), VIS_TZ, 'yyyy-MM-dd'), dev, device, v.lang === 'es' ? 'es' : 'en', String(v.pg || '').replace(/[^a-z]/gi, '').slice(0, 12),
     new Date(st), new Date(en), Math.round((en - st) / 6000) / 10,
-    JSON.stringify(visCounts_(v.sec)), JSON.stringify(visCounts_(v.act)), JSON.stringify(visCounts_(v.tm)),
-    JSON.stringify(visCounts_(v.it, 80)), JSON.stringify(visCounts_(v.itm, 80)), JSON.stringify(q)];
+    JSON.stringify(visCounts_(v.sec)), JSON.stringify(visCounts_(v.act, 150)), JSON.stringify(visCounts_(v.tm)),
+    JSON.stringify(visCounts_(v.it, 150)), JSON.stringify(visCounts_(v.itm, 150)), JSON.stringify(q), JSON.stringify(visEvents_(v.ev))];
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = visSheet_('Visits'); if (!sh) return { ok: false };
+    if (String(sh.getRange(1, VIS_COLS.length).getValue()) !== VIS_COLS[VIS_COLS.length - 1]) sh.getRange(1, 1, 1, VIS_COLS.length).setValues([VIS_COLS]).setFontWeight('bold'); // new Events column header
     var r = visFind_(sh, id);
     if (r) sh.getRange(r, 1, 1, row.length).setValues([row]);
     else { sh.appendRow(row); CacheService.getScriptCache().put('visRow_' + id, String(sh.getLastRow()), 21600); }
@@ -76,7 +83,7 @@ function visAdmin(a) {
   t.forEach(function (r) {
     var st = r[6] instanceof Date ? r[6].getTime() : 0; if (!st || st < from) return;
     var en = r[7] instanceof Date ? r[7].getTime() : st;
-    visits.push([st, en, String(r[2]), String(r[3]), String(r[4]), String(r[5]), visJson_(r[9]), visJson_(r[10]), visJson_(r[11]), visJson_(r[12]), visJson_(r[13]), (function () { try { return JSON.parse(r[14] || '[]'); } catch (e) { return []; } })()]);
+    visits.push([st, en, String(r[2]), String(r[3]), String(r[4]), String(r[5]), visJson_(r[9]), visJson_(r[10]), visJson_(r[11]), visJson_(r[12]), visJson_(r[13]), (function () { try { return JSON.parse(r[14] || '[]'); } catch (e) { return []; } })(), (function () { try { return JSON.parse(r[15] || '[]'); } catch (e) { return []; } })()]);
   });
   var ms = visSheet_('VisitsMonthly'), mn = ms ? ms.getLastRow() : 0;
   var monthly = mn > 1 ? ms.getRange(2, 1, mn - 1, VIS_MCOLS.length).getValues().map(function (r) { return [String(r[0]), String(r[1]), Number(r[2]) || 0, Number(r[3]) || 0, Number(r[4]) || 0]; }) : [];

@@ -19,10 +19,11 @@ var Who = (function () {
     room_LR: 'Living room', room_KD: 'Kitchen & dining', room_M: 'Primary bedroom', room_GS: 'Guest suite', room_B2: 'Bedroom 2', room_O: 'Office', room_G: 'Garage', room_S: 'Shop', room_PS: 'Pewter Shop',
     // actions
     search: 'Searches', bundleAdd: 'Added to a bundle', favorite: 'Favorites', lookup: 'Looked up their offers', raise: 'Raised an offer', bundleOffer: 'Bundle offers',
-    toFacebook: 'Went to Facebook', toVinted: 'Went to Vinted', wholeProperty: 'Whole property view'
+    toFacebook: 'Went to Facebook', toVinted: 'Went to Vinted', wholeProperty: 'Whole property view',
+    toCLZ: 'Went to the comic collection (CLZ)', comicPdf: 'Downloaded the comic list (PDF)', download: 'Downloads', taps: 'Taps on the site'
   };
   NAMES.grab_a = 'Grab Its';
-  function nm(k, isAct) { if (isAct && k === 'grab') return 'Grab Its'; if (isAct && k === 'offer') return 'Offers'; if (isAct && k === 'request') return 'Requests'; if (isAct && k === 'message') return 'Messages'; if (isAct && k === 'qr') return 'QR code opened'; if (isAct && k === 'bulkOffer') return 'Whole-house offers'; return NAMES[k] || k; }
+  function nm(k, isAct) { if (isAct && k === 'grab') return 'Grab Its'; if (isAct && k === 'offer') return 'Offers'; if (isAct && k === 'request') return 'Requests'; if (isAct && k === 'message') return 'Messages'; if (isAct && k === 'qr') return 'QR code opened'; if (isAct && k === 'bulkOffer') return 'Whole-house offers'; if (NAMES[k]) return NAMES[k]; if (/^out:/.test(k)) return 'Went to ' + k.slice(4); if (/^from:/.test(k)) return 'Came from ' + k.slice(5); if (/^away:/.test(k)) return 'Away on ' + k.slice(5) + (/clz\.com/.test(k) ? ' (comic collection)' : ''); return k; }
 
   /* ---------- data ---------- */
   // Dec 20: retries on its own (up to 3 tries) — the first call can fail while the admin page is still signing in.
@@ -122,13 +123,24 @@ var Who = (function () {
     return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return b.last - a.last; });
   }
   function top(o, isAct, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 3); }
+  // Dec 20: TRACK EVERYTHING — each visit also lists what they did, the items they opened, and a step-by-step timeline.
+  function visDetail(v) {
+    var a = Object.keys(v[7] || {}).filter(function (k) { return k !== 'taps'; }).map(function (k) { return nm(k, true) + (v[7][k] > 1 ? ' ×' + v[7][k] : ''); }).join(', ');
+    var its = Object.keys(v[9] || {}).map(function (k) { return itemName(k) + ' #' + k + (v[10] && v[10][k] ? ' ' + dur(v[10][k]) : ''); }).join(', ');
+    var evs = v[12] || [], h = '';
+    if (a) h += '<div class="small" style="margin-left:14px"><b>Did:</b> ' + esc(a) + '</div>';
+    if (its) h += '<div class="small" style="margin-left:14px"><b>Items:</b> ' + esc(its) + '</div>';
+    if (evs.length) h += '<details style="margin-left:14px"><summary class="small" style="cursor:pointer;font-weight:700">Step by step (' + evs.length + ')</summary><div class="small" style="max-height:260px;overflow:auto">' +
+      evs.map(function (e) { return '<div><b>' + esc(fmt(v[0] + e[0] * 1000, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</b> ' + esc(String(e[1]).replace(/→ ([A-Za-z_:.]+)/, function (m, k) { return '→ ' + nm(k); })) + '</div>'; }).join('') + '</div></details>';
+    return h;
+  }
   function table(rows) {
     var h = '<div style="overflow-x:auto"><table><tr><th>Who</th><th>Visits</th><th>Days</th><th>Time</th><th>Used most</th><th>Last seen</th><th>Device</th></tr>';
     rows.forEach(function (p) {
       var used = top(p.tm, false, 3).map(function (x) { return nm(x[0]) + ' ' + dur(x[1]); }).join(', ');
       h += '<tr class="vrow" data-vrow="' + esc(p.k) + '" title="Tap for the visit history"><td><b>' + esc(who(p.k)) + '</b></td><td>' + p.n + '</td><td>' + Object.keys(p.days).length + '</td><td>' + esc(mins(p.min)) + '</td><td>' + esc(used || '–') + '</td><td>' + esc(dShort(p.last) + ' ' + tm(p.last)) + '</td><td>' + esc(Object.keys(p.dev).join(', ')) + '</td></tr>';
       if (S.open === p.k) {
-        var did = top(p.act, true, 12).map(function (x) { return nm(x[0], true) + ' ' + x[1]; }).join(', ');
+        var did = top(p.act, true, 40).map(function (x) { return nm(x[0], true) + ' ' + x[1]; }).join(', ');
         var its = top(p.it, false, 10).map(function (x) { return itemName(x[0]) + ' (#' + x[0] + ')' + (x[1] > 1 ? ' ×' + x[1] : ''); }).join(', ');
         h += '<tr class="vhist"><td colspan="7"><b>Visit history</b> · first seen ' + esc(dShort(p.first)) + ' · last seen ' + esc(dShort(p.last)) +
           (did ? '<br><b>Did:</b> ' + esc(did) : '') + (its ? '<br><b>Items looked at:</b> ' + esc(its) : '') + '<br>' +
@@ -136,7 +148,8 @@ var Who = (function () {
             var sc = Object.keys(v[6] || {}).map(function (k) { return nm(k) + (v[8] && v[8][k] ? ' ' + dur(v[8][k]) : ''); }).join(', ');
             var q = (v[11] || []).length ? ' · 🔎 ' + v[11].map(function (x) { return '“' + x + '”'; }).join(', ') : '';
             return '<div>' + esc(dWeek(v[0]) + ' · ' + tm(v[0]) + '–' + tm(v[1]) + ' · ' + mins(Math.max(0, (v[1] - v[0]) / 60000)) + ' · ' + v[3] + ' · ' + ({ house: 'House list', more: 'More Items list', guide: 'Guide' }[v[5]] || 'Sale page')) +
-              (sc ? ' · <span class="small">' + esc(sc) + '</span>' : '') + esc(q) + '</div>';
+              (sc ? ' · <span class="small">' + esc(sc) + '</span>' : '') + esc(q) +
+              visDetail(v) + '</div>';
           }).join('') + '</td></tr>';
       }
     });
