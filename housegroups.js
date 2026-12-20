@@ -35,7 +35,7 @@ var HouseGroups = (function () {
     if (i.roomName) bits.push(i.roomName);
     return bits.join(' · ');
   }
-  function href(g) { var i = g.lead, f = Sale.floorOf(i.room); return 'index.html?' + (f ? 'room=' + encodeURIComponent(f) + '&' : '') + 'item=' + encodeURIComponent(i.id); }
+  function href(g) { var i = g.lead, f = Sale.floorOf(i.room); return 'index.html?' + (f ? 'room=' + encodeURIComponent(f) + '&' : '') + 'item=' + encodeURIComponent(i.id) + '&from=list'; }
   // A card with no category yet goes in "Miscellaneous for Sale" (the starting category c2, whatever it's renamed),
   // or the bottom category if that one was deleted.
   function catOf(g, ic, cats) {

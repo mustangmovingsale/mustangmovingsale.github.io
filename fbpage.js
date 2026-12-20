@@ -7,7 +7,9 @@
   var EMPTY = 'Nothing here right now. Check back soon, or <a href="house.html">see the items in our house</a>.';
   function price(p) { var s = String(p).trim(); return /^\d+(\.\d+)?$/.test(s) ? (Number(s) === 0 ? 'Free' : '$' + Number(s).toLocaleString('en-US')) : s; }
   function short(s) { s = String(s || ''); return s.length > 400 ? s.slice(0, 400).replace(/\s+\S*$/, '') + '…' : s; }
-  function itemHref(id) { return 'index.html?item=' + encodeURIComponent(id) + (Api.demo ? '&demo=1' : ''); }
+  function itemHref(id) { return 'index.html?item=' + encodeURIComponent(id) + '&from=list' + (Api.demo ? '&demo=1' : ''); }
+  // Dec 19: on phones the Facebook link opens in the same window, so the phone's Back button comes back here.
+  var fbTarget = matchMedia('(max-width:760px)').matches ? '' : ' target="_blank"';
   function cardHtml(a) {
     var it = byItem[a.item], d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
     var see = it ? itemHref(it.id) : a.url, st = it && it.status !== 'Available' ? it.status : '';
@@ -19,7 +21,7 @@
       (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
       (it ? FavBundle.buttons(a.id, [it], { noBundle: it.status === 'Pending' && !(it.qty > 1) }) : '') +
       (it ? '<a class="go house" href="' + esc(see) + '">Grab it or make an offer ›</a>' : '') +
-      '<a class="fblnk" href="' + esc(a.url) + '" target="_blank" rel="noopener">See it on Facebook ↗</a></div></article>';
+      '<a class="fblnk" href="' + esc(a.url) + '"' + fbTarget + ' rel="noopener">See it on Facebook ↗</a></div></article>';
   }
   function show() { CatList.start({ store: 'fb_shut', cats: cats, empty: EMPTY, cards: ads.map(function (a) { return { cat: a.cat, text: a.title + ' ' + a.desc, html: cardHtml(a) }; }) }); }
   var grid = document.getElementById('grid');

@@ -122,7 +122,7 @@ var Rooms = (function () {
   function fbPhotos(i) {
     if (i.room !== 'FB' || !document.body.classList.contains('phone')) return '';
     var ad = (V.fb || []).filter(function (a) { return a.item === i.id; })[0];
-    return ad && ad.url ? '<a class="btn line fbphotos" href="' + esc(ad.url) + '" target="_blank" rel="noopener" title="Opens this ad on Facebook Marketplace">📘 See all photos on Facebook ↗</a>' : '';
+    return ad && ad.url ? '<a class="btn line fbphotos" href="' + esc(ad.url) + '" rel="noopener" title="Opens this ad on Facebook Marketplace">📘 See all photos on Facebook ↗</a>' : '';
   }
   function drawItem() {
     var i = cur, v = views(i), sold = i.status === 'Sold', pend = i.status === 'Pending', inB = bundle.indexOf(i.id) >= 0;

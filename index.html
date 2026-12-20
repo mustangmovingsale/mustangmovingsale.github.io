@@ -238,9 +238,9 @@ textarea{min-height:80px}
 <script src="picsize.js?v=1"></script>
 <script src="viewer.js?v=6"></script>
 <script src="bundles.js?v=1"></script>
-<script src="rooms.js?v=20"></script>
+<script src="rooms.js?v=21"></script>
 <script src="dollhouse.js?v=7"></script>
-<script src="nav.js?v=1"></script>
+<script src="nav.js?v=2"></script>
 <script src="entrance.js?v=7"></script>
 <script src="adminbar.js?v=4"></script>
 <script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
@@ -265,11 +265,13 @@ if (Api.demo) document.getElementById('demo').hidden = false;
 document.getElementById('resetDemo').onclick = function () { Api.resetDemo(); localStorage.removeItem('ms_bundles'); localStorage.removeItem('ms_favs'); location.reload(); };
 
 // Deep link (admin bar "Back to the sales site"): ?room=KD&item=K4 opens that room and item.
-var deep = (function () { var q = new URLSearchParams(location.search), r = q.get('room') || '', it = q.get('item') || '', at = q.get('at') || '', bu = q.get('bundle') || ''; return r || it || at || bu ? { room: r, item: it, at: at, bundle: bu } : null; })();
+var deep = (function () { var q = new URLSearchParams(location.search), r = q.get('room') || '', it = q.get('item') || '', at = q.get('at') || '', bu = q.get('bundle') || ''; return r || it || at || bu ? { room: r, item: it, at: at, bundle: bu, from: q.get('from') || '' } : null; })();
 function applyDeep() {
   if (!deep) return; var d = deep; deep = null;
-  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
   Entrance.goIn(true);
+  // Dec 19: an item opened from a list page on a phone goes back to that list when it's closed (Back or ✕).
+  if (d.item && d.from === 'list' && document.body.classList.contains('phone')) Nav.returnOnClose();
   if (d.room && Sale.floorInfo(d.room)) goRoom(d.room);
   if (d.item) setTimeout(function () { Rooms.openItem(d.item); }, 400);
   if (d.at) setTimeout(function () { Rooms.openAt(d.at); }, 400); // Dec 19: admin 📍 links open the room focused on a display
