@@ -190,19 +190,19 @@ var Who = (function () {
     return h + '</div>';
   }
 
+  // Dec 20, 2026: People and Visits are separate admin tabs (Visits used to hide behind a button inside Who's who).
   function view() {
-    var h = '<h2>📇 Who\'s who <span class="small">(' + A.contacts.length + ' people)</span></h2>' +
-      '<div class="filters"><button data-wv="who" class="' + (S.view === 'who' ? 'on' : '') + '" title="Everyone who sent us something, with all their phones, emails and devices">📇 People</button>' +
-      '<button data-wv="vis" class="' + (S.view === 'vis' ? 'on' : '') + '" title="What people do on the site, how often and how long">📊 Visits</button></div>';
-    if (S.view === 'vis') { if (S.data && Date.now() - S.at > 300000) load(true); return h + visitsView(); }
     if (!S.data) load();
-    return h + whoView();
+    return '<h2>📇 Who\'s who <span class="small">(' + A.contacts.length + ' people)</span></h2>' + whoView();
+  }
+  function visits() {
+    if (S.data && Date.now() - S.at > 300000) load(true); else if (!S.data) load();
+    return '<h2>📊 Visits <span class="small">(visit tracking)</span></h2>' + visitsView();
   }
   function wire() {}
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button,tr[data-vrow]'); if (!b || !document.getElementById('app')) return; var d = b.dataset;
-    if (d.wv) { S.view = d.wv; render(); }
-    else if (d.vdays) { S.days = +d.vdays; if (S.data && S.data.days < S.days) load(true); render(); }
+    if (d.vdays) { S.days = +d.vdays; if (S.data && S.data.days < S.days) load(true); render(); }
     else if (d.vkind) { S.kind = d.vkind; render(); }
     else if (d.vgroup) { S.group = d.vgroup; S.open = ''; render(); }
     else if (d.vcat) { S.cats[d.vcat] = !S.cats[d.vcat]; render(); }
@@ -210,7 +210,7 @@ var Who = (function () {
     else if (d.vreload) { load(true); render(); }
     else if (d.whoedit !== undefined) { S.edit = d.whoedit; render(); }
     else if (d.whosave) { var id = d.whosave; call('whoEdit', { id: id, alias: (document.getElementById('whoA') || {}).value, note: (document.getElementById('whoN') || {}).value }).then(function () { S.edit = ''; return reload(); }).catch(function (er) { var el = document.getElementById('whe_' + id); if (el) el.textContent = er.message; }); }
-    else if (d.whovis) { S.view = 'vis'; S.group = 'person'; S.kind = 'known'; S.days = 90; S.cats.known = 1; S.open = 'c:' + d.whovis; load(true); render(); }
+    else if (d.whovis) { tab = 'visits'; S.group = 'person'; S.kind = 'known'; S.days = 90; S.cats.known = 1; S.open = 'c:' + d.whovis; load(true); render(); window.scrollTo(0, 0); }
     else if (d.whomerge) {
       var keep = d.whomerge, sel = document.getElementById('whm_' + keep), from = sel ? sel.value : '';
       if (!from) { var el = document.getElementById('whe_' + keep); if (el) el.textContent = 'Pick the other card first.'; return; }
@@ -218,5 +218,5 @@ var Who = (function () {
       S.merge = ''; call('whoMerge', { keep: keep, from: from }).then(function () { load(true); return reload(); }).catch(function (er) { var el2 = document.getElementById('whe_' + keep); if (el2) el2.textContent = er.message; });
     }
   });
-  return { view: view, wire: wire, load: load };
+  return { view: view, visits: visits, wire: wire, load: load };
 })();

@@ -194,6 +194,7 @@ textarea{min-height:70px}
     <button data-tab="requests">🔍 Requests<span class="badge" id="rBadge" hidden></span></button>
     <button data-tab="offers">Offers</button>
     <button data-tab="people">Who's who</button>
+    <button data-tab="visits" title="Visit tracking: what people do on the site, how often and how long">📊 Visits</button>
     <button data-tab="totals">Totals</button>
     <button data-tab="fb">🛍️ More Items</button>
     <button data-tab="house">🏠 House list</button>
@@ -226,7 +227,7 @@ textarea{min-height:70px}
 <script src="housegroups.js?v=4"></script>
 <script src="houseadmin.js?v=2"></script>
 <script src="reqadmin.js?v=1"></script>
-<script src="who.js?v=2"></script>
+<script src="who.js?v=3"></script>
 <script src="emailfix.js?v=2"></script>
 <script src="declinemsg.js?v=5"></script>
 <script>
@@ -243,7 +244,7 @@ function signin() {
       if (!net) AdminBar.clear();
       $('signingIn').hidden = true; $('login').hidden = false; $('pw').value = ''; $('lerr').textContent = e.message; });
 }
-// Admin bar links and deep links: ?tab=lot|add|alerts|items|offers|people|totals|floors &room=K &ifilt=Pending &q=K4 &edit=K4 &arrange=K4 &floor=KD
+// Admin bar links and deep links: ?tab=lot|add|alerts|items|offers|people|visits|totals|floors &room=K &ifilt=Pending &q=K4 &edit=K4 &arrange=K4 &floor=KD
 function abGo(q, first) {
   var t = q.get('tab'), rm = q.get('room'), ed = q.get('edit'), ar = q.get('arrange'), fl = q.get('floor');
   if (rm) { lastRoom = rm; if (Lot.setRoom) Lot.setRoom(rm); }
@@ -291,7 +292,7 @@ function render() {
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
   AdminBar.adminTabChanged(tab);
   drawEditBanner();
-  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, requests: ReqAdmin.view, people: Who.view, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
+  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, requests: ReqAdmin.view, people: Who.view, visits: Who.visits, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();
   if (tab === 'floors') Arr.wire();
