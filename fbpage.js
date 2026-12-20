@@ -10,7 +10,18 @@
   function itemHref(id) { return 'index.html?item=' + encodeURIComponent(id) + '&from=list' + (Api.demo ? '&demo=1' : ''); }
   // Dec 19: on phones the Facebook link opens in the same window, so the phone's Back button comes back here.
   var fbTarget = matchMedia('(max-width:760px)').matches ? '' : ' target="_blank"';
+  // Dec 20: Debbie's Vinted items are links only: no favorites, bundle, Grab It or offers; the card sends buyers to her Vinted ad.
+  var vtTarget = matchMedia('(max-width:760px)').matches ? '' : ' target="_blank"';
+  function vintedCard(a) {
+    var d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3, pr = a.price !== '' && a.price != null ? price(a.price) : '';
+    return '<article class="card vt' + (open[a.id] ? ' open' : '') + '">' +
+      '<a class="ph" href="' + esc(a.url) + '"' + vtTarget + ' rel="noopener" aria-label="See ' + esc(a.title) + ' on Vinted">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="' + esc(a.title) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="no">📷</span>') + '<span class="vtag">On Vinted</span></a>' +
+      '<div class="bd"><h2>' + esc(a.title) + '</h2>' + (pr ? '<div class="pr">' + esc(pr) + '</div>' : '') +
+      (d ? '<p class="ds">' + esc(d) + '</p>' + (long ? '<button class="more" data-more="' + esc(a.id) + '">' + (open[a.id] ? 'Show less' : 'Read more') + '</button>' : '') : '') +
+      '<a class="go vt" href="' + esc(a.url) + '"' + vtTarget + ' rel="noopener" title="Opens this item on Vinted, where you buy it (Vinted ships it)">View on Vinted ↗</a></div></article>';
+  }
   function cardHtml(a) {
+    if (a.src === 'vinted') return vintedCard(a);
     var it = byItem[a.item], d = short(a.desc), long = d.length > 110 || d.split('\n').length > 3;
     var see = it ? itemHref(it.id) : a.url, st = it && it.status !== 'Available' ? it.status : '';
     var pr = it ? (it.price ? dollars(it.price) : 'Make an offer') : (a.price !== '' && a.price != null ? price(a.price) : '');

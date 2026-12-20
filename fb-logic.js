@@ -10,7 +10,13 @@
   // Dec 20: Richard's ads come in too, mixed in with Debbie's. Each ad's "who" says whose page it came from
   // (shown on the admin page only), so a full check of one page never marks the other one's ads as gone.
   var RICHARD_URL = 'https://www.facebook.com/marketplace/profile/530276663/';
-  function whoOf(r) { return r.who === 'richard' ? 'richard' : 'debbie'; }
+  // Dec 20: Debbie's Vinted closet comes in too (who = 'vinted', id "vt" + item number). Vinted items are NOT sale
+  // items: no favorites, bundles, Grab It or offers; buyers only get a link to her Vinted ad. They show while
+  // Added and still listed on Vinted (sold or removed on Vinted takes them off).
+  var VINTED_URL = 'https://www.vinted.com/member/3177390944';
+  function whoOf(r) { return r.who === 'richard' ? 'richard' : r.who === 'vinted' ? 'vinted' : 'debbie'; }
+  function isVt(r) { return r && r.who === 'vinted'; }
+  function pre(who) { return who === 'vinted' ? 'vt' : 'fb'; }
   var STATUSES = { New: 1, Added: 1, Archived: 1 };
 
   function bad(m) { var e = new Error(m); e.user = true; throw e; }
@@ -18,10 +24,12 @@
   function meta(db) { db.meta = db.meta || {}; if (!db.meta.fb) db.meta.fb = {}; return db.meta.fb; }
   function cut(s, n) { return String(s == null ? '' : s).replace(/\s+$/, '').slice(0, n); }
   // Listing number from a number, "fb123…" or an item link. Kept as text ("fb" + digits) so the sheet never rounds it.
-  function num(v) { var m = String(v == null ? '' : v).match(/(?:item\/|^fb|^)(\d{6,})/); return m ? m[1] : ''; }
-  function find(db, n) { var id = 'fb' + n, r = rows(db); for (var i = 0; i < r.length; i++) if (String(r[i].id) === id) return r[i]; return null; }
+  function num(v) { var m = String(v == null ? '' : v).match(/(?:items?\/|^fb|^vt|^)(\d{6,})/); return m ? m[1] : ''; }
+  function find(db, n, p) { var id = (p || 'fb') + n, r = rows(db); for (var i = 0; i < r.length; i++) if (String(r[i].id) === id) return r[i]; return null; }
+  // A row by its full id ("fb…" or "vt…"); a bare number or Facebook link means a Facebook ad.
+  function findId(db, x) { var s = String(x == null ? '' : x), m = s.match(/^(fb|vt)(\d{6,})$/); return m ? find(db, m[2], m[1]) : find(db, num(s)); }
   function itemUrl(n) { return 'https://www.facebook.com/marketplace/item/' + n + '/'; }
-  function isFbPic(u) { return /fbcdn\.net|facebook\.com/.test(String(u || '')); }
+  function isFbPic(u) { return /fbcdn\.net|facebook\.com|vinted\.net/.test(String(u || '')); }
   // Google script only: copies a Facebook photo into the sale's Drive folder (Facebook photo links expire).
   // Dec 20: photos for one import are copied all at once first (Sale.fbCopyPhotos), then picked up here.
   var copied = {};
@@ -34,6 +42,10 @@
 
   function setLink(db, a) {
     var u = String(a.url || '').trim();
+    if (a.who === 'vinted') {
+      if (!/^https:\/\/(www\.)?vinted\.com\/member\/\d+/.test(u)) bad('Please paste her vinted.com member page link (like https://www.vinted.com/member/123…).');
+      meta(db).url3 = u.slice(0, 300); return { ok: true, url: meta(db).url3 };
+    }
     if (!/^https:\/\/(www\.|m\.|web\.)?facebook\.com\/\S+$/.test(u)) bad('Please paste a facebook.com link (a Marketplace seller page).');
     if (a.who === 'richard') { meta(db).url2 = u.slice(0, 300); return { ok: true, url: meta(db).url2 }; }
     meta(db).url = u.slice(0, 300); return { ok: true, url: meta(db).url };
@@ -44,20 +56,20 @@
      a.complete: false if the seller page didn't fully load, or it was a quick check (then nothing is marked sold/removed)
      a.mode: 'quick' | 'full' (Dec 20 bookmark). Each seen ad may carry fbs: a status word shown on her page (Pending…). */
   function importAds(db, a, now) {
-    var who = a.seller === 'richard' ? 'richard' : 'debbie';
+    var who = a.seller === 'richard' ? 'richard' : a.seller === 'vinted' ? 'vinted' : 'debbie', P = pre(who);
     var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, goneNames = [], out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
     if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
-    copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo || (a.refresh && d.photo)) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
+    copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n, P); return (!r || isFbPic(r.photo) || !r.photo || (a.refresh && d.photo)) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
     seen.forEach(function (s) {
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
-      var d = det[n] || {}, r = find(db, n);
+      var d = det[n] || {}, r = find(db, n, P);
       // Dec 20: on the seller's own ads Facebook puts a banner ("Renew your listing?") above the title, so the ad
       // page's first line is only used when it starts like the title on the seller page.
       var lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
       if (d.title && s.title && lo(d.title).indexOf(lo(s.title).slice(0, 20)) !== 0) d = Object.assign({}, d, { title: s.title });
       var title = cut(d.title || s.title, 200), price = cut(d.price || s.price, 40);
       if (!r) {
-        r = { id: 'fb' + n, url: itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30), who: who };
+        r = { id: P + n, url: who === 'vinted' ? cut(s.url, 300) || 'https://www.vinted.com/items/' + n : itemUrl(n), title: title, price: price, photo: '', desc: cut(d.desc, 4000), status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', fbs: cut(s.fbs, 30), who: who };
         r.photo = keepPhoto(d.photo || s.photo, n);
         rows(db).push(r); out.added++; return;
       }
@@ -75,10 +87,12 @@
       if (a.refresh && d.photo) { r.photo = keepPhoto(d.photo, n); changed = true; } // Dec 20: re-take the cover picture
       else if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
+    // Vinted: an item marked Sold in her closet leaves the site at once (only Sold counts, like Facebook).
+    if (who === 'vinted') rows(db).forEach(function (r) { if (isVt(r) && r.live === 'y' && /^sold$/i.test(r.fbs || '')) { r.live = 'gone'; r.goneAt = now; out.gone++; goneNames.push(String(r.title || '').slice(0, 40)); } });
     if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n] && whoOf(r) === who) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
     var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full', who: who };
     if (out.added || out.gone) {
-      var txt = 'Facebook check (' + (who === 'richard' ? 'Richard' : 'Debbie') + '\'s page): ' + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold' : ''].filter(Boolean).join(', ') + '.';
+      var txt = (who === 'vinted' ? 'Vinted check (Debbie\'s closet): ' : 'Facebook check (' + (who === 'richard' ? 'Richard' : 'Debbie') + '\'s page): ') + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + (who === 'vinted' ? ' sold or removed on Vinted (' + goneNames.join('; ') + '). They are off the site' : ' no longer active on Facebook (' + goneNames.join('; ') + '). They stay on the site; mark them Sold if they sold') : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
     }
     syncItems(db, now);
@@ -116,7 +130,7 @@
   }
   function setCat(db, a) {
     cats(db); if (!catOk(db, a.cat)) bad('Pick a category.');
-    var r = find(db, num(a.id)); if (!r) bad('That Facebook ad was not found. Reload the page.');
+    var r = findId(db, a.id); if (!r) bad('That ad was not found. Reload the page.');
     r.cat = a.cat; return { ok: true };
   }
 
@@ -141,6 +155,7 @@
   function syncItems(db, now) {
     var made = 0;
     rows(db).forEach(function (r) {
+      if (isVt(r)) return; // Vinted ads are links only, never sale items
       var it = itemOf(db, r.item), open = it && (it.status === 'Available' || it.status === 'Offers open');
       if (r.status === 'Added' && r.live === 'y') {
         if (!it) {
@@ -161,13 +176,13 @@
     var st = String(a.status || ''); if (!STATUSES[st]) bad('Unknown choice.');
     var cs = cats(db), cat = a.cat && catOk(db, a.cat) ? a.cat : '';
     var list = [].concat(a.ids || a.id || []), n = 0;
-    list.forEach(function (x) { var r = find(db, num(x)); if (r) { r.status = st; r.decidedAt = now; if (cat) r.cat = cat; else if (st === 'Added' && !catOk(db, r.cat)) r.cat = cs[0].id; n++; } });
-    if (!n) bad('That Facebook ad was not found. Reload the page.');
+    list.forEach(function (x) { var r = findId(db, x); if (r) { r.status = st; r.decidedAt = now; if (cat) r.cat = cat; else if (st === 'Added' && !catOk(db, r.cat)) r.cat = cs[0].id; n++; } });
+    if (!n) bad('That ad was not found. Reload the page.');
     syncItems(db, now);
     return { ok: true, n: n };
   }
 
-  function pub(r) { return { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen, cat: r.cat || '', item: r.item || '' }; }
+  function pub(r) { var o = { id: r.id, url: r.url, title: r.title, price: r.price, photo: r.photo, desc: r.desc, firstSeen: r.firstSeen, cat: r.cat || '', item: r.item || '' }; if (isVt(r)) { o.src = 'vinted'; o.item = ''; } return o; }
   function newest(a, b) { return Number(b.firstSeen || 0) - Number(a.firstSeen || 0); }
 
   // Sample ads for the demo preview only (admin.html?demo=1).
@@ -180,6 +195,7 @@
      ['4444444444444444', 'Sample: Box of Christmas lights', '$10', 'About 15 strands, all tested.', 'New']].forEach(function (s, k) {
       rows(db).push({ id: 'fb' + s[0], url: itemUrl(s[0]), title: s[1], price: s[2], photo: '', desc: s[3], status: s[4], live: 'y', firstSeen: now - k * 3600000, lastSeen: now, goneAt: '', decidedAt: '', cat: s[4] === 'Added' ? 'c1' : '' });
     });
+    rows(db).push({ id: 'vt5555555555', url: 'https://www.vinted.com/items/5555555555-sample', title: 'Sample (Vinted): Carter\'s toddler sweater, 3T', price: '$10', photo: '', desc: 'Knit button front. Very good condition.', status: 'New', live: 'y', firstSeen: now, lastSeen: now, goneAt: '', decidedAt: '', cat: '', who: 'vinted' });
     syncItems(db, now);
   }
 
@@ -188,7 +204,7 @@
     demoSeed(db, now);
     var out = basePublic(db, now);
     var cs = cats(db);
-    out.fb = rows(db).filter(function (r) { var it = itemOf(db, r.item); return r.status === 'Added' && (it ? !(it.status === 'Sold' || it.status === 'Hidden') : r.live === 'y'); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
+    out.fb = rows(db).filter(function (r) { if (isVt(r)) return r.status === 'Added' && r.live === 'y'; var it = itemOf(db, r.item); return r.status === 'Added' && (it ? !(it.status === 'Sold' || it.status === 'Hidden') : r.live === 'y'); }).sort(newest).map(function (r) { var o = pub(r); if (!catOk(db, o.cat)) o.cat = cs[cs.length - 1].id; return o; });
     out.fbCats = cs;
     out.itemCats = itemCats(db);
     return out;
@@ -198,7 +214,7 @@
     var out = baseAdmin(db, now), m = meta(db);
     out.fbCats = cats(db);
     out.fb = rows(db).slice().sort(newest).map(function (r) { var o = pub(r); o.status = r.status; o.live = r.live; o.fbs = r.fbs || ''; o.who = whoOf(r); o.lastSeen = r.lastSeen; o.goneAt = r.goneAt; o.decidedAt = r.decidedAt; return o; });
-    out.fbMeta = { url: m.url || DEFAULT_URL, url2: m.url2 || RICHARD_URL, lastRun: m.lastRun || '', last: m.last || null };
+    out.fbMeta = { url: m.url || DEFAULT_URL, url2: m.url2 || RICHARD_URL, url3: m.url3 || VINTED_URL, lastRun: m.lastRun || '', last: m.last || null };
     return out;
   };
   Sale.adminActions.fbImport = importAds;

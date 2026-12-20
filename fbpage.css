@@ -76,6 +76,8 @@ a{color:var(--navy)}
 .acts .heart{background:#fff;color:#B23A2E;border:2px solid #B23A2E;white-space:nowrap}.acts .heart.on{background:#FCE3DF}
 .acts .bnd{flex:1;background:#fff;color:var(--navy);border:2px solid var(--navy)}.acts .bnd.on{background:#E6EFE3;color:#1F5B2E;border-color:#4E7350}
 @media (max-width:640px){.fbtop .brand span{display:none}.mybundle{padding:6px 11px;font-size:14px}.acts{flex-wrap:wrap}.acts .bnd{flex-basis:100%}.acts .heart{flex:1}}
+.card .go.vt{background:#09838B}.card .go.vt:hover{background:#066A70}
+.card .ph{position:relative}.card .vtag{position:absolute;left:8px;top:8px;background:#09838B;color:#fff;font-weight:800;font-size:13px;border-radius:999px;padding:3px 10px}
 .card .fblnk{align-self:center;font-weight:700;font-size:14px;color:#1877F2;text-decoration:none;padding:2px 0}.card .fblnk:hover{text-decoration:underline}
 
 /* Dec 19: Help ? in the header's top-right corner (opens the guide) */

@@ -45,27 +45,30 @@ var Fb = (function () {
   function meta() { return (A && A.fbMeta) || { url: (window.Sale && Sale.FB_DEFAULT_URL) || '' }; }
   function cats() { return (A && A.fbCats) || []; }
   function catOf(id) { return cats().filter(function (c) { return c.id === id; })[0]; }
+  // Dec 20: Vinted ads (Debbie's closet) start in Clothing when that category exists.
+  function startCat(r) { var cs = cats(), c = r && r.who === 'vinted' && cs.filter(function (x) { return /cloth/i.test(x.name); })[0]; return (c || cs[0] || {}).id; }
+  function whoName(w) { return w === 'richard' ? 'Your FB' : w === 'vinted' ? 'Debbie\'s Vinted' : 'Debbie\'s FB'; }
   function catSelect(attr, id, cur) {
     return '<select class="fbsel" ' + attr + '="' + esc(id) + '" title="Category on the buyers\' page">' + cats().map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
   }
   function card(r) {
-    var gone = r.live !== 'y', b = '<a class="fbopen" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on Facebook ↗</a>';
+    var vt = r.who === 'vinted', gone = r.live !== 'y', b = '<a class="fbopen" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on ' + (vt ? 'Vinted' : 'Facebook') + ' ↗</a>';
     if (gone) { /* only the link */ }
     else if (r.status === 'Added') b = '<label class="fbpick">Category ' + catSelect('data-fbmove', r.id, r.cat) + '</label><button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Take it off the sale site">🗄️ Archive</button>' + b;
-    else b = '<label class="fbpick">Add to ' + catSelect('data-fbpick', r.id, (cats()[0] || {}).id) + '</label><button class="btn green" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show this ad on the sale site\'s Facebook page, in the category picked above">➕ Add</button>' +
+    else b = '<label class="fbpick">Add to ' + catSelect('data-fbpick', r.id, startCat(r)) + '</label><button class="btn green" data-fbset="Added" data-id="' + esc(r.id) + '" title="Show this ad on the sale site\'s More Items list, in the category picked above">➕ Add</button>' +
       (r.status === 'New' ? '<button class="btn line" data-fbset="Archived" data-id="' + esc(r.id) + '" title="Keep it off the sale site">🗄️ Archive</button>' : '') + b;
     return '<div class="fbc' + (r.status === 'New' ? ' new' : '') + '"><div class="ph">' + (r.photo ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📷') + '</div><div class="bd">' +
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
-      '<div class="m"><span class="fbwho">' + (r.who === 'richard' ? 'Your FB' : 'Debbie\'s FB') + '</span> · ' + (gone ? '<span class="fbtag gone">No longer active on Facebook ' + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
+      '<div class="m"><span class="fbwho">' + whoName(r.who) + '</span> · ' + (gone ? '<span class="fbtag gone">' + (vt ? 'Sold or removed on Vinted ' : 'No longer active on Facebook ') + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       '<div class="bt">' + b + '</div></div></div>';
   }
   // Categories box: shown in this order on the buyers' page.
   function catBox(on) {
-    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(used by the Facebook Items list and the House view Items list; buyers see them in this order)</span></div>';
+    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(used by the More Items list and the House view Items list; buyers see them in this order)</span></div>';
     h += cs.map(function (c, k) {
       var n = on.filter(function (r) { return r.cat === c.id; }).length, hn = window.HouseAdmin ? HouseAdmin.count(c.id) : null;
-      var what = n + ' Facebook ad' + (n === 1 ? '' : 's') + (hn != null ? ', ' + hn + ' house item' + (hn === 1 ? '' : 's') : '');
+      var what = n + ' ad' + (n === 1 ? '' : 's') + (hn != null ? ', ' + hn + ' house item' + (hn === 1 ? '' : 's') : '');
       if (catEdit === c.id) return '<div class="fbcat"><input id="fbCatName" value="' + esc(c.name) + '" maxlength="60"><button class="btn navy" data-fbcatsave="' + esc(c.id) + '">Save</button><button class="btn line" data-fbcatcancel="1">Cancel</button></div>';
       if (catDel === c.id) {
         var others = cs.filter(function (x) { return x.id !== c.id; });
@@ -96,9 +99,9 @@ var Fb = (function () {
   function bookmark() { return typeof fbBookmark === 'function' ? 'javascript:' + encodeURIComponent('(' + fbBookmark.toString() + ')()') : '#'; }
   function result() {
     var r = window.fbImportResult; if (!r) return '';
-    var whose = r.who === 'richard' ? 'your' : 'Debbie\'s';
+    var whose = r.who === 'richard' ? 'your Facebook' : r.who === 'vinted' ? 'Debbie\'s Vinted' : 'Debbie\'s Facebook';
     if (r.running) return '<div class="fbres run">⏳ Saving the check of ' + whose + ' page in the background (photos are being copied). You can keep working.</div>';
-    if (r.next) return '<div class="fbres run">✅ Debbie\'s page saved (' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + '). Opening your page next: when your listings show, click the 📥 bookmark again.</div>';
+    if (r.next) return '<div class="fbres run">✅ Check of ' + whose + ' page saved (' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + '). Opening ' + (r.next === 'vinted' ? 'Debbie\'s Vinted closet' : 'your Facebook page') + ' next: when the listings show, click the 📥 bookmark again.</div>';
     if (r.error) return '<div class="fbres err">The Facebook check wasn\'t saved: ' + esc(r.error) + '</div>';
     return '<div class="fbres ok">✅ Check of ' + whose + ' page saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
   }
@@ -107,11 +110,12 @@ var Fb = (function () {
   function code(t) { t = String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function pn(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : (/free/i.test(String(v)) ? 0 : ''); }
   // Check Facebook: Debbie's page first; once it's saved, Richard's page opens in the same tab (Dec 20).
+  // Then Debbie's Vinted closet (Dec 20). "Check Vinted only" starts at Vinted.
   function check(mode, who, sameTab) {
     who = who || 'debbie';
     if (who === 'debbie') try { localStorage.setItem('fb_next', JSON.stringify({ mode: mode, at: Date.now() })); } catch (e) {}
-    var k = list().filter(function (r) { return (r.who || 'debbie') === who; }).map(function (r) { return [String(r.id).replace(/^fb/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
-    var j = JSON.stringify({ m: mode, s: who, k: k }), u = (who === 'richard' ? meta().url2 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+    var k = list().filter(function (r) { return (r.who || 'debbie') === who; }).map(function (r) { return [String(r.id).replace(/^(fb|vt)/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
+    var j = JSON.stringify({ m: who === 'vinted' ? 'full' : mode, s: who, k: k }), u = (who === 'richard' ? meta().url2 : who === 'vinted' ? meta().url3 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
     if (sameTab) { location.href = u; return; }
     var w = window.open(u, 'mmsale:' + j); if (!w) location.href = u;
   }
@@ -125,22 +129,24 @@ var Fb = (function () {
     var m = meta(), rs = list(), live = rs.filter(function (r) { return r.live === 'y'; });
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
-    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your page' : 'Debbie\'s page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on her page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
-    var h = '<div class="fbx"><h2>📘 Facebook Marketplace</h2><div class="card">' +
-      sellerRow('debbie', 'Debbie\'s Marketplace seller page', m.url) + sellerRow('richard', 'Your Marketplace seller page', m.url2) +
-      '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Checks Debbie&#39;s page, then yours: click the Sale-site import bookmark on each. Reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook (quick)</button>' +
-      '<button class="btn navy" data-fbcheck="full" title="Checks Debbie&#39;s page, then yours: click the Sale-site import bookmark on each. Reads the whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
+    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your Facebook page' : m.last.who === 'vinted' ? 'Debbie\'s Vinted closet' : 'Debbie\'s Facebook page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on the page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
+    var h = '<div class="fbx"><h2>🛍️ More Items list: Facebook Marketplace + Vinted</h2><div class="card">' +
+      sellerRow('debbie', 'Debbie\'s Marketplace seller page', m.url) + sellerRow('richard', 'Your Marketplace seller page', m.url2) + sellerRow('vinted', 'Debbie\'s Vinted closet', m.url3) +
+      '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Checks Debbie&#39;s Facebook page, then yours, then her Vinted closet: click the Sale-site import bookmark on each. On Facebook it reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook + Vinted (quick)</button>' +
+      '<button class="btn navy" data-fbcheck="full" title="Checks Debbie&#39;s Facebook page, then yours, then her Vinted closet: click the Sale-site import bookmark on each. Reads the whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
+      '<button class="btn line" data-fbcheck="vinted" title="Opens only Debbie&#39;s Vinted closet: click the Sale-site import bookmark there">👗 Check Vinted only</button>' +
       '<button class="btn line" data-fbreload="1" title="Reload this list">↻ Refresh list</button></div>' +
       '<p class="fbnote" style="margin:8px 0 0">' + last + '</p>' + result() +
       '<div class="fbbook"><a class="fbbm" href="' + esc(bookmark()) + '" title="Drag me to your bookmarks bar" onclick="event.preventDefault();return false">📥 Sale-site import</a>' +
       '<div class="fbnote"><b>One time:</b> drag the 📥 button to Chrome\'s bookmarks bar (on each computer you use). ' +
-      '<b>Each check:</b> tap Check Facebook above. When Debbie\'s listings show, click the 📥 bookmark. It saves here, then your page opens: click the 📥 bookmark once more. Use your own Chrome (signed in to your Facebook).</div></div></div>' +
+      '<b>Each check:</b> tap Check above. When Debbie\'s Facebook listings show, click the 📥 bookmark. It saves here, then your Facebook page opens: click the 📥 bookmark again. Then her Vinted closet opens: click it once more. Use your own Chrome (signed in to your Facebook). ' +
+      '<b>New Dec 20:</b> the bookmark learned Vinted, so drag the 📥 button to the bookmarks bar again once (replace the old one).</div></div></div>' +
       catBox(on) +
-      '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
+      '<div class="fbsub">New from Facebook and Vinted (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from Facebook and Vinted show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
-      (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Facebook Items list" page.')) +
+      (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "More Items list" page.')) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
-      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that drop off her active listings (sold, pending or removed on Facebook) land here. They stay on the sale site until you mark the item Sold.') + '</details></div>';
+      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook or Vinted (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that drop off the active listings land here. Facebook ones stay on the sale site until you mark the item Sold; Vinted ones that sold or were removed leave the site.') + '</details></div>';
     return h;
   }
 
@@ -150,14 +156,14 @@ var Fb = (function () {
     root.onclick = function (e) {
       var b = e.target.closest('[data-fbcheck],[data-fbset],[data-fbedit],[data-fbsave],[data-fbcancel],[data-fbreload],[data-fbcatadd],[data-fbcatren],[data-fbcatsave],[data-fbcatcancel],[data-fbcatdel],[data-fbcatdelok],[data-fbcatmove],[data-fbpickcat],[data-fbfold]'); if (!b || tab !== 'fb' || b.disabled) return;
       var d = b.dataset;
-      if (d.fbcheck) { check(d.fbcheck); return; }
+      if (d.fbcheck) { if (d.fbcheck === 'vinted') { try { localStorage.removeItem('fb_next'); } catch (x) {} check('full', 'vinted'); } else check(d.fbcheck); return; }
       if (d.fbpickcat) { aPick = d.fbpickcat; if (aPick !== 'all') aShut[aPick] = false; render(); return; }
       if (d.fbfold) { aShut[d.fbfold] = !aShut[d.fbfold]; try { localStorage.setItem('fb_ashut', JSON.stringify(aShut)); } catch (x) {} render(); return; }
       if (catClick(d)) return;
       if (d.fbedit) { editLink = d.fbedit; render(); var i = document.getElementById('fbUrl'); if (i) i.focus(); }
       else if (d.fbcancel) { editLink = false; render(); }
       else if (d.fbsave) {
-        var who = d.fbsave === 'richard' ? 'richard' : 'debbie', key = who === 'richard' ? 'url2' : 'url';
+        var who = d.fbsave === 'richard' ? 'richard' : d.fbsave === 'vinted' ? 'vinted' : 'debbie', key = who === 'richard' ? 'url2' : who === 'vinted' ? 'url3' : 'url';
         var u = document.getElementById('fbUrl').value.trim(), old = meta()[key];
         A.fbMeta = A.fbMeta || {}; A.fbMeta[key] = u; editLink = false; render(); // show it at once, save in the background
         call('fbLink', { url: u, who: who }).catch(function (er) { A.fbMeta[key] = old; render(); alertMsg(er.message); });
@@ -223,16 +229,19 @@ var Fb = (function () {
       if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; } return; }
       clearInterval(t); window.fbImportResult = { running: true }; tab = 'fb'; render();
       runImport(data).then(function (out) {
-        out.who = data.seller === 'richard' ? 'richard' : 'debbie';
-        var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); localStorage.removeItem('fb_next'); } catch (e) {}
-        if (out.who === 'debbie' && nx && Date.now() - nx.at < 30 * 60000 && meta().url2) { out.next = 1; setTimeout(function () { check(nx.mode, 'richard', true); }, 2500); }
+        out.who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
+        // The chain: Debbie's Facebook → your Facebook → Debbie's Vinted (each step needs a bookmark click).
+        var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
+        var go = nx && Date.now() - nx.at < 30 * 60000 ? (out.who === 'debbie' && meta().url2 ? 'richard' : out.who !== 'vinted' && meta().url3 ? 'vinted' : '') : '';
+        if (!go || go === 'vinted') try { localStorage.removeItem('fb_next'); } catch (e) {}
+        if (go) { out.next = go; setTimeout(function () { check(nx.mode, go, true); }, 2500); }
         window.fbImportResult = out; tab = 'fb'; render();
       })
         .catch(function (er) { window.fbImportResult = { error: er.message }; alertMsg(er.message); });
     }, 500);
   }
   fromHash();
-  function known() { return list().map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
+  function known() { return list().filter(function (r) { return r.who !== 'vinted'; }).map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
   function runImport(data) { return call('fbImport', data).then(function (out) { return reload().then(function () { return out; }); }); }
   // Shared with the House list tab (houseadmin.js): the Categories box and its buttons.
   return { catBox: function () { css(); return catBox(list().filter(function (r) { return r.live === 'y' && r.status === 'Added'; })); }, catClick: catClick, view: view, wire: wire, known: known, runImport: runImport, url: function () { return meta().url; } };

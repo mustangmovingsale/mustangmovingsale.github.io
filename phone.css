@@ -144,3 +144,4 @@ body.pv-swon{overflow:hidden}
 .pv-none{margin:4px 0;color:var(--ink2);font-weight:600}
 
 body.phone .sheet .fbphotos{display:flex;justify-content:center;margin:8px 0 0;color:#1877F2;border-color:#1877F2;font-weight:800;text-decoration:none;min-height:44px;align-items:center}
+a.pv-favrow{text-decoration:none}

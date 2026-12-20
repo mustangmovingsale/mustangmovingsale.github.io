@@ -27,7 +27,7 @@
     var hn = ListCounts.house(v), n = ListCounts.fb(v);
     var c = phone ? 'pv-fbl' : 'fbl';
     var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>' + (matchMedia('(max-width:760px)').matches ? 'House Items list' : 'House view Items list') + ' (' + hn + ')<span class="go">›</span></a>';
-    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>Facebook Items list (' + n + ')<span class="go">›</span></a>';
+    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace and Vinted"><span class="ic">🛍️</span>More Items list (' + n + ')<span class="go">›</span></a>';
     return h;
   }
   var tries = 0, t = setInterval(function () {

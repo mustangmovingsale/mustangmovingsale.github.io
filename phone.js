@@ -102,7 +102,7 @@ var Phone = (function () {
     s.innerHTML =
       '<div class="pv-top"><button class="pv-out" data-pvout="1" title="Back to the front of the house">‹ 🏡 Front</button><a class="pv-mine pv-guide" href="guide.html" title="How to shop our sale on your phone">📖 Guide</a>' +
       '<button class="pv-mine" data-pvqr="1" title="Show the sale\'s QR code and ways to share it">📱 QR &amp; share</button>' +
-      '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search the house and Facebook items" aria-label="Search everything for sale, in the house and on Facebook" enterkeyhint="search"></form></div>' +
+      '<form id="pvSearchF" role="search"><input id="pvSearch" type="search" placeholder="Search the house and more items" aria-label="Search everything for sale, in the house, on Facebook and on Vinted" enterkeyhint="search"></form></div>' +
       '<div id="pvRes"></div>' +
       '<nav class="pv-chips" id="pvRooms" aria-label="Treasure chest"></nav>' +
       '<div class="pv-bulk" id="pvBulk"></div>' +
@@ -240,7 +240,7 @@ var Phone = (function () {
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { if (btn) btn.textContent = '✓ Link copied'; }).catch(function () { if (btn) btn.textContent = url; });
   }
 
-  /* ---------- search both lists (Dec 19): the House view Items list and the Facebook Items list ---------- */
+  /* ---------- search both lists (Dec 19): the House view Items list and the More Items list (Facebook items, plus Debbie's Vinted items as links, Dec 20) ---------- */
   function row(i, attr) {
     return '<button class="brow pv-favrow" ' + attr + '="' + i.id + '" title="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
       '<span><b>' + esc(i.name) + '</b><br>' + (i.lotOnly ? 'Whole lot only' : i.price ? dollars(i.price) : 'Make an offer') + ' · ' + esc(stLabel(i.status)) + '</span><span class="go">›</span></button>';
@@ -251,9 +251,11 @@ var Phone = (function () {
     if (!words) { el.Res.innerHTML = ''; return; }
     var hits = V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && matches(i, words); });
     var house = hits.filter(function (i) { return i.room !== 'FB'; }), fb = hits.filter(function (i) { return i.room === 'FB'; });
-    function part(t, L) { return '<h3>' + t + ' <small>(' + L.length + ')</small></h3>' + (L.length ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
+    var vt = (V.fb || []).filter(function (a) { if (a.src !== 'vinted') return false; var t = (a.title + ' ' + a.desc).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    function vrow(a) { return '<a class="brow pv-favrow" href="' + esc(a.url) + '" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pc-no">📷</span>') + '<span><b>' + esc(a.title) + '</b><br>' + esc(a.price || '') + ' · View on Vinted ↗</span><span class="go">›</span></a>'; }
+    function part(t, L, V2) { var n = L.length + (V2 ? V2.length : 0); return '<h3>' + t + ' <small>(' + n + ')</small></h3>' + (n ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + (V2 || []).map(vrow).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
     el.Res.innerHTML = '<div class="pv-res"><div class="pv-reshd"><b>Results for “' + esc(pQ) + '”</b><button data-pvclear="1" title="Clear the search">✕ Clear</button></div>' +
-      part('🏠 House view Items list', house) + part('📘 Facebook Items list', fb) + '</div>';
+      part('🏠 House view Items list', house) + part('🛍️ More Items list', fb, vt) + '</div>';
   }
 
   /* ---------- my favorites (Dec 19) ---------- */

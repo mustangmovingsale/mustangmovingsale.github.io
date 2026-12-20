@@ -8,6 +8,9 @@
      3. opens only new or changed ads (each opens as a pop-up over her page, so the script keeps running), reads the
         full description and big photo, then closes it,
      4. hands everything to the admin page (admin.html?tab=fb#fbimport=...), which saves it in the background.
+   Dec 20: the same bookmark also reads Debbie's Vinted closet (vinted.com/member/…). There it asks Vinted's own
+   closet list (one quick read, every time the whole closet), opens only new or changed items for the description,
+   leaves out sold ones (so they come off the site) and hands everything to the admin page the same way.
    It must stay one self-contained function: the bookmark is this function's own source text. */
 function fbBookmark() {
   var ADMIN = 'https://mustangmovingsale.github.io/admin.html?tab=fb';
@@ -21,8 +24,49 @@ function fbBookmark() {
   function say(h) { var m = document.getElementById('mmsMsg'); if (m) m.innerHTML = h; }
   function stop(h) { say(h + '<div style="margin-top:10px"><button id="mmsX" style="font:700 14px system-ui;padding:6px 14px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer">Close</button></div>'); document.getElementById('mmsX').onclick = function () { box.remove(); }; }
 
+  async function vinted() {
+    var P = null, h = location.hash.match(/mmsale=([^&]+)/);
+    try { if (h) P = JSON.parse(decodeURIComponent(h[1])); } catch (e) {}
+    try { if (!P) P = JSON.parse(sessionStorage.getItem('mmsale') || 'null'); } catch (e) {}
+    if (P) try { sessionStorage.setItem('mmsale', JSON.stringify(P)); } catch (e) {}
+    var known = {}; // without the list from the admin page every item is read again (slower, still right)
+    String(P && P.k || '').split(',').forEach(function (x) { var f = x.split('.'); if (f[0]) known[f[0]] = { p: f[1], s: f[2] || '', h: f[3] || '' }; });
+    var mm = location.pathname.match(/\/member\/(\d+)/);
+    if (!mm) return stop('Open Debbie\'s Vinted closet first. On the sale site\'s admin page tap <b>Check Vinted only</b>.');
+    function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); }
+    function code(s) { s = norm(s); var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); }
+    function pn(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : ''; }
+    var H = { credentials: 'include', headers: { accept: 'application/json' } }, all = [], pg = 1, pages = 1;
+    say('Reading her Vinted closet…');
+    do {
+      var res = await fetch('/api/v2/wardrobe/' + mm[1] + '/items?page=' + pg + '&per_page=96&order=relevance', H);
+      if (!res.ok) return stop('Vinted didn\'t answer (' + res.status + '). Nothing was changed. Reload the page and click the bookmark again.');
+      var j = await res.json(); all = all.concat(j.items || []); pages = (j.pagination && j.pagination.total_pages) || 1; pg++;
+    } while (pg <= pages && pg < 20);
+    var seen = all.filter(function (it) { return !it.is_draft && !it.is_hidden && !it.is_closed && it.item_closing_action !== 'sold'; }).map(function (it) {
+      var ph = (it.photos || []).filter(function (x) { return x.is_main; })[0] || (it.photos || [])[0] || {};
+      var amt = it.price && it.price.amount != null ? Number(it.price.amount) : '';
+      return { id: String(it.id), url: it.url || ('https://www.vinted.com/items/' + it.id), title: it.title || '', price: amt === '' ? '' : (amt === 0 ? 'Free' : '$' + (amt % 1 ? amt.toFixed(2) : amt)), photo: ph.url || '', fbs: it.is_reserved ? 'Reserved' : '' };
+    });
+    if (!seen.length && !all.length) return stop('No items were read from her closet, so nothing was changed.');
+    var read = seen.filter(function (c) { var k = known[c.id]; return !(k && String(k.p) === String(pn(c.price)) && k.s.toLowerCase() === c.fbs.toLowerCase() && k.h === code(c.title)); });
+    var details = {};
+    for (var i = 0; i < read.length; i++) {
+      var c = read[i]; say('Reading item ' + (i + 1) + ' of ' + read.length + ' (new or changed)…<br><small>' + c.title.replace(/</g, '&lt;').slice(0, 70) + '</small>');
+      try {
+        var t = await (await fetch(c.url, { credentials: 'include' })).text(), doc = new DOMParser().parseFromString(t, 'text/html'), desc = '';
+        [].slice.call(doc.querySelectorAll('script[type="application/ld+json"]')).forEach(function (s) { try { var o = JSON.parse(s.textContent); if (!desc && o && o.description) desc = o.description; } catch (e) {} });
+        details[c.id] = { title: c.title, desc: String(desc).trim(), photo: c.photo };
+      } catch (e) { details[c.id] = { title: c.title, photo: c.photo }; }
+    }
+    say('Done: ' + seen.length + ' items for sale in her closet, ' + read.length + ' new or changed.<br>Taking you to the admin page to save…');
+    var data = { seen: seen, details: details, complete: true, mode: 'full', seller: 'vinted' };
+    setTimeout(function () { location.href = ADMIN + '#fbimport=' + encodeURIComponent(JSON.stringify(data)); }, 700);
+  }
+
   (async function () {
-    if (!/(^|\.)facebook\.com$/.test(location.hostname)) return stop('Open her Marketplace seller page first. On the sale site\'s admin page, Facebook tab, tap <b>Check Facebook</b>.');
+    if (/(^|\.)vinted\.com$/.test(location.hostname)) return vinted();
+    if (!/(^|\.)facebook\.com$/.test(location.hostname)) return stop('Open her Marketplace seller page or Vinted closet first. On the sale site\'s admin page, More Items tab, tap <b>Check</b>.');
     // The list of ads the site already has comes with the page (address or tab name), from Check Facebook.
     var P = null, h = location.hash.match(/mmsale=([^&]+)/);
     try { if (h) P = JSON.parse(decodeURIComponent(h[1])); } catch (e) {}

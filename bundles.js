@@ -1,5 +1,5 @@
 /* Several bundles per buyer (Dec 19, 2026). Kept on this device (localStorage "ms_bundles"), shared by the
-   sale page, the House view Items list and the Facebook Items list. Buyers can name as many bundles as they like
+   sale page, the House view Items list and the More Items list. Buyers can name as many bundles as they like
    and change them freely until they send an offer on one; once the offer is sent, that bundle leaves this list
    (it's then under "My offers"). "Add to bundle" always adds to the bundle picked as the current one.
    Replaces the single bundle in "ms_bundle" (moved over automatically). */
