@@ -23,17 +23,18 @@
     '';
   document.head.appendChild(st);
   function q(h) { return window.Api && Api.demo ? h + '?demo=1' : h; }
-  function links(n, phone) {
+  function links(v, phone) {
+    var hn = ListCounts.house(v), n = ListCounts.fb(v);
     var c = phone ? 'pv-fbl' : 'fbl';
-    var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>House view Items list<span class="go">›</span></a>';
-    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>Facebook Items list<span class="go">›</span></a>';
+    var h = '<a class="' + c + ' hs" href="' + q('house.html') + '" title="Everything in our house as one simple list"><span class="ic">🏠</span>House view Items list (' + hn + ')<span class="go">›</span></a>';
+    if (n) h += '<a class="' + c + ' fb" href="' + q('fb.html') + '" title="More of our things for sale on Facebook Marketplace"><span class="ic">📘</span>Facebook Items list (' + n + ')<span class="go">›</span></a>';
     return h;
   }
   var tries = 0, t = setInterval(function () {
     if (++tries > 120) { clearInterval(t); return; }
     var v = window.V; if (!v) return;
     var n = (v.fb || []).length, pk = document.getElementById('pickup');
-    if (pk && !document.getElementById('fbLink')) { var a = document.createElement('div'); a.id = 'fbLink'; a.className = 'fbls'; a.innerHTML = links(n); pk.parentNode.appendChild(a); }
+    if (pk && !document.getElementById('fbLink')) { var a = document.createElement('div'); a.id = 'fbLink'; a.className = 'fbls'; a.innerHTML = links(v); pk.parentNode.appendChild(a); }
     // Dec 19: no second copy of the buttons on phones; the header pair is enough
     if (document.getElementById('fbLink')) clearInterval(t);
   }, 500);

@@ -57,7 +57,7 @@ var Fb = (function () {
   }
   // Categories box: shown in this order on the buyers' page.
   function catBox(on) {
-    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(used by the Facebook page and the House List View; buyers see them in this order)</span></div>';
+    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(used by the Facebook Items list and the House view Items list; buyers see them in this order)</span></div>';
     h += cs.map(function (c, k) {
       var n = on.filter(function (r) { return r.cat === c.id; }).length, hn = window.HouseAdmin ? HouseAdmin.count(c.id) : null;
       var what = n + ' Facebook ad' + (n === 1 ? '' : 's') + (hn != null ? ', ' + hn + ' house item' + (hn === 1 ? '' : 's') : '');
@@ -103,7 +103,7 @@ var Fb = (function () {
       catBox(on) +
       '<div class="fbsub">New from Facebook (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from her page show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
-      (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Also on Facebook Marketplace" page.')) +
+      (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "Facebook Items list" page.')) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
       '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>Sold or removed on Facebook (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that disappear from her page land here and leave the sale site.') + '</details></div>';
     return h;

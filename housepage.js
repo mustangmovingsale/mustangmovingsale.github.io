@@ -40,7 +40,7 @@
   });
   Api.quiet('view').then(function (v) {
     V = v; cats = v.fbCats || []; ic = v.itemCats || {}; FavBundle.button();
-    var fl = document.getElementById('fbCount'), n = (v.fb || []).length; if (fl && n) fl.textContent = ' (' + n + ')';
+    document.getElementById('fbCount').textContent = ' (' + ListCounts.fb(v) + ')'; document.getElementById('houseCount').textContent = ' (' + ListCounts.house(v) + ')';
     show();
   }).catch(function () { document.getElementById('grid').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
 })();

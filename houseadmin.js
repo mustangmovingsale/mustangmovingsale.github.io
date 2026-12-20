@@ -21,7 +21,7 @@ var HouseAdmin = (function () {
     return '<div class="fbc"><a class="ph" href="' + esc(HouseGroups.href(g)) + '" target="_blank" title="Open it on the sale site">' + (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '📷') + '</a><div class="bd">' +
       '<div class="t">' + esc(g.name) + '</div><div class="p">' + esc(HouseGroups.price(g)) + '</div>' +
       (HouseGroups.sub(g) ? '<div class="m">' + esc(HouseGroups.sub(g)) + '</div>' : '') +
-      '<div class="bt"><label class="fbpick">Category <select class="fbsel" data-hmove="' + esc(g.key) + '" title="Category on the House List View">' +
+      '<div class="bt"><label class="fbpick">Category <select class="fbsel" data-hmove="' + esc(g.key) + '" title="Category on the House view Items list">' +
       cs.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
       '<a class="fbopen" href="' + esc(HouseGroups.href(g)) + '" target="_blank" rel="noopener">Open on the sale site ↗</a></div></div></div>';
   }
@@ -29,7 +29,7 @@ var HouseAdmin = (function () {
     if (!V) { load(); return '<div class="fbx"><h2>🏠 House list</h2>' + Fb.catBox() + '<p class="fbnote">Loading the house items…</p></div>'; }
     var cs = cats(), gs = groups(); if (aPick !== 'all' && !cs.some(function (c) { return c.id === aPick; })) aPick = 'all';
     var h = '<div class="fbx"><h2>🏠 House list</h2>' +
-      '<p class="fbnote" style="margin:0 0 10px">Every item, lot and collection in the house, one card each, as buyers see them on the <a href="house.html" target="_blank">House List View ↗</a>. Pick a category on each card; it saves right away.</p>' +
+      '<p class="fbnote" style="margin:0 0 10px">Every item, lot and collection in the house, one card each, as buyers see them on the <a href="house.html" target="_blank">House view Items list ↗</a>. Pick a category on each card; it saves right away.</p>' +
       Fb.catBox() +
       '<div class="fbsub">House items (' + gs.length + ')</div>' +
       '<div class="fbchips"><button data-hpick="all" class="' + (aPick === 'all' ? 'on' : '') + '" title="Show every category">All (' + gs.length + ')</button>' +

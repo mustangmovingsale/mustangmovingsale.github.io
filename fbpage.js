@@ -28,5 +28,6 @@
   Api.quiet('view').then(function (v) {
     ads = v.fb || []; cats = v.fbCats || []; byItem = {}; (v.items || []).forEach(function (i) { byItem[i.id] = i; });
     FavBundle.button(); show();
+    document.getElementById('fbCount').textContent = ' (' + ListCounts.fb(v) + ')'; document.getElementById('houseCount').textContent = ' (' + ListCounts.house(v) + ')';
   }).catch(function () { grid.innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; });
 })();
