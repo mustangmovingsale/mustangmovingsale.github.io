@@ -32,7 +32,7 @@ function fbBookmark() {
     try { sessionStorage.setItem('mmsale', JSON.stringify(P)); } catch (e) {}
     // P.k = "listing.price.status.titleCode,…" (kept short so the page address stays small)
     var full = P.m === 'full', known = {};
-    String(P.k || '').split(',').forEach(function (x) { var f = x.split('.'); if (f[0]) known[f[0]] = { p: f[1], s: f[2] || '', h: f[3] || '' }; });
+    String(P.r ? '' : P.k || '').split(',').forEach(function (x) { var f = x.split('.'); if (f[0]) known[f[0]] = { p: f[1], s: f[2] || '', h: f[3] || '' }; });
 
     say('Waiting for her listings…');
     var dlg = await until(function () { return [].slice.call(document.querySelectorAll('[role=dialog]')).filter(function (d) { return /active listings/i.test(d.innerText); })[0]; }, 20000);
@@ -91,8 +91,9 @@ function fbBookmark() {
         var L = seg.split('\n'); L.pop();
         while (L.length > 2 && L[0].length < 25 && L[1].length < 40 && !/[.!]/.test(L[0])) L.splice(0, 2);
         var desc = L.join('\n').replace(/\n?See less$/i, '').trim();
+        // The ad's cover = the first big picture shown (same as Facebook's first photo), not the biggest file (Dec 20).
         var imgs = [].slice.call(ad.querySelectorAll('img')).filter(function (i) { return /scontent|fbcdn/.test(i.src); });
-        var big = imgs.slice().sort(function (x, y) { return y.naturalWidth * y.naturalHeight - x.naturalWidth * x.naturalHeight; })[0];
+        var big = imgs.filter(function (i) { return i.getBoundingClientRect().width > 200; })[0] || imgs[0];
         var top = t.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
         var tl = top.filter(function (x) { return norm(x).indexOf(norm(c.title).slice(0, 20)) === 0; })[0]; // skip banners like "Renew your listing?"
         details[c.id] = { title: tl || c.title, desc: desc, photo: big ? big.src : '' };
@@ -101,7 +102,7 @@ function fbBookmark() {
       await until(function () { return /\/marketplace\/profile\//.test(location.pathname) && ![].slice.call(document.querySelectorAll('[role=dialog]')).some(function (d) { return /\nDetails\n/.test(d.innerText); }); }, 6000);
     }
 
-    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.s || '' };
+    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.s || '', refresh: !!P.r };
     say('Done: ' + seen.length + ' ads checked, ' + Object.keys(details).length + ' read' + (failed ? ', ' + failed + ' couldn\'t be opened' : '') + '.<br>Taking you to the admin page to save…');
     try { window.name = ''; } catch (e) {}
     setTimeout(function () { location.href = ADMIN + '#fbimport=' + encodeURIComponent(JSON.stringify(data)); }, 700);

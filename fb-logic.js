@@ -47,7 +47,7 @@
     var who = a.seller === 'richard' ? 'richard' : 'debbie';
     var seen = a.seen || [], det = a.details || {}, complete = a.complete !== false, got = {}, goneNames = [], out = { ok: true, added: 0, back: 0, gone: 0, changed: 0, listed: 0 };
     if (complete && !seen.length) bad('No ads were read from her page, so nothing was changed. Check that the page loaded.');
-    copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
+    copyAll(seen.map(function (s) { var n = num(s.id || s.url), d = det[n] || {}, r = n && find(db, n); return (!r || isFbPic(r.photo) || !r.photo || (a.refresh && d.photo)) ? { u: d.photo || s.photo || (r && r.photo), n: n } : {}; }));
     seen.forEach(function (s) {
       var n = num(s.id || s.url); if (!n || got[n]) return; got[n] = 1; out.listed++;
       var d = det[n] || {}, r = find(db, n);
@@ -72,7 +72,8 @@
       if (cut(s.fbs, 30) !== String(r.fbs || '')) { r.fbs = cut(s.fbs, 30); changed = true; }
       if (d.desc && cut(d.desc, 4000) !== String(r.desc || '')) { if (r.desc) changed = true; r.desc = cut(d.desc, 4000); }
       if (changed) out.changed++;
-      if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
+      if (a.refresh && d.photo) { r.photo = keepPhoto(d.photo, n); changed = true; } // Dec 20: re-take the cover picture
+      else if (isFbPic(r.photo) || !r.photo) r.photo = keepPhoto(d.photo || s.photo || r.photo, n); // retry an earlier copy that failed
     });
     if (complete) rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n] && whoOf(r) === who) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
     var m = meta(db); m.lastRun = now; m.last = { added: out.added, gone: out.gone, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full', who: who };
