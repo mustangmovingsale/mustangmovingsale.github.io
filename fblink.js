@@ -34,7 +34,7 @@
     if (++tries > 120) { clearInterval(t); return; }
     var v = window.V; if (!v) return;
     var n = (v.fb || []).length, pk = document.getElementById('pickup');
-    if (pk && !document.getElementById('fbLink')) { var a = document.createElement('div'); a.id = 'fbLink'; a.className = 'fbls'; a.innerHTML = links(v); pk.parentNode.appendChild(a); }
+    if (pk && !document.getElementById('fbLink')) { var a = document.createElement('div'); a.id = 'fbLink'; a.className = 'fbls'; a.innerHTML = links(v); pk.closest('.wrap').appendChild(a); }
     // Dec 19: no second copy of the buttons on phones; the header pair is enough
     if (document.getElementById('fbLink')) clearInterval(t);
   }, 500);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.19-2324">
+<meta name="site-version" content="2026.12.19-2332">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -34,7 +34,10 @@ header.top .wrap{position:relative}header.top .toprow{padding-right:38px}body.ph
 .btn.line{background:#fff;color:var(--navy);border:2px solid var(--navy)}
 .btn.green{background:var(--green);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
-.pickup{font-size:14px;color:var(--ink2);font-weight:600;padding:0 0 10px}
+.pickup{font-size:14px;color:var(--ink2);font-weight:600;padding:0}
+/* Dec 19: search sits on the pickup line so the buttons move up beside the title (one less header line) */
+.pickrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:0 0 10px}
+body.phone .pickrow{display:none!important}
 .banner{background:var(--navy);color:#fff;margin:18px 0 0;border-radius:14px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .banner p{margin:0;font-weight:600;font-size:16px}.banner p b{color:#FFD58A}
 .hero{padding:22px 0 6px}
@@ -134,7 +137,6 @@ textarea{min-height:80px}
       </div>
       <nav class="tabs" id="tabs" aria-label="Rooms"></nav>
       <div class="actions">
-        <form class="searchbar" id="searchForm" role="search"><input id="searchBox" type="search" placeholder="Search the house (try “angel” or “Spider-Man”)" aria-label="Search the house"></form>
         <button class="btn line" data-surprise="1">🎲 Surprise me</button>
         <button class="btn line" id="qrBtn" title="Show the sale's QR code and ways to share it">📱 QR code &amp; share</button>
         <button class="btn line" id="mineBtn">My offers and favorites</button>
@@ -142,7 +144,9 @@ textarea{min-height:80px}
       </div>
       <a class="helpq" href="guide.html" title="Help: how to shop our sale" aria-label="Help: how to shop our sale">?</a>
     </div>
-    <div class="pickup" id="pickup"></div>
+    <div class="pickrow"><div class="pickup" id="pickup"></div>
+      <form class="searchbar" id="searchForm" role="search"><input id="searchBox" type="search" placeholder="Search the house (try “angel” or “Spider-Man”)" aria-label="Search the house"></form>
+    </div>
   </div>
 </header>
 <div class="ribbon" id="ribbon" hidden aria-live="off"></div>
@@ -573,7 +577,7 @@ load(); setInterval(load, 120000);
 <script src="phone.js?v=6"></script>
 <script src="counts.js?v=1"></script>
 <script src="version.js?v=3"></script>
-<script src="fblink.js?v=9"></script>
+<script src="fblink.js?v=10"></script>
 <script>Nav.init();</script>
 </body>
 </html>
