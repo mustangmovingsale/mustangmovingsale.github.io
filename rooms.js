@@ -264,8 +264,9 @@ var Rooms = (function () {
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
       '<div class="where">' + (b.noChest ? 'Lot #' : 'Treasure box #') + esc(b.id) + ' · ' + esc(b.roomName) + (pcs.some(function (i) { return !i.lotOnly; }) ? ' · buy the whole lot or one piece at a time' : ' · sold only as a whole') + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
       (b.boxNote ? '<div class="story" style="font-style:normal">' + esc(b.boxNote) + '</div>' : '') +
-      (b.quote ? '<p class="quote">“' + esc(b.quote) + '”</p>' : '') + gal +
-      (b.boxLink ? '<a class="btn navy" style="text-align:center;text-decoration:none;display:block" href="' + esc(b.boxLink) + '" target="_blank" rel="noopener">Browse every piece with pictures (opens the full catalog)</a>' : '') +
+      (b.quote ? '<p class="quote">“' + esc(b.quote) + '”</p>' : '') +
+      // Dec 20: the catalog link sits right under the description, not below the long highlights strip, so it's seen at once.
+      (b.boxLink ? '<a class="btn navy" style="text-align:center;text-decoration:none;display:block;margin:8px 0" href="' + esc(b.boxLink) + '" target="_blank" rel="noopener">📚 See the whole collection online, every piece with pictures' + (/clz\.com/i.test(b.boxLink) ? ' (CLZ)' : '') + ' ↗</a>' : '') + gal +
       (LIST_PDF[b.boxList] ? '<div class="pdfdl"><a class="btn line" style="display:block;text-align:center;text-decoration:none" href="' + esc(LIST_PDF[b.boxList][0]) + '" download="' + esc(LIST_PDF[b.boxList][2]) + '" data-pdfdl="1">⬇ Download the full list (PDF)</a><small>Big file: ' + esc(LIST_PDF[b.boxList][1]) + ', every piece with its picture. It downloads in the background while you keep browsing.</small></div>' : '') +
       (b.boxList ? '<div class="listbox"><div class="lh"><input id="boxQ" placeholder="Search this lot (title, series, publisher…)" aria-label="Search this lot"><span id="boxN" style="font-weight:600;font-size:14px"></span></div><div class="ltable" id="boxT">Loading the list…</div><div class="more" id="boxMore"></div></div>' : '') +
       stateText(b) +
