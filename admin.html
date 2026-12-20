@@ -256,7 +256,18 @@ $('signin').onclick = signin; $('pw').onkeydown = function (e) { if (e.key === '
 // unless the saved one stops working (e.g., the password was changed).
 if (PW) { $('login').hidden = true; $('signingIn').hidden = false; $('pw').value = PW; signin(); }
 function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); }); }
-setInterval(function () { if (A) reload(); }, 60000);
+// Dec 20: the minute refresh never redraws over something being typed or picked. While a form is open
+// (Add item, Add a lot, editing an item) or a field has the cursor, it just updates the counts and redraws later.
+function formBusy() {
+  var f = document.activeElement, typing = f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'button';
+  return !!(editing || tab === 'add' || tab === 'lot' || typing || (newPhotos && newPhotos.length));
+}
+var refreshWaiting = false;
+setInterval(function () {
+  if (!A) return;
+  if (formBusy()) { call('admin').then(function (d) { A = d; AdminBar.counts(A); refreshWaiting = true; }).catch(function () {}); return; }
+  refreshWaiting = false; reload();
+}, 60000);
 
 function contactLine(c) { if (!c) return ''; return '<b>' + esc(c.name || '(no name)') + '</b> ' + (c.phone ? '<a href="tel:' + esc(c.phone) + '">' + esc(fmtPhone(c.phone)) + '</a> ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.bestTime ? ' <span class="small">· Best time: ' + esc(c.bestTime) + '</span>' : ''); }
 function fmtPhone(p) { p = String(p); return p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p; }
@@ -568,17 +579,25 @@ function wireAdd() {
     var box = newKind === 'box';
     var up = newPhotos.length ? call('upload', { images: newPhotos }) : Promise.resolve({ urls: [] });
     var upList = box && newList ? call('uploadList', { name: newList.name, text: newList.text }) : Promise.resolve({ url: '' });
+    var upUrls = [];
     Promise.all([up, upList]).then(function (r) {
+      upUrls = r[0].urls || [];
       return call('addItem', { kind: newKind, room: $('a_room').value, name: $('a_name').value, price: $('a_price').value, qty: $('a_qty') ? $('a_qty').value : 1, spot: $('a_spot').value, quote: $('a_quote').value, details: $('a_details').value,
         photos: r[0].urls, labels: newPhotos.map(function (p) { return p.label || ''; }), collection: $('a_coll') ? $('a_coll').value : '', story: $('a_story').value,
         noChest: box ? !$('a_chest').checked : false, boxLink: box ? $('a_link').value : '', boxNote: box ? $('a_note').value : '', boxList: r[1].url || '', boxCount: box && newList ? newList.rows : '',
         shelf: $('a_shelf') ? $('a_shelf').checked : false,
         w: $('a_w') ? $('a_w').value : '', d: $('a_d') ? $('a_d').value : '', h: $('a_h') ? $('a_h').value : '' });
-    }).then(function (r) { newPhotos = []; newList = null; return reload().then(function () { $('a_msg').className = 'ok'; $('a_msg').innerHTML = 'Added as #' + esc(r.id) + '. Ready for the next one. <button class="btn line" data-edit="' + esc(r.id) + '" data-goitems="1">Edit #' + esc(r.id) + '</button> <button class="btn gold" data-acut="' + esc(r.id) + '">Make cutout</button> <button class="btn line" data-arrange="' + esc(r.id) + '">Put it on the floor</button>'; $('a_name').focus(); }); })
+    }).then(function (r) { if (newKind !== 'box' && upUrls[0]) autoCut(r.id, upUrls[0], newPhotos[0]); newPhotos = []; newList = null; return reload().then(function () { $('a_msg').className = 'ok'; $('a_msg').innerHTML = 'Added as #' + esc(r.id) + '. Ready for the next one. <button class="btn line" data-edit="' + esc(r.id) + '" data-goitems="1">Edit #' + esc(r.id) + '</button> <button class="btn gold" data-acut="' + esc(r.id) + '">Make cutout</button> <button class="btn line" data-arrange="' + esc(r.id) + '">Put it on the floor</button>'; $('a_name').focus(); }); })
       .catch(function (e) { b.disabled = false; $('a_msg').className = 'err'; $('a_msg').textContent = e.message; });
   };
 }
 
+// Dec 20: cutouts are automatic. A main picture that's already see-through is used as the cutout as is;
+// any other main picture gets its cutout made in the background.
+function autoCut(id, url, p) {
+  if (p && p.alpha) { call('updateItem', { id: id, cut: url }).then(function () { var x = itemOf(id); if (x) x.cut = url; }).catch(function () {}); return; }
+  CutQ.add([{ id: id, src: url, local: p && p.data }]);
+}
 // Photos are turned upright (the browser applies the camera's rotation) and shrunk to 1600 px before upload.
 function shrink(file) { return Pic.prep(file, 1600); } // Dec 19: keeps see-through pictures see-through (pic.js)
 
@@ -645,7 +664,9 @@ document.addEventListener('click', function (e) {
     var fresh = editPhotos.filter(function (p) { return !p.url; });
     act((fresh.length ? call('upload', { images: fresh }) : Promise.resolve({ urls: [] })).then(function (u) {
       var n = 0; up.photos = editPhotos.map(function (p) { return p.url || u.urls[n++]; }); up.labels = editPhotos.map(function (p) { return p.label || ''; });
-      return call('updateItem', up);
+      var was = itemOf(d.save), mainNew = up.photos[0] && was && was.photos[0] !== up.photos[0] && was.kind !== 'box';
+      if (mainNew) { var mp = editPhotos[0]; if (mp && !mp.url && mp.alpha) up.cut = up.photos[0]; }
+      return call('updateItem', up).then(function () { if (mainNew && !up.cut) CutQ.add([{ id: d.save, src: up.photos[0], local: editPhotos[0] && editPhotos[0].data }]); });
     }).then(function () { editing = null; editPhotos = null; })); }
   else if (d.kind) { newKind = d.kind; render(); }
   else if (d.arrange) { Arr.openFor(d.arrange); tab = 'floors'; editing = null; render(); window.scrollTo(0, 0); }
