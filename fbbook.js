@@ -30,8 +30,9 @@ function fbBookmark() {
     try { if (!P) P = JSON.parse(sessionStorage.getItem('mmsale') || 'null'); } catch (e) {}
     if (!P) return stop('Start from the sale site: admin page → <b>Facebook</b> tab → <b>Check Facebook</b>. That opens this page with the list of ads the site already has.');
     try { sessionStorage.setItem('mmsale', JSON.stringify(P)); } catch (e) {}
-    var full = P.mode === 'full', known = {};
-    (P.known || []).forEach(function (k) { known[k.id] = k; });
+    // P.k = "listing.price.status.titleCode,…" (kept short so the page address stays small)
+    var full = P.m === 'full', known = {};
+    String(P.k || '').split(',').forEach(function (x) { var f = x.split('.'); if (f[0]) known[f[0]] = { p: f[1], s: f[2] || '', h: f[3] || '' }; });
 
     say('Waiting for her listings…');
     var dlg = await until(function () { return [].slice.call(document.querySelectorAll('[role=dialog]')).filter(function (d) { return /active listings/i.test(d.innerText); })[0]; }, 20000);
@@ -40,7 +41,8 @@ function fbBookmark() {
     await until(function () { return dlg.querySelector('a[href*="/marketplace/item/"]'); }, 10000);
 
     var PR = /^(\$|US\$|Free)/i, ST = /^(Pending|Sold|Reserved|Unavailable|Out of stock)$/i;
-    function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80); }
+    function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); }
+    function code(s) { s = norm(s); var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
     function pn(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : (/free/i.test(String(v)) ? 0 : null); }
     function cards() {
       var out = [], got = {};
@@ -55,7 +57,7 @@ function fbBookmark() {
       });
       return out;
     }
-    function same(c) { var k = known[c.id]; return k && pn(k.p) === pn(c.price) && norm(k.s) === norm(c.fbs) && norm(k.t) === norm(c.title); }
+    function same(c) { var k = known[c.id]; return !!k && String(k.p) === String(pn(c.price) == null ? '' : pn(c.price)) && k.s.toLowerCase() === c.fbs.toLowerCase().replace(/[.,]/g, '') && k.h === code(c.title); }
     function quickStop(list) { for (var i = 0; i < list.length; i++) if (same(list[i])) return i; return -1; }
 
     // Scroll: wait for more ads to appear instead of a fixed wait; the end is when two scrolls bring nothing.
@@ -98,7 +100,7 @@ function fbBookmark() {
       await until(function () { return /\/marketplace\/profile\//.test(location.pathname) && ![].slice.call(document.querySelectorAll('[role=dialog]')).some(function (d) { return /\nDetails\n/.test(d.innerText); }); }, 6000);
     }
 
-    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.seller || '' };
+    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.s || '' };
     say('Done: ' + seen.length + ' ads checked, ' + Object.keys(details).length + ' read' + (failed ? ', ' + failed + ' couldn\'t be opened' : '') + '.<br>Taking you to the admin page to save…');
     try { window.name = ''; } catch (e) {}
     setTimeout(function () { location.href = ADMIN + '#fbimport=' + encodeURIComponent(JSON.stringify(data)); }, 700);

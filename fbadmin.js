@@ -100,9 +100,12 @@ var Fb = (function () {
     return '<div class="fbres ok">✅ Facebook check saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
   }
   // Check Facebook: opens her seller page with what the site already has (status, price, title), for the bookmark.
+  // Short form: "listing.price.status.titleCode" per ad (same code as fbbook.js), so the address stays small.
+  function code(t) { t = String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function pn(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : (/free/i.test(String(v)) ? 0 : ''); }
   function check(mode) {
-    var data = { mode: mode, seller: 'debbie', known: list().map(function (r) { return { id: String(r.id).replace(/^fb/, ''), p: r.price, t: r.title, s: r.fbs || '' }; }) };
-    var j = JSON.stringify(data), u = meta().url.replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+    var k = list().map(function (r) { return [String(r.id).replace(/^fb/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
+    var j = JSON.stringify({ m: mode, s: 'debbie', k: k }), u = meta().url.replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
     var w = window.open(u, 'mmsale:' + j); if (!w) location.href = u;
   }
   function view() {
