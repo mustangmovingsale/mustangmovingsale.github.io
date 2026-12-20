@@ -239,7 +239,8 @@ var Rooms = (function () {
     var b = itemById(boxId); if (!b) return;
     var pcs = lotPieces(b).filter(function (i) { return i.photos[0]; });
     // Dec 18: every picture of every piece (not just each piece's main one), in order; opens on the tapped piece.
-    var list = [], k = 0;
+    // Dec 19: the lot's own pictures come first, so tapping any lot picture steps through every related picture.
+    var list = b.photos.map(function (u, n) { return { u: u, l: b.labels[n] || 'Photo ' + (n + 1) }; }), k = typeof startId === 'number' ? startId : 0;
     pcs.forEach(function (i) {
       if (i.id === startId) k = list.length;
       i.photos.forEach(function (u, n) { list.push({ u: u, l: i.name + (i.photos.length > 1 ? ' · ' + (i.labels[n] || 'Photo ' + (n + 1)) : ''), info: pieceInfo(i) }); });
@@ -253,9 +254,9 @@ var Rooms = (function () {
     // full screen with Previous/Next, the price, and Grab It / offer / bundle / details for each.
     var pcs = lotPieces(b);
     // Dec 19: the box's own pictures (cover collage, value) stay on top; listed pieces (like the stand's highlights) show under them.
-    var boxPics = b.photos.length ? '<div class="strip boxpics">' + b.photos.map(function (p, k) { return '<button class="mini" data-zoom="' + esc(p) + '"><img src="' + esc(phSz(p, 400)) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
+    var boxPics = b.photos.length ? '<div class="strip boxpics">' + b.photos.map(function (p, k) { return '<button class="mini" data-lotpic="' + k + '" data-lotof="' + b.id + '"><img src="' + esc(phSz(p, 400)) + '" alt="' + esc(b.labels[k] || b.name) + '"></button>'; }).join('') + '</div>' : '';
     var gal = boxPics + (pcs.length ? (b.photos.length ? '<h4 style="margin:10px 0 4px">Highlights from this collection</h4>' : '') + '<div class="strip">' + pcs.map(function (i) { return '<button class="mini" style="flex-basis:150px" data-piece="' + i.id + '" data-lotof="' + b.id + '">' + thumb(i) + '<span class="t">' + esc(i.name) + '<small>' + (i.photos.length > 1 ? '📷 ' + i.photos.length + ' pictures · ' : '') + priceTxt(i) + ' ' + pill(i.status) + '</small></span></button>'; }).join('') + '</div>' +
-      (function () { var n = pcs.reduce(function (t, i) { return t + i.photos.length; }, 0); return n > pcs.length ? '<button class="btn navy" style="margin:6px 0" data-piece="' + pcs[0].id + '" data-lotof="' + b.id + '">📷 See all ' + n + ' pictures</button>' : ''; })() : '');
+      '' : '') + (function () { var n = b.photos.length + pcs.reduce(function (t, i) { return t + i.photos.length; }, 0); return pcs.length && n > 1 ? '<button class="btn navy" style="margin:6px 0" data-lotpic="0" data-lotof="' + b.id + '">📷 See all ' + n + ' pictures</button>' : ''; })();
     document.getElementById('sheetBody').innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1">' +
       '<h2>🧰 ' + esc(b.name) + '</h2><div><span class="price' + (b.price ? '' : ' offer') + '">' + priceTxt(b) + '</span> ' + pill(b.status) + '</div>' +
       '<div class="where">' + (b.noChest ? 'Lot #' : 'Treasure box #') + esc(b.id) + ' · ' + esc(b.roomName) + (pcs.some(function (i) { return !i.lotOnly; }) ? ' · buy the whole lot or one piece at a time' : ' · sold only as a whole') + (b.boxCount ? ' · ' + b.boxCount.toLocaleString() + ' pieces' : '') + '</div>' +
@@ -269,7 +270,9 @@ var Rooms = (function () {
         (b.price && !pend ? '<button class="btn navy" data-grab="' + b.id + '">Grab the whole lot at ' + dollars(b.price) + '</button>' : '') +
         '<button class="btn gold" data-offer="' + b.id + '">' + (pend ? 'Make a backup offer' : 'Make an offer for the whole lot') + '</button>') +
       '<button class="btn line" style="color:var(--red);border-color:var(--red)" data-fav="' + b.id + '">' + (myFavs[b.id] ? '♥ In my favorites' : '♡ Add to favorites') + '</button>' +
-      (b.noChest ? '' : '<button class="btn line" data-chest="1">← Back to the treasure chest</button>') + '</div></div>';
+      (b.noChest ? '' : '<button class="btn line" data-chest="1">← Back to the treasure chest</button>') +
+      // Dec 19: admins can take a lot out of the treasure chest (or put it back) right here.
+      (window.AdminBar && AdminBar.signedIn() ? '<button class="btn line adminonly" data-chesttog="' + b.id + '" title="Admin only: ' + (b.noChest ? 'show this lot in the treasure chest' : 'take this lot out of the treasure chest; it stays for sale in its room') + '">🔑 ' + (b.noChest ? '🧰 Put in the treasure chest' : '🧰 Take out of the treasure chest') + '</button>' : '') + '</div></div>';
     if (b.boxList) loadList(b).then(function (L) { boxTable(L, ''); var q = document.getElementById('boxQ'); if (q) { q.oninput = function () { boxTable(L, q.value); }; if (pendingQ) { q.value = pendingQ; pendingQ = ''; boxTable(L, q.value); } } });
   }
   var shown = 100, pendingQ = '';
@@ -423,6 +426,14 @@ var Rooms = (function () {
     else if (d.vstep) { var n = views(cur).length; vi = (vi + n + Number(d.vstep)) % n; drawItem(); }
     else if (d.shx) document.getElementById('sheet').close();
     else if (d.piece) openPieces(d.lotof, d.piece);
+    else if (d.lotpic !== undefined) openPieces(d.lotof, +d.lotpic);
+    else if (d.chesttog) {
+      var cb = itemById(d.chesttog); if (!cb) return; t.disabled = true; t.textContent = 'Saving…';
+      Api.call('updateItem', { id: cb.id, noChest: !cb.noChest }, AdminBar.pw())
+        .then(function () { return load(); })
+        .then(function () { var nb = itemById(cb.id); if (nb && dlgOpen()) drawBox(nb); })
+        .catch(function (er) { t.disabled = false; t.textContent = 'Could not save. Tap to try again.'; });
+    }
     else if (d.zoom) {
       // Dec 18: open the whole row of photos so Previous/Next steps through them without closing.
       var row = t.parentNode, sibs = row ? [].slice.call(row.querySelectorAll('[data-zoom]')) : [t];

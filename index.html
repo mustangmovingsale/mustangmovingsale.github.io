@@ -278,9 +278,11 @@ function applyDeep() {
 function load() { return Api.call('view').then(function (v) { V = v; render(); applyDeep(); }).catch(function (e) { document.getElementById('cards').innerHTML = '<div class="empty">Could not load the items. Please try again in a moment.</div>'; }); }
 
 // Item counts per sales floor (fixtures and sold items don't count).
-function floorCounts() { var m = {}; V.items.forEach(function (i) { if (i.status !== 'Sold' && i.kind !== 'fixture') { var f = Sale.floorOf(i.room); if (f) m[f] = (m[f] || 0) + 1; } }); return m; }
+// Dec 19: a treasure box kept in the treasure chest counts (and lists) in the room where the chest sits, not its own room.
+function floorKey(i) { var cf = i.kind === 'box' && !i.noChest ? Rooms.chestFloor() : ''; return cf || Sale.floorOf(i.room); }
+function floorCounts() { var m = {}; V.items.forEach(function (i) { if (i.status !== 'Sold' && i.kind !== 'fixture') { var f = floorKey(i); if (f) m[f] = (m[f] || 0) + 1; } }); return m; }
 function floorName(k) { var f = Sale.floorInfo(k); return f ? f[1] : k; }
-function inFloor(i, k) { return Sale.floorOf(i.room) === k; }
+function inFloor(i, k) { return floorKey(i) === k; }
 var lastFloor = '';
 function render() {
   var counts = floorCounts(), FL = V.floors || Sale.FLOORS;
