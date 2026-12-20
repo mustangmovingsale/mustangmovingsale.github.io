@@ -52,6 +52,7 @@ var Nav = (function () {
     if (!s.dlg) openDialogs().forEach(function (d) { try { d.close(); } catch (e) {} });
     if (s.ms !== 'in') { if (!document.body.classList.contains('outside') && window.Entrance) Entrance.goOut(); return; }
     if (typeof room !== 'undefined' && room && !s.room && typeof render === 'function') { room = ''; render(); window.scrollTo({ top: 0 }); }
+    else if (typeof room !== 'undefined' && s.room && room !== s.room && typeof render === 'function') { room = s.room; lastFloor = ''; render(); window.scrollTo({ top: 0 }); } // Dec 20: shop ⇄ its room
   });
   wrapDialogs();
   function init() {

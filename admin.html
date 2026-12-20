@@ -198,18 +198,18 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=8"></script>
+<script src="logic.js?v=9"></script>
 <script src="fb-logic.js?v=12"></script>
 <script src="api.js?v=8"></script>
-<script src="floor.js?v=7"></script>
+<script src="floor.js?v=9"></script>
 <script src="decor/decor-data.js?v=3"></script>
 <script src="decor.js?v=4"></script>
 <script src="displays.js?v=5"></script>
 <script src="straighten.js?v=1"></script>
-<script src="build.js?v=7"></script>
+<script src="build.js?v=8"></script>
 <script src="split.js?v=1"></script>
 <script src="lot.js?v=9"></script>
-<script src="arrange.js?v=17"></script>
+<script src="arrange.js?v=18"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
 <script src="pic.js?v=1"></script>
@@ -222,7 +222,7 @@ textarea{min-height:70px}
 <script src="housegroups.js?v=4"></script>
 <script src="houseadmin.js?v=2"></script>
 <script src="reqadmin.js?v=1"></script>
-<script src="who.js?v=1"></script>
+<script src="who.js?v=2"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -245,7 +245,7 @@ function abGo(q, first) {
   if (ed && itemOf(ed)) { var ei = itemOf(ed); tab = 'items'; ifilt = 'all'; iq = String(ed).toLowerCase(); iroom = ''; editing = ed; editPhotos = ei.photos.map(function (u, k) { return { url: u, label: ei.labels[k] || '' }; }); }
   else if (ar && itemOf(ar)) { Arr.openFor(ar); tab = 'floors'; }
   else if (fl) { Arr.setFloor(fl); tab = 'floors'; }
-  if (q.get('editroom')) editRoom = fl || (ar && itemOf(ar) ? Sale.floorOf(itemOf(ar).room) : '') || editRoom;
+  if (q.get('editroom')) editRoom = fl || (ar && itemOf(ar) ? Sale.spotFloor(itemOf(ar), itemOf) : '') || editRoom;
   else if (t) { tab = t; if (q.get('ifilt')) ifilt = q.get('ifilt'); iq = (q.get('q') || '').toLowerCase(); if (q.get('q')) iroom = ''; }
   if (first) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
   render(); window.scrollTo(0, 0);
@@ -295,7 +295,7 @@ function drawEditBanner() {
     (dr.length ? '<div class="drs"><span>📝 ' + drn + ' draft item' + (drn === 1 ? '' : 's') + ' in this room (buyers can\'t see ' + (drn === 1 ? 'it' : 'them') + ' yet):</span><button class="btn green" data-golive="' + esc(dr.map(function (i) { return i.id; }).join(',')) + '">🟢 Put ' + (drn === 1 ? 'it' : 'them') + ' on sale</button><button class="btn line" data-ifilt="draft" data-tab="items">See the drafts</button></div>' : '') + '</div>';
 }
 // Drafts whose room is on this sales floor (lot boxes included).
-function draftsIn(fl) { return A.items.filter(function (i) { return i.draft && !i.copyOf && Sale.floorOf(i.room) === fl; }); }
+function draftsIn(fl) { return A.items.filter(function (i) { return i.draft && !i.copyOf && Sale.fits(i.room, fl); }); }
 // Put drafts on sale (Dec 18). A lot goes live whole: its box and all its pieces. Pieces not placed on the floor yet are counted first.
 function goLiveFlow(idStr) {
   var want = {}; idStr.split(',').forEach(function (id) { var it = itemOf(id); if (!it) return; want[id] = 1; if (it.lot) want[it.lot] = 1; });
@@ -446,7 +446,7 @@ function editCard(i) {
   return '<div class="card"><h3>Edit #' + esc(i.id) + '</h3><div class="form">' +
     '<label>Name<input id="e_name" value="' + esc(i.name) + '"></label><label>Room ' + roomSelect('e_room', i.room) + '</label>' +
     '<label>Price (leave blank for make-an-offer only)<input id="e_price" type="number" value="' + esc(i.price) + '"></label><label>Spot in the room<input id="e_spot" value="' + esc(i.spot) + '"></label>' +
-    (i.kind === 'item' ? '<label>How many do you have? <span class="small">' + (i.copyOf ? '(copy of #' + esc(i.copyOf) + '; changes here apply to all of them)' : '(1 unless you have more of the same)') + '</span><input id="e_qty" type="number" min="1" max="50" step="1" value="' + qtyOf(i) + '"></label><span></span>' : '') +
+    (i.kind === 'item' ? '<label>How many do you have? <span class="small">' + (i.copyOf ? '(copy of #' + esc(i.copyOf) + '; changes here apply to all of them)' : '(1 unless you have more of the same)') + '</span><input id="e_qty" type="number" min="1" max="200" step="1" value="' + qtyOf(i) + '"></label><span></span>' : '') +
     sizeInputs('e', i) +
     (i.dsp && Displays.frameOf(i.dsp).style === 'stand' ? '<div class="full"><span class="lbl">Sign on the brass plaque (leave blank for none)</span><div class="row" style="margin:0"><input id="e_sign" maxlength="40" style="flex:1;min-width:200px" value="' + esc(i.dsp.t || '') + '" placeholder="Collector\'s Picks"><select id="e_font">' +
       Displays.SIGN_FONTS.map(function (f) { return '<option value="' + f.id + '"' + ((i.dsp.font || 'bangers') === f.id ? ' selected' : '') + ' style="font-family:' + esc(f.css) + ';font-size:18px">' + esc(f.name) + '</option>'; }).join('') + '</select></div>' +
@@ -457,7 +457,7 @@ function editCard(i) {
       '<button class="btn gold" data-acut="' + i.id + '">' + (i.cut ? 'Redo cutout' : 'Make cutout') + '</button>' + (i.cut ? '<button class="btn line" data-nocut="' + i.id + '">Remove cutout</button>' : '') + '</div></div>' +
       '<div class="full"><label class="chk"><input type="checkbox" id="e_shelf"' + (i.shelf ? ' checked' : '') + '> Shelving unit: other items can sit on its shelves</label>' +
       '<label class="chk"><input type="checkbox" id="e_spots"' + (i.spots ? ' checked' : '') + '> Its photo already shows the items on it (use tap spots instead of cutouts)</label>' +
-      '<label class="chk"><input type="checkbox" id="e_fixture"' + (i.kind === 'fixture' ? ' checked' : '') + '> Display only, not for sale</label></div>' : '') +
+      '<label class="chk"><input type="checkbox" id="e_fixture"' + (i.kind === 'fixture' ? ' checked' : '') + '> Display only, not for sale</label>' + (Sale.portalOf(i) ? '<p class="small" style="margin:4px 0 0">🪧 This sign opens the ' + esc(Sale.floorInfo(Sale.portalOf(i))[1]) + '. To sell the sign itself, untick “Display only” and give it a price; it keeps opening the shop.</p>' : '') + '</div>' : '') +
     '<label class="full">Short quote<input id="e_quote" value="' + esc(i.quote) + '"></label><label class="full">Details<textarea id="e_details">' + esc(i.details) + '</textarea></label>' +
     '<label>Collection (optional)<input id="e_coll" list="collList" value="' + esc(i.collection) + '"></label><label>Story note (optional)<input id="e_story" value="' + esc(i.story) + '"></label>' +
     (i.kind === 'box' ? '<label class="chk full"><input type="checkbox" id="e_chest"' + (i.noChest ? '' : ' checked') + '> 🧰 In the treasure chest</label>' : '') +

@@ -106,3 +106,12 @@ body.sfz-open{overflow:hidden}
 .sfz-more b{color:#fff}
 .sfz-more .ic{font-size:28px}
 .sfz-more>div{flex:1;min-width:220px}
+/* Dec 20: a shop sign (the Pewter Shop) — always shows where it leads, glows on hover */
+.sf-it.portal{cursor:pointer}
+.sf-it.portal>.ht.go{display:block;right:auto;left:50%;top:auto;bottom:-10px;rotate:0deg;translate:-50% 100%;background:#3B2412;border-color:#1F120A;color:#FFE7B0;font:700 clamp(14px,1.3vw,19px)/1.15 'Libre Caslon Text',Georgia,serif;padding:4px 12px;animation:goPulse 2.4s ease-in-out infinite}
+.sf-it.portal>.ht.go::before{display:none}
+.sf-it.portal:hover>img,.sf-it.portal:focus-visible>img{filter:drop-shadow(0 0 10px rgba(255,214,140,.95)) drop-shadow(0 4px 8px rgba(40,20,5,.45))}
+@keyframes goPulse{0%,100%{box-shadow:0 3px 6px rgba(40,20,5,.3)}50%{box-shadow:0 0 0 4px rgba(255,214,140,.55),0 3px 8px rgba(40,20,5,.35)}}
+body.in-shop #sfTitle{font-family:'Libre Caslon Text',Georgia,serif;color:#3B2412;letter-spacing:.5px}
+body.in-shop #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5530;font-style:italic}
+.sf-signsale{margin:6px 0;font-weight:600;color:#3B2412}

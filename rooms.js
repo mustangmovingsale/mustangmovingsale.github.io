@@ -100,7 +100,7 @@ var Rooms = (function () {
     var d0 = document.getElementById('dlg'); if (d0.open) d0.close();
     Floor.closeUnit(); closePop();
     if (i.kind === 'box') { openBox(id, true); return; }
-    var f = Sale.floorOf(i.room);
+    var f = Sale.spotFloor(i, itemById); // Dec 20: the floor it stands on (a shop inside a room counts)
     if (!f || !i.host) { if (f) { goRoom(f); } openItem(id); return; }
     focusId = id; goRoom(f);
   }
@@ -401,7 +401,8 @@ var Rooms = (function () {
     var p = e.target.closest('[data-sf],[data-chest]');
     if (p && !p.matches('button')) {
       if (p.dataset.chest) { closePop(); openChest(); return; }
-      var pi = itemById(p.dataset.sf);
+      var pi = itemById(p.dataset.sf), go = pi && Sale.portalOf(pi);
+      if (go && !e.target.closest('[data-sf] [data-sf]')) { closePop(); goRoom(go); return; } // Dec 20: a shop sign opens the shop
       if (pi && pi.shelf && !e.target.closest('[data-sf] [data-sf]')) { closePop(); Floor.openUnit(pi.id); }
       else { closePop(); openItem(p.dataset.sf); }
       return;
@@ -456,7 +457,7 @@ var Rooms = (function () {
       if (e.target.closest('.sf-pop')) { clearTimeout(leaveT); return; }
       var p = e.target.closest('.sf-pan [data-sf]'), it = p && itemById(p.dataset.sf);
       clearTimeout(hoverT);
-      if (!it || it.shelf || it.kind === 'fixture') { if (popEl) { clearTimeout(leaveT); leaveT = setTimeout(closePop, 350); } return; }
+      if (!it || it.shelf || it.kind === 'fixture' || Sale.portalOf(it)) { if (popEl) { clearTimeout(leaveT); leaveT = setTimeout(closePop, 350); } return; }
       clearTimeout(leaveT);
       if (popEl && popEl.dataset.for === it.id) return;
       hoverT = setTimeout(function () { showPop(it.id, p); if (popEl) popEl.dataset.for = it.id; }, 300);

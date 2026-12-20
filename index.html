@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.20-0520">
+<meta name="site-version" content="2026.12.20-0607">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -114,7 +114,7 @@ textarea{min-height:80px}
 </style>
 <link rel="stylesheet" href="rooms.css?v=8">
 <link rel="stylesheet" href="fun.css">
-<link rel="stylesheet" href="floor.css?v=4">
+<link rel="stylesheet" href="floor.css?v=5">
 <link rel="stylesheet" href="dollhouse.css?v=2">
 <link rel="stylesheet" href="entrance.css?v=5">
 <link rel="stylesheet" href="viewer.css?v=3">
@@ -239,20 +239,21 @@ textarea{min-height:80px}
 <div class="open-anim" id="openAnim" aria-hidden="true"><div class="stage"><div class="c-glow"></div><div class="sparks"></div><div class="c-base"></div><div class="c-lid"></div><div class="lbl2"></div></div><button class="skip">Tap to skip</button></div>
 <dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button class="x" aria-label="Close" data-close>×</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 
-<script src="logic.js?v=8"></script>
+<script src="logic.js?v=9"></script>
 <script src="fb-logic.js?v=12"></script>
 <script src="api.js?v=8"></script>
-<script src="floor.js?v=8"></script>
+<script src="floor.js?v=9"></script>
 <script src="decor/decor-data.js?v=3"></script>
 <script src="decor.js?v=4"></script>
 <script src="displays.js?v=5"></script>
 <script src="picsize.js?v=1"></script>
 <script src="viewer.js?v=6"></script>
 <script src="bundles.js?v=2"></script>
-<script src="rooms.js?v=23"></script>
+<script src="shops.js?v=1"></script>
+<script src="rooms.js?v=24"></script>
 <script src="requests.js?v=1"></script>
 <script src="dollhouse.js?v=7"></script>
-<script src="nav.js?v=2"></script>
+<script src="nav.js?v=3"></script>
 <script src="extlinks.js?v=1"></script>
 <script src="entrance.js?v=7"></script>
 <script src="adminbar.js?v=7"></script>
@@ -261,7 +262,7 @@ textarea{min-height:80px}
 <script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
 var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=6', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
 try { if (localStorage.getItem('ms_pw')) AdminTools.load(); } catch (e) {}</script>
-<script src="trail.js?v=2"></script>
+<script src="trail.js?v=3"></script>
 <script>
 var V = null, room = '', filt = 'all', bundle = [], myFavs = {};
 bundle = Bundles.cur().items; // Dec 19: several named bundles (bundles.js); `bundle` is the current one
@@ -301,11 +302,12 @@ function load() { var f = !firstLoad; firstLoad = false; return Api.view(functio
 function floorKey(i) { var cf = i.kind === 'box' && !i.noChest ? Rooms.chestFloor() : ''; return cf || Sale.floorOf(i.room); }
 function floorCounts() { var m = {}; V.items.forEach(function (i) { if (i.status !== 'Sold' && i.kind !== 'fixture') { var f = floorKey(i); if (f) m[f] = (m[f] || 0) + 1; } }); return m; }
 function floorName(k) { var f = Sale.floorInfo(k); return f ? f[1] : k; }
-function inFloor(i, k) { return floorKey(i) === k; }
+// Dec 20: a shop inside a room (the Pewter Shop) lists only what stands in it; its room still lists and counts everything.
+function inFloor(i, k) { return Shops.isShop(k) ? Shops.inShop(i, k) : floorKey(i) === k; }
 var lastFloor = '';
 function render() {
   var counts = floorCounts(), FL = V.floors || Sale.FLOORS;
-  document.getElementById('tabs').innerHTML = FL.map(function (r) { return '<button data-room="' + r[0] + '" class="' + (room === r[0] ? 'on' : '') + '">' + esc(r[1]) + (counts[r[0]] ? ' <small>(' + counts[r[0]] + ')</small>' : '') + '</button>'; }).join('');
+  document.getElementById('tabs').innerHTML = FL.map(function (r) { return '<button data-room="' + r[0] + '" class="' + (room === r[0] || (room && Sale.parentOf(room) === r[0]) ? 'on' : '') + '">' + esc(r[1]) + (counts[r[0]] ? ' <small>(' + counts[r[0]] + ')</small>' : '') + '</button>'; }).join('');
   document.getElementById('rooms').innerHTML = FL.map(function (r) { var n = counts[r[0]] || 0; return '<button class="roomtile" data-room="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + (n ? n + ' item' + (n > 1 ? 's' : '') : 'coming soon') + '</span></button>'; }).join('');
   drawHouse(counts);
   document.getElementById('leftChip').textContent = V.left + ' item' + (V.left === 1 ? '' : 's') + ' still looking for a home';
@@ -331,7 +333,9 @@ function render() {
   var cardsHtml = shown.length ? shown.map(function (g) { return g.coll ? collCard(g.coll, g.pcs) : card(g.i); }).join('') : '<div class="empty">' + (room && !counts[room] && filt === 'all' ? 'Nothing listed in this room yet. New items are added as we go, so check back soon.' : 'Nothing here yet. Check back soon.') + '</div>';
   if (onFloor) {
     var nm = floorName(room), total = V.items.filter(function (i) { return inFloor(i, room) && i.kind !== 'fixture'; }).length;
-    document.getElementById('sfCrumb').textContent = nm; document.getElementById('sfAdmin').hidden = !(window.AdminBar && AdminBar.signedIn()); document.getElementById('sfArr').href = 'admin.html?floor=' + room + '&editroom=1' + (Api.demo ? '&demo=1' : ''); document.getElementById('sfTitle').textContent = nm;
+    var sub = Shops.isShop(room), par = sub ? floorName(Shops.parent(room)) : '';
+    document.getElementById('sfBack').textContent = sub ? '‹ Back to the ' + par : '‹ Back to the house';
+    document.getElementById('sfCrumb').textContent = sub ? par + ' › ' + nm : nm; document.body.classList.toggle('in-shop', sub); document.getElementById('floorPage').dataset.floor = room; document.getElementById('sfAdmin').hidden = !(window.AdminBar && AdminBar.signedIn()); document.getElementById('sfArr').href = 'admin.html?floor=' + room + '&editroom=1' + (Api.demo ? '&demo=1' : ''); document.getElementById('sfTitle').textContent = nm;
     var hasChest = Rooms.chestFloor() === room;
     var sc = Floor.scene(room, V.items, V.chestPos, hasChest, V.decor, { n: (V.floorN || {})[room], flat: (V.flat || {})[room] });
     if (!total) sc = sc.replace('</div></div>', '<div class="sf-empty"><b>Coming soon</b>Nothing is listed in the ' + esc(nm.toLowerCase()) + ' yet.</div></div></div>');
@@ -339,7 +343,7 @@ function render() {
     el.innerHTML = sc;
     if (keepX >= 0) document.getElementById('sfPan').scrollLeft = keepX;
     if (lastFloor === room) el.querySelector('.sf-scene').style.animation = 'none';
-    document.getElementById('sfNote').textContent = total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '';
+    document.getElementById('sfNote').innerHTML = (total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '') + (sub ? Shops.signLine(room) : '');
     document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + list.length + ')';
     document.getElementById('sfFilters').innerHTML = total ? fh : '';
     document.getElementById('sfCards').innerHTML = cardsHtml;
@@ -559,7 +563,7 @@ document.addEventListener('click', function (e) {
   else if (d.raise) raise(d.raise);
 });
 document.getElementById('backAll').onclick = function () { room = ''; render(); };
-document.getElementById('sfBack').onclick = function () { room = ''; render(); window.scrollTo({ top: 0 }); };
+document.getElementById('sfBack').onclick = function () { room = Shops.isShop(room) ? Shops.parent(room) : ''; lastFloor = ''; render(); window.scrollTo({ top: 0 }); };
 document.getElementById('searchForm').onsubmit = function (e) { e.preventDefault(); Rooms.search(document.getElementById('searchBox').value); };
 document.getElementById('bundleBtn').onclick = bundleDlg;
 document.getElementById('mineBtn').onclick = mineDlg;

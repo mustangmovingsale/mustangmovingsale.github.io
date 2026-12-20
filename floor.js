@@ -11,7 +11,8 @@ var Floor = (function () {
     B2: { src: 'img/floor-B2.jpg', ar: 1493 / 640 },
     O: { src: 'img/floor-O.jpg', ar: 1493 / 640 },
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
-    S: { src: 'img/floor-S.jpg', ar: 1493 / 640 }
+    S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
+    PS: { src: 'img/floor-PS.jpg', ar: 1493 / 640 } // Dec 20: the Pewter Shop inside the living room (Gemini, colonial shop)
   };
   var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
   var CHEST = 'img/chest-level.png'; // Dec 19: leveled version of chest-closed.png so it sits flat on crates and platforms
@@ -30,7 +31,7 @@ var Floor = (function () {
   }
   function pic(i) { return i.cut || i.photos[0] || ''; }
   function tagText(i) {
-    if (i.kind === 'fixture') return '';
+    if (i.kind === 'fixture') return window.Shops ? Shops.tag(i) : ''; // Dec 20: a shop sign says where it leads
     if (i.lotOnly && i.status !== 'Sold') return 'Lot only';
     if (i.status === 'Sold') return 'Sold';
     if (i.status === 'Pending') return 'Pending';
@@ -64,12 +65,13 @@ var Floor = (function () {
   /* ---------- public drawing ---------- */
   function pieceHtml(i, all, small, k) {
     var kids = i.shelf && !i.spots ? onHost(all, i.id) : [];
-    var t = tagText(i), sm = small || i.ph < SMALL;
-    return '<div class="sf-it' + (sm ? ' sm' : '') + (i.shelf ? ' unit' : '') + (i.dsp ? ' dspf' : '') + (i.status === 'Sold' ? ' sold' : '') + '" role="button" tabindex="0" data-sf="' + i.id + '"' +
+    var t = tagText(i), sm = small || i.ph < SMALL, portal = Sale.portalOf(i);
+    return '<div class="sf-it' + (sm ? ' sm' : '') + (i.shelf ? ' unit' : '') + (i.dsp ? ' dspf' : '') + (portal ? ' portal' : '') + (i.status === 'Sold' ? ' sold' : '') + '" role="button" tabindex="0" data-sf="' + i.id + '"' +
       (i.shelf ? ' data-unit="' + i.id + '"' : '') + ' style="' + posStyle(i, 0, k) + '" aria-label="' + esc(i.name + (t ? ', ' + t : '')) + '">' +
       imgTag(pic(i), i.flip, i.name) + dspSvg(i) +
       kids.map(function (k) { return pieceHtml(k, all, true); }).join('') + (kids.length ? signs(kids) : '') +
-      (t ? '<span class="ht' + (i.status === 'Sold' ? ' sold' : '') + '">' + esc(t) + '</span>' : '') +
+      (t ? '<span class="ht' + (i.status === 'Sold' ? ' sold' : '') + (portal && i.kind === 'fixture' ? ' go' : '') + '">' + esc(t) + '</span>' : '') +
+      (portal && i.kind !== 'fixture' && window.Shops ? '<span class="ht go">' + esc(Shops.tag(i)) + '</span>' : '') +
       (i.shelf ? '<span class="unitbadge">' + (i.spots ? onHost(all, i.id).length : kids.length) + ' on these shelves · tap to look</span>' : '') + '</div>';
   }
   function chestHtml(pos, k) {

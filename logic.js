@@ -14,15 +14,37 @@ var Sale = (function () {
     ['LR', 'Living room', ['LR']], ['KD', 'Kitchen & dining', ['K', 'D']], ['M', 'Primary bedroom', ['M']], ['GS', 'Guest suite', ['GS']],
     ['B2', 'Bedroom 2', ['B2']], ['O', 'Office', ['O']], ['G', 'Garage', ['G']], ['S', 'Shop', ['S']]
   ];
+  // Dec 20: shops inside a room. A sub-floor is its own sales floor that belongs to a parent room: its pieces keep the
+  // parent's room code (so they count and list in that room) but are placed on the sub-floor ('F:PS').
+  // [key, name, parent floor]. Reached from a sign hanging in the parent room (see Sale.portalOf).
+  var SUBS = [['PS', 'Pewter Shop', 'LR']];
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
-  var SLICES = { LR: [44, 54.5], KD: [43.5, 54], M: [43.5, 54], GS: [43.5, 54], B2: [43.5, 54], O: [43.5, 54], G: [44, 66], S: [44, 66] };
+  var SLICES = { PS: [47, 55], LR: [44, 54.5], KD: [43.5, 54], M: [43.5, 54], GS: [43.5, 54], B2: [43.5, 54], O: [43.5, 54], G: [44, 66], S: [44, 66] };
   var MAXW = 12;
   function slice(key) { return SLICES[key] || [44, 54]; }
   function roomTotal(key, n) { var s = slice(key); return 100 + (Math.max(1, n || 1) - 1) * (s[1] - s[0]); }
   function floorOf(room) { for (var i = 0; i < FLOORS.length; i++) if (FLOORS[i][2].indexOf(room) >= 0) return FLOORS[i][0]; return ''; }
-  function floorInfo(key) { for (var i = 0; i < FLOORS.length; i++) if (FLOORS[i][0] === key) return FLOORS[i]; return null; }
+  function floorInfo(key) {
+    for (var i = 0; i < FLOORS.length; i++) if (FLOORS[i][0] === key) return FLOORS[i];
+    for (var j = 0; j < SUBS.length; j++) if (SUBS[j][0] === key) { var p = floorInfo(SUBS[j][2]); return [SUBS[j][0], SUBS[j][1], p ? p[2] : [], SUBS[j][2]]; }
+    return null;
+  }
+  // Which sales floor an item actually stands on: its host floor, or the floor of the unit it sits on; else its room's.
+  function spotFloor(it, find) {
+    var h = String((it && it.host) || ''), n = 0;
+    while (h && h.indexOf('F:') !== 0 && find && n++ < 4) { var u = find(h); h = u ? String(u.host || '') : ''; }
+    if (h.indexOf('F:') === 0 && floorInfo(h.slice(2))) return h.slice(2);
+    return floorOf(it && it.room);
+  }
+  function parentOf(key) { var f = floorInfo(key); return f && f[3] ? f[3] : key; }
+  // Can an item of this room stand on this floor? Its own room's floor or any shop inside it.
+  function fits(room, key) { var f = floorOf(room); return !!f && (f === key || parentOf(key) === f); }
+  function subsOf(key) { return SUBS.filter(function (s) { return s[2] === key; }).map(function (s) { return s[0]; }); }
+  // Dec 20: a sign item that opens a shop: its boxLink reads "room:PS". Works for a display-only sign (fixture) and,
+  // later, for a sign that's for sale itself.
+  function portalOf(it) { var m = /^room:([A-Z0-9]+)$/.exec(String((it && it.boxLink) || '')); return m && floorInfo(m[1]) && floorInfo(m[1])[3] ? m[1] : ''; }
   function roomName(code) { for (var i = 0; i < ROOMS.length; i++) if (ROOMS[i][0] === code) return ROOMS[i][1]; return code; }
   function roomCode(name) { for (var i = 0; i < ROOMS.length; i++) if (ROOMS[i][1] === name || ROOMS[i][0] === name) return ROOMS[i][0]; return null; }
 
@@ -78,7 +100,7 @@ var Sale = (function () {
   function setQty(db, a, now) {
     var it = item(db, a.id); if (!it) err('Item not found.');
     var m = it.copyOf ? item(db, it.copyOf) : it; if (m.kind !== 'item') err('Only single items can have more than one.');
-    var want = Math.min(50, count(a.qty)), fam = family(db, m);
+    var want = Math.min(200, count(a.qty)), fam = family(db, m); // Dec 20: up to 200 (about 100 coin medallions)
     while (fam.length < want) {
       var c = {}; Object.keys(m).forEach(function (k) { c[k] = COPY_SKIP[k] ? '' : m[k]; });
       c.id = nextId(db, m.room); c.copyOf = m.id; c.status = m.status === 'Hidden' ? 'Hidden' : 'Available'; c.created = now || m.created;
@@ -359,7 +381,7 @@ var Sale = (function () {
       .sort(function (a, b) { return num(b.soldAt) - num(a.soldAt); }).slice(0, 8).map(function (i) { return i.name; });
     var forSale = items.filter(function (i) { return i.kind !== 'fixture'; });
     var total = forSale.length, sold = forSale.filter(function (i) { return i.status === 'Sold'; }).length;
-    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, collections: cols, justSold: justSold, rooms: ROOMS,
+    return { now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, collections: cols, justSold: justSold, rooms: ROOMS,
       progress: total ? Math.round(sold * 100 / total) : 0, left: total - sold };
   }
 
@@ -421,7 +443,7 @@ var Sale = (function () {
     if (a.labels !== undefined) it.labels = JSON.stringify(labelsOf(a.labels));
     if (a.price !== undefined) it.price = num(a.price) > 0 ? money(a.price) : '';
     if (a.room !== undefined) { var code = roomCode(a.room); if (!code) err('Unknown room.');
-      if (code !== it.room && String(it.host).indexOf('F:') === 0 && floorOf(code) !== it.host.slice(2)) clearPlace(it);
+      if (code !== it.room && String(it.host).indexOf('F:') === 0 && !fits(code, it.host.slice(2))) clearPlace(it);
       it.room = code; }
     if (a.photos !== undefined) it.photos = strs(a.photos).join(',');
     if (a.hidden === true && it.status !== 'Sold') it.status = 'Hidden';
@@ -524,7 +546,7 @@ var Sale = (function () {
     var it = item(db, a.itemId); if (!it) err('Item not found.');
     if (host === it.id) err('An item cannot go on itself.');
     if (host.indexOf('F:') !== 0 && isOn(it.shelf)) err('A shelving unit goes on the floor, not on another unit.');
-    if (host.indexOf('F:') === 0 && floorOf(it.room) !== host.slice(2)) err('That item belongs to another room. Change its room first.');
+    if (host.indexOf('F:') === 0 && !fits(it.room, host.slice(2))) err('That item belongs to another room. Change its room first.');
     Object.keys(pos).forEach(function (k) { it[k] = pos[k]; });
     return { ok: true };
   }
@@ -674,7 +696,7 @@ var Sale = (function () {
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
     });
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
-    return { now: now, items: items, floors: FLOORS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.filter(function (c) { return !c.merged; }).map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
+    return { now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.filter(function (c) { return !c.merged; }).map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
   // Admin lists show your own name for a person first (Who's who), then the name they typed.
   function contactOut(c) {
@@ -724,7 +746,7 @@ var Sale = (function () {
     addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty,
     reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack, whoEdit: whoEdit, whoMerge: whoMerge };
 
-  return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, floorOf: floorOf, floorInfo: floorInfo, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
+  return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, SUBS: SUBS, floorOf: floorOf, floorInfo: floorInfo, parentOf: parentOf, fits: fits, subsOf: subsOf, portalOf: portalOf, spotFloor: spotFloor, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };
 })();
 if (typeof module !== 'undefined') module.exports = Sale;

@@ -21,8 +21,8 @@ var Build = (function () {
   }
   // Dec 19: a new display can hold items picked one by one ("__pick") or start empty ("__empty").
   var PICK = '__pick', EMPTY = '__empty';
-  function floorKey() { return o.floor || (o.display && Sale.floorOf((itemOf(o.display) || {}).room)) || ''; }
-  function roomItems() { var fl = floorKey(); return A.items.filter(function (i) { return i.kind === 'item' && !i.shelf && !i.copyOf && i.status !== 'Hidden' && i.status !== 'Sold' && (!fl || Sale.floorOf(i.room) === fl); }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); }); }
+  function floorKey() { return o.floor || (o.display && Sale.spotFloor(itemOf(o.display) || {}, itemOf)) || ''; }
+  function roomItems() { var fl = floorKey(); return A.items.filter(function (i) { return i.kind === 'item' && !i.shelf && !i.copyOf && i.status !== 'Hidden' && i.status !== 'Sold' && (!fl || Sale.fits(i.room, fl)); }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); }); }
   function itemsFor() {
     if (coll === EMPTY) return [];
     if (coll === PICK) return picks.map(itemOf).filter(Boolean);
@@ -41,8 +41,8 @@ var Build = (function () {
     draw(); dlg.showModal();
   }
   function collections() {
-    var fl = o.floor || (o.display && Sale.floorOf((itemOf(o.display) || {}).room)), seen = {};
-    A.items.forEach(function (i) { if (i.collection && i.kind === 'item' && (own || !fl || Sale.floorOf(i.room) === fl)) seen[i.collection] = (seen[i.collection] || 0) + 1; });
+    var fl = o.floor || (o.display && Sale.spotFloor(itemOf(o.display) || {}, itemOf)), seen = {};
+    A.items.forEach(function (i) { if (i.collection && i.kind === 'item' && (own || !fl || Sale.fits(i.room, fl))) seen[i.collection] = (seen[i.collection] || 0) + 1; });
     return Object.keys(seen).sort();
   }
   function draw() {

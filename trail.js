@@ -10,12 +10,15 @@ var Trail = (function () {
     var L = level(), fl = window.room || '';
     if (fl === 'S' || (!fl && L === 'shop')) s.push({ k: 'shop', t: 'The shop', sm: 'Shop' });
     else if (fl || L === 'house' || L === 'room') s.push({ k: 'house', t: 'The house', sm: 'House' });
+    var par = fl && window.Shops && Shops.isShop(fl) ? Shops.parent(fl) : ''; // Dec 20: House › Living room › Pewter Shop
+    if (par) { var pn = floorName(par); s.push({ k: 'floor:' + par, t: pn, sm: pn }); }
     if (fl) { var n = window.floorName ? floorName(fl) : fl; if (fl !== 'S') s.push({ k: 'floor', t: n, sm: n }); else s[s.length - 1] = { k: 'floor', t: 'The shop', sm: 'Shop' }; }
     return s;
   }
   function closeFloor(then) { if (window.room) { window.room = ''; render(); window.scrollTo({ top: 0 }); } if (then) setTimeout(then, 60); }
   function jump(k) {
     if (k === 'out') { if (window.room) { window.room = ''; render(); } Entrance.goOut(); }
+    else if (k.indexOf('floor:') === 0) { goRoom(k.slice(6)); }
     else if (k === 'property' || k === 'house' || k === 'shop') { var was = !!window.room; closeFloor(function () { Dollhouse.go(k); }); if (!was) Dollhouse.go(k); }
     update();
   }

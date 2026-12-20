@@ -10,7 +10,7 @@ var Arr = (function () {
 
   function F() { return Sale.floorInfo(floor) || Sale.FLOORS[0]; }
   function host() { return unit || 'F:' + floor; }
-  function inFloor(i) { return Sale.floorOf(i.room) === floor; }
+  function inFloor(i) { return Sale.fits(i.room, floor); } // Dec 20: a shop inside a room (Pewter Shop) takes that room's pieces
   // The chest sits in the room of the first box buyers can see that is kept in the chest (same rule as the sales site).
   // Dec 19: the chest can go in any room; until it's placed it waits in every room's tray.
   function chestHere() { return A.items.some(function (i) { return i.kind === 'box' && i.status !== 'Hidden' && !i.draft && !i.noChest; }); }
@@ -31,6 +31,8 @@ var Arr = (function () {
     if (!unit && chestHere() && !(A.chestPos && A.chestPos.host)) L.unshift(chestItem());
     return L;
   }
+  // Dec 20: room buttons, with each shop right after its room (Living room, Pewter Shop, Kitchen…).
+  function floorsList() { var out = []; Sale.FLOORS.forEach(function (f) { out.push(f); Sale.subsOf(f[0]).forEach(function (k) { var s = Sale.floorInfo(k); out.push([s[0], '↳ ' + s[1]]); }); }); return out; }
   function nOf() { return Math.max(1, (A.floorN || {})[floor] || 1); }
   function K() { return unit ? 1 : Floor.kOf(floor, nOf()); }
   function art() { if (unit) { var u = itemOf(unit); return { src: u ? (u.spots ? u.photos[0] : Floor.pic(u)) : '', unit: true }; } return Floor.emptyArt(floor); }
@@ -49,7 +51,7 @@ var Arr = (function () {
   function handles() { return '<span class="h-rot" data-h="rot" title="Drag to rotate"></span><span class="h-size" data-h="size" title="Drag to resize"></span>'; }
   function decHtml(p) { return Decor.html(p, true, K()).replace('class="ap dec', 'class="ap dec' + (sel === 'dc:' + p.id ? ' sel' : '')).replace(/<\/div>$/, (sel === 'dc:' + p.id ? handles() : '') + '</div>'); }
   function view() {
-    var FL = Sale.FLOORS, a = art(), u = unit ? itemOf(unit) : null, pl = placedHere(), tr = tray();
+    var FL = floorsList(), a = art(), u = unit ? itemOf(unit) : null, pl = placedHere(), tr = tray();
     var counts = {}; A.items.forEach(function (i) { if (i.host && i.host.indexOf('F:') === 0) counts[i.host.slice(2)] = (counts[i.host.slice(2)] || 0) + 1; });
     var h = '<h2>Room floors</h2><p class="small" style="margin-top:-6px">Arrange each room\'s sales floor. Drag a piece to move it, pull the corner to resize, use the round handle to rotate. The plants, platforms, stools, rugs and shelves are pieces too. Changes save as you go, and the public room shows exactly this.</p>' +
       '<div class="filters">' + FL.map(function (f) { return '<button data-afloor="' + f[0] + '" class="' + (floor === f[0] ? 'on' : '') + '">' + esc(f[1]) + (counts[f[0]] ? ' (' + counts[f[0]] + ')' : '') + '</button>'; }).join('') + '</div>';
@@ -477,8 +479,8 @@ var Arr = (function () {
       }).then(function () { setStatus('Saved ✓'); draw(); }).catch(function (e) { setStatus(''); alertBox(e.message); });
     }, { title: dec ? decName(i) : '#' + i.id + ' ' + i.name, cut: isCut });
   }
-  function openFor(id) { var i = itemOf(id); if (!i) return; floor = Sale.floorOf(i.room) || floor; unit = i.host && i.host.indexOf('F:') !== 0 ? i.host : ''; sel = i.host ? id : ''; }
+  function openFor(id) { var i = itemOf(id); if (!i) return; floor = Sale.spotFloor(i, itemOf) || floor; unit = i.host && i.host.indexOf('F:') !== 0 ? i.host : ''; sel = i.host ? id : ''; }
   function setFloor(k) { if (Sale.floorInfo(k)) { floor = k; unit = ''; sel = ''; } }
-  function openUnit(id) { var i = itemOf(id); if (!i) return; floor = Sale.floorOf(i.room) || floor; unit = id; sel = ''; }
+  function openUnit(id) { var i = itemOf(id); if (!i) return; floor = Sale.spotFloor(i, itemOf) || floor; unit = id; sel = ''; }
   return { view: view, wire: wire, draw: draw, click: click, openFor: openFor, setFloor: setFloor, openUnit: openUnit, floor: function () { return floor; } };
 })();
