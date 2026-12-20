@@ -57,16 +57,17 @@ var Fb = (function () {
   }
   // Categories box: shown in this order on the buyers' page.
   function catBox(on) {
-    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(buyers see them in this order)</span></div>';
+    var cs = cats(), h = '<div class="card fbcats"><div class="fbsub" style="margin-top:0">Categories <span class="small" style="font:600 14px Inter,system-ui,sans-serif">(used by the Facebook page and the House List View; buyers see them in this order)</span></div>';
     h += cs.map(function (c, k) {
-      var n = on.filter(function (r) { return r.cat === c.id; }).length;
+      var n = on.filter(function (r) { return r.cat === c.id; }).length, hn = window.HouseAdmin ? HouseAdmin.count(c.id) : null;
+      var what = n + ' Facebook ad' + (n === 1 ? '' : 's') + (hn != null ? ', ' + hn + ' house item' + (hn === 1 ? '' : 's') : '');
       if (catEdit === c.id) return '<div class="fbcat"><input id="fbCatName" value="' + esc(c.name) + '" maxlength="60"><button class="btn navy" data-fbcatsave="' + esc(c.id) + '">Save</button><button class="btn line" data-fbcatcancel="1">Cancel</button></div>';
       if (catDel === c.id) {
         var others = cs.filter(function (x) { return x.id !== c.id; });
-        return '<div class="fbcat del"><b>Delete “' + esc(c.name) + '”?</b>' + (n ? ' Its ' + n + ' ad' + (n === 1 ? '' : 's') + ' move to <select id="fbCatTo">' + others.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' : ' It has no ads.') +
+        return '<div class="fbcat del"><b>Delete “' + esc(c.name) + '”?</b>' + (n || hn ? ' Its ' + what + ' move to <select id="fbCatTo">' + others.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' : ' It has no ads.') +
           '<button class="btn red" data-fbcatdelok="' + esc(c.id) + '">🗑️ Delete it</button><button class="btn line" data-fbcatcancel="1">Cancel</button></div>';
       }
-      return '<div class="fbcat"><span class="nm">' + esc(c.name) + ' <small>(' + n + ' ad' + (n === 1 ? '' : 's') + ')</small></span>' +
+      return '<div class="fbcat"><span class="nm">' + esc(c.name) + ' <small>(' + what + ')</small></span>' +
         '<button class="btn line sm" data-fbcatmove="up" data-cid="' + esc(c.id) + '"' + (k ? '' : ' disabled') + ' title="Move this category up">↑ Up</button>' +
         '<button class="btn line sm" data-fbcatmove="down" data-cid="' + esc(c.id) + '"' + (k < cs.length - 1 ? '' : ' disabled') + ' title="Move this category down">↓ Down</button>' +
         '<button class="btn line sm" data-fbcatren="' + esc(c.id) + '" title="Rename this category">✏️ Rename</button>' +
@@ -191,5 +192,6 @@ var Fb = (function () {
   fromHash();
   function known() { return list().map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
   function runImport(data) { return call('fbImport', data).then(function (out) { return reload().then(function () { return out; }); }); }
-  return { view: view, wire: wire, known: known, runImport: runImport, url: function () { return meta().url; } };
+  // Shared with the House list tab (houseadmin.js): the Categories box and its buttons.
+  return { catBox: function () { css(); return catBox(list().filter(function (r) { return r.live === 'y' && r.status === 'Added'; })); }, catClick: catClick, view: view, wire: wire, known: known, runImport: runImport, url: function () { return meta().url; } };
 })();

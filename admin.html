@@ -189,6 +189,7 @@ textarea{min-height:70px}
     <button data-tab="people">Buyers</button>
     <button data-tab="totals">Totals</button>
     <button data-tab="fb">📘 Facebook</button>
+    <button data-tab="house">🏠 House list</button>
   </nav></div></header>
 <div id="editBanner" class="editbn" hidden></div>
 <div class="wrap" id="main"></div>
@@ -212,7 +213,9 @@ textarea{min-height:70px}
 <script src="gemedit.js?v=6"></script>
 <script src="sign.js?v=1"></script>
 <script src="adminbar.js?v=3"></script>
-<script src="fbadmin.js?v=6"></script>
+<script src="fbadmin.js?v=7"></script>
+<script src="housegroups.js?v=2"></script>
+<script src="houseadmin.js?v=1"></script>
 <script>
 var editRoom = '', PW = AdminBar.pw(), A = null, tab = /[?&]floor=/.test(location.search) ? 'floors' : 'alerts', ifilt = 'active', editing = null, newPhotos = [], newKind = 'item', newList = null, lastRoom = '', editPhotos = null;
 var VIEW_NAMES = ['Front', 'Back', 'Bottom', 'Label', 'Doors open', 'Lights on', 'Lights off', 'Inside', 'Detail'];
@@ -260,13 +263,14 @@ function render() {
   document.querySelectorAll('#nav button').forEach(function (b) { b.className = b.dataset.tab === tab ? 'on' : ''; });
   AdminBar.adminTabChanged(tab);
   drawEditBanner();
-  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, people: people, totals: totals, floors: Arr.view, fb: Fb.view }[tab]();
+  var h = { alerts: alerts, items: items, add: addForm, lot: Lot.view, offers: offers, people: people, totals: totals, floors: Arr.view, fb: Fb.view, house: HouseAdmin.view }[tab]();
   $('main').innerHTML = h;
   if (tab === 'add') wireAdd();
   if (tab === 'floors') Arr.wire();
   if (tab === 'lot') Lot.wire();
   if (tab === 'items') wireItems();
   if (tab === 'fb') Fb.wire();
+  if (tab === 'house') HouseAdmin.wire();
 }
 
 // Edit mode (Dec 18): opened from "✏️ Edit this room" on the sales site. Changes save as you go; Done goes back to that room.
