@@ -51,7 +51,8 @@ var DeclineMsg = (function () {
         var b = e.target.closest('[data-dm]'); if (!b) return;
         var msg = box.querySelector('#dmText').value, c = cur.contact || {}, k = b.dataset.dm;
         if (k === 'sms') { copy(msg); location.href = 'sms:' + (String(c.phone).length === 10 ? '+1' : '') + c.phone + '?body=' + encodeURIComponent(msg); note('Opening your texting app… (the message is also copied, in case it doesn\'t fill in).'); }
-        else if (k === 'mail') { location.href = 'mailto:' + c.email + '?subject=' + encodeURIComponent('Your offer at our moving sale') + '&body=' + encodeURIComponent(msg); note('Opening your email…'); }
+        // Dec 20: opens Gmail's compose page in a new tab (mailto: stalled with no mail app set up on Windows).
+        else if (k === 'mail') { copy(msg); var w = window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.email) + '&su=' + encodeURIComponent('Your offer at our moving sale') + '&body=' + encodeURIComponent(msg), '_blank', 'noopener'); note(w === null && false ? '' : 'Gmail opened in a new tab with the message filled in; just press Send there. (The message is also copied.)'); }
         else if (k === 'copy') copy(msg).then(function (ok) { note(ok ? '✓ Copied. Paste it into a text, email or Facebook message.' : 'Could not copy. Select the message and press Ctrl+C.'); });
         else if (k === 'next') next();
       });
