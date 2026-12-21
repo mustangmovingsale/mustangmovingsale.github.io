@@ -5,10 +5,10 @@ var Floor = (function () {
   // Backdrop pictures (Gemini, same style as the approved living room). ar = width / height.
   var ART = {
     LR: { src: 'img/floor-LR.jpg', ar: 1466 / 592 },
-    KD: { src: 'img/floor-KD.jpg?v=2', ar: 1493 / 640 },
-    M: { src: 'img/floor-M.jpg?v=2', ar: 1493 / 640 },
-    GS: { src: 'img/floor-GS.jpg?v=2', ar: 1493 / 640 },
-    B2: { src: 'img/floor-B2.jpg?v=2', ar: 1493 / 640 },
+    KD: { src: 'img/floor-KD.jpg?v=3', ar: 1493 / 640 },
+    M: { src: 'img/floor-M.jpg?v=3', ar: 1493 / 640 },
+    GS: { src: 'img/floor-GS.jpg?v=3', ar: 1493 / 640 },
+    B2: { src: 'img/floor-B2.jpg?v=3', ar: 1493 / 640 },
     O: { src: 'img/floor-O.jpg?v=2', ar: 1493 / 640 },
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
