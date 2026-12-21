@@ -54,7 +54,7 @@ var Decor = (function () {
   // Where items sit on a piece: the shared set's value, so a fix to a piece reaches rooms already arranged (Dec 19).
   function surf(p) { var i = info(p.src); return i && i.surf ? i.surf : (p.surf || 10); }
   // Dec 19: decor pictures get a version tag so browsers fetch cleaned-up pictures right away. Bump REV when pictures change.
-  var REV = 2;
+  var REV = 3;
   function url(src) { return src && src.indexOf('decor/') === 0 && src.indexOf('?') < 0 ? src + '?r=' + REV : src; }
   function newId() { return 'd' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 4); }
   function html(p, admin, k, items) {
@@ -114,7 +114,7 @@ var Decor = (function () {
     if (parked(p)) return '';
     var inf = lblInfo(p, items), go = inf.kind === 'shop' && inf.item ? inf.item.id : '';
     return '<div class="' + (admin ? 'ap dec lbl' : 'sf-lbl' + (go ? ' go' : '')) + '"' +
-      (admin ? ' data-ap="dc:' + p.id + '" title="Sign: drag to move, corner to size"' : (go ? ' role="button" tabindex="0" data-lbl="' + esc(go) + '" aria-label="' + esc(words(p, items).replace(/\n/g, ' ')) + '"' : ' aria-hidden="true"')) +
+      (admin ? ' data-ap="dc:' + p.id + '" title="Sign: drag to move, corner to size"' : (go ? ' role="button" tabindex="0" title="Click to enter" data-lbl="' + esc(go) + '" aria-label="' + esc(words(p, items).replace(/\n/g, ' ')) + '"' : ' aria-hidden="true"')) +
       ' style="' + Floor.posStyle(p, 0, k) + '">' + lblSvg(words(p, items), inf.kind) + '</div>';
   }
   return { set: set, info: info, surf: surf, url: url, REV: REV, defaults: defaults, list: list, newId: newId, html: html, data: D,

@@ -17,11 +17,11 @@ var Sale = (function () {
   // Dec 20: shops inside a room. A sub-floor is its own sales floor that belongs to a parent room: its pieces keep the
   // parent's room code (so they count and list in that room) but are placed on the sub-floor ('F:PS').
   // [key, name, parent floor]. Reached from a sign hanging in the parent room (see Sale.portalOf).
-  var SUBS = [['PS', 'Pewter Shop', 'LR']];
+  var SUBS = [['PS', 'Pewter Shop', 'LR'], ['SG', 'Stained Glass Room', 'M']];
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
-  var SLICES = { PS: [47, 55], LR: [44, 54.5], KD: [43.5, 54], M: [43.5, 54], GS: [43.5, 54], B2: [43.5, 54], O: [43.5, 54], G: [44, 66], S: [44, 66] };
+  var SLICES = { PS: [47, 55], SG: [47.6, 56.2], LR: [44, 54.5], KD: [47.6, 56], M: [50.6, 58.6], GS: [50.4, 59.6], B2: [43.8, 51.8], O: [50.8, 61.8], G: [44, 66], S: [44, 66] };
   var MAXW = 12;
   function slice(key) { return SLICES[key] || [44, 54]; }
   function roomTotal(key, n) { var s = slice(key); return 100 + (Math.max(1, n || 1) - 1) * (s[1] - s[0]); }

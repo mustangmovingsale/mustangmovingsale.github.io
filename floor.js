@@ -5,14 +5,15 @@ var Floor = (function () {
   // Backdrop pictures (Gemini, same style as the approved living room). ar = width / height.
   var ART = {
     LR: { src: 'img/floor-LR.jpg', ar: 1466 / 592 },
-    KD: { src: 'img/floor-KD.jpg', ar: 1493 / 640 },
-    M: { src: 'img/floor-M.jpg', ar: 1493 / 640 },
-    GS: { src: 'img/floor-GS.jpg', ar: 1493 / 640 },
-    B2: { src: 'img/floor-B2.jpg', ar: 1493 / 640 },
-    O: { src: 'img/floor-O.jpg', ar: 1493 / 640 },
+    KD: { src: 'img/floor-KD.jpg?v=2', ar: 1493 / 640 },
+    M: { src: 'img/floor-M.jpg?v=2', ar: 1493 / 640 },
+    GS: { src: 'img/floor-GS.jpg?v=2', ar: 1493 / 640 },
+    B2: { src: 'img/floor-B2.jpg?v=2', ar: 1493 / 640 },
+    O: { src: 'img/floor-O.jpg?v=2', ar: 1493 / 640 },
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
     PS: { src: 'img/floor-PS.jpg', ar: 1493 / 640 } // Dec 20: the Pewter Shop inside the living room (Gemini, colonial shop)
+    , SG: { src: 'img/empty/floor-SG.jpg', ar: 1493 / 640 } // Dec 21: the Stained Glass Room inside the primary bedroom (Gemini, stone chapel gallery)
   };
   var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
   var CHEST = 'img/chest-level.png'; // Dec 19: leveled version of chest-closed.png so it sits flat on crates and platforms
@@ -80,6 +81,7 @@ var Floor = (function () {
       imgTag(pic(i), i.flip, i.name) + dspSvg(i) +
       kids.map(function (k) { return pieceHtml(k, all, true); }).join('') + (kids.length ? signs(kids) : '') +
       (t ? '<span class="ht' + (i.status === 'Sold' ? ' sold' : '') + (portal && i.kind === 'fixture' ? ' go' : '') + '">' + esc(t) + '</span>' : '') +
+      (portal ? '<span class="enter" aria-hidden="true">Click to enter</span>' : '') + // Dec 21: hovering any entrance says so
       (i.shelf ? '<span class="unitbadge">' + (i.spots ? onHost(all, i.id).length : kids.length) + ' on these shelves · tap to look</span>' : '') + '</div>';
   }
   function chestHtml(pos, k) {

@@ -574,7 +574,7 @@ var Arr = (function () {
   function flatSoon(f) { clearTimeout(flatT); flatMsg = 'Updating the phone picture…'; var m = $('arrFlat'); if (m) m.textContent = flatMsg; flatT = setTimeout(function () { flatten(f); }, 2500); }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   // Dec 19: bump FLAT_REV when shared decor pictures are cleaned up, so each room's phone/flat picture is made again.
-  var FLAT_REV = 3, staleDone = false;
+  var FLAT_REV = 4, staleDone = false;
   function flatSig(f) { var n = Math.max(1, (A.floorN || {})[f] || 1); return n + ':' + Decor.list(f, A.decor && Array.isArray(A.decor[f]) ? A.decor : null).filter(Decor.shown).length + ':r' + FLAT_REV; }
   function refreshStale() {
     if (staleDone || !A.flat) return; staleDone = true;

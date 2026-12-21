@@ -111,9 +111,13 @@ body.sfz-open{overflow:hidden}
 .sf-it.portal>.ht.go{display:block;right:auto;left:50%;top:auto;bottom:-10px;rotate:0deg;translate:-50% 100%;background:#3B2412;border-color:#1F120A;color:#FFE7B0;font:700 clamp(14px,1.3vw,19px)/1.15 'Libre Caslon Text',Georgia,serif;padding:4px 12px;animation:goPulse 2.4s ease-in-out infinite}
 .sf-it.portal>.ht.go::before{display:none}
 .sf-it.portal:hover>img,.sf-it.portal:focus-visible>img{filter:drop-shadow(0 0 10px rgba(255,214,140,.95)) drop-shadow(0 4px 8px rgba(40,20,5,.45))}
+/* Dec 21: every entrance (a picture or sign that opens a room inside a room) says "Click to enter" on hover */
+.sf-it.portal>.enter{position:absolute;left:50%;top:50%;translate:-50% -50%;background:#1F3A5F;color:#fff;border:2px solid #FFE7B0;font:700 clamp(15px,1.3vw,20px)/1.2 Inter,sans-serif;padding:7px 15px;border-radius:999px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:4;box-shadow:0 3px 10px rgba(20,25,40,.45)}
+.sf-it.portal:hover>.enter,.sf-it.portal:focus-visible>.enter{opacity:1}
 @keyframes goPulse{0%,100%{box-shadow:0 3px 6px rgba(40,20,5,.3)}50%{box-shadow:0 0 0 4px rgba(255,214,140,.55),0 3px 8px rgba(40,20,5,.35)}}
 body.in-shop #sfTitle{font-family:'Libre Caslon Text',Georgia,serif;color:#3B2412;letter-spacing:.5px}
-body.in-shop #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5530;font-style:italic}
+#floorPage[data-floor="SG"] #sfTitle{color:#1F4E8C}
+#floorPage[data-floor="PS"] #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5530;font-style:italic}
 .sf-signsale{margin:6px 0;font-weight:600;color:#3B2412}
 /* Dec 20: Pewter Shop pieces are painted into the room; their tap areas are invisible, so hovering shows a soft glow box */
 .sf-it>img[src*="cut/hit-"]{border-radius:8px}
