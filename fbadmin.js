@@ -115,6 +115,7 @@ var Fb = (function () {
   function check(mode, who, sameTab) {
     who = who || 'debbie';
     if (who === 'debbie') try { localStorage.setItem('fb_next', JSON.stringify({ mode: mode, at: Date.now() })); } catch (e) {}
+    if (!sameTab) { var st = steps(who); chainSet({ who: who, state: 'waiting', i: 1, n: st.length }); setTimeout(function () { if (typeof render === 'function') render(); }, 50); }
     var k = list().filter(function (r) { return (r.who || 'debbie') === who; }).map(function (r) { return [String(r.id).replace(/^(fb|vt)/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
     var j = JSON.stringify({ m: who === 'vinted' ? 'full' : mode, s: who, k: k }), u = (who === 'richard' ? meta().url2 : who === 'vinted' ? meta().url3 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
     if (sameTab) { location.href = u; return; }
@@ -131,7 +132,7 @@ var Fb = (function () {
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
     var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your Facebook page' : m.last.who === 'vinted' ? 'Debbie\'s Vinted closet' : 'Debbie\'s Facebook page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on the page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
-    var h = '<div class="fbx"><h2>🛍️ More Items list: Facebook Marketplace + Vinted</h2><div class="card">' +
+    var h = '<div class="fbx"><h2>🛍️ More Items list: Facebook Marketplace + Vinted</h2>' + chainBanner() + '<div class="card">' +
       sellerRow('debbie', 'Debbie\'s Marketplace seller page', m.url) + sellerRow('richard', 'Your Marketplace seller page', m.url2) + sellerRow('vinted', 'Debbie\'s Vinted closet', m.url3) +
       '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Checks Debbie&#39;s Facebook page, then yours, then her Vinted closet: click the Sale-site import bookmark on each. On Facebook it reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook + Vinted (quick)</button>' +
       '<button class="btn navy" data-fbcheck="full" title="Checks Debbie&#39;s Facebook page, then yours, then her Vinted closet: click the Sale-site import bookmark on each. Reads the whole list, so ads that sold or were removed are caught too">🔎 Full check (also finds sold ads)</button>' +
@@ -222,25 +223,70 @@ var Fb = (function () {
      Fb.runImport({ seen: [...], details: {...}, complete: true }) → saves and returns the counts */
   /* Hand-off from the Facebook tab: the check opens admin.html?tab=fb#fbimport=<JSON> in the same tab
      (photo links can't leave Facebook any other way). Once signed in, it saves and shows the result. */
+  // Dec 21: the chain Debbie's FB → your FB → Debbie's Vinted, with a big progress card on every hand-off
+  // (it used to sit on "Opening the admin page…" for ~12 s, which looked finished) and a faster move to the next
+  // step (no full reload in between). The admin tab that started it shows a banner while it runs (fb_chain).
+  var STEP_NAME = { debbie: 'Debbie\'s Facebook page', richard: 'YOUR Facebook page', vinted: 'Debbie\'s Vinted closet' };
+  function steps(start) {
+    var m = meta(), all = start === 'vinted' ? ['vinted'] : ['debbie'].concat(m.url2 ? ['richard'] : [], m.url3 ? ['vinted'] : []);
+    return all;
+  }
+  function chainSet(o) { try { if (o) localStorage.setItem('fb_chain', JSON.stringify(Object.assign({ at: Date.now() }, o))); else localStorage.removeItem('fb_chain'); } catch (e) {} }
+  function chainGet() { try { var c = JSON.parse(localStorage.getItem('fb_chain') || 'null'); return c && Date.now() - c.at < 10 * 60000 ? c : null; } catch (e) { return null; } }
+  function card(html, color) {
+    var el = document.getElementById('fbStepCard');
+    if (!el) { el = document.createElement('div'); el.id = 'fbStepCard'; document.body.appendChild(el); }
+    el.style.cssText = 'position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:99999;width:min(560px,92vw);background:' + (color || '#1B3A6B') + ';color:#fff;border:4px solid #E3A946;border-radius:16px;padding:20px 24px;font:700 19px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)';
+    el.innerHTML = html;
+  }
   function fromHash() {
     var m = location.hash.match(/^#fbimport=(.+)$/); if (!m) return;
     var data; try { data = JSON.parse(decodeURIComponent(m[1])); } catch (e) { window.fbImportResult = { error: 'Bad import data.' }; return; }
     try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
+    var who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
+    var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
+    var inChain = nx && Date.now() - nx.at < 30 * 60000;
+    function plan() { var st = steps(inChain ? 'debbie' : who); if (st.indexOf(who) < 0) st = [who]; return st; }
+    var st0 = ['debbie', 'richard', 'vinted'], guessN = inChain ? 3 : 1, guessI = inChain ? st0.indexOf(who) + 1 : 1;
+    card('📥 Step ' + guessI + ' of ' + guessN + ': saving ' + STEP_NAME[who] + '…<div style="font-size:15px;font-weight:600;margin-top:6px">Please wait, don\'t click anything yet. This takes a few seconds.</div>');
+    chainSet({ who: who, state: 'saving', i: guessI, n: guessN });
     var tries = 0, t = setInterval(function () {
-      if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; } return; }
-      clearInterval(t); window.fbImportResult = { running: true }; tab = 'fb'; render();
-      runImport(data).then(function (out) {
-        out.who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
-        // The chain: Debbie's Facebook → your Facebook → Debbie's Vinted (each step needs a bookmark click).
-        var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
-        var go = nx && Date.now() - nx.at < 30 * 60000 ? (out.who === 'debbie' && meta().url2 ? 'richard' : out.who !== 'vinted' && meta().url3 ? 'vinted' : '') : '';
-        if (!go || go === 'vinted') try { localStorage.removeItem('fb_next'); } catch (e) {}
-        if (go) { out.next = go; setTimeout(function () { check(nx.mode, go, true); }, 2500); }
-        window.fbImportResult = out; tab = 'fb'; render();
-      })
-        .catch(function (er) { window.fbImportResult = { error: er.message }; alertMsg(er.message); });
-    }, 500);
+      if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; card('⚠️ Not saved: this Chrome isn\'t signed in to the admin page.', '#7A2219'); chainSet(null); } return; }
+      clearInterval(t); window.fbImportResult = { running: true, who: who }; tab = 'fb'; render();
+      var st = plan(), i = st.indexOf(who), go = inChain && i >= 0 && i < st.length - 1 ? st[i + 1] : '';
+      card('📥 Step ' + (i + 1) + ' of ' + st.length + ': saving ' + STEP_NAME[who] + '…<div style="font-size:15px;font-weight:600;margin-top:6px">Please wait, don\'t click anything yet.</div>');
+      call('fbImport', data).then(function (out) {
+        out.who = who;
+        if (go) {
+          out.next = go; window.fbImportResult = out;
+          chainSet({ who: go, state: 'waiting', i: i + 2, n: st.length });
+          card('✅ Step ' + (i + 1) + ' of ' + st.length + ' saved: ' + STEP_NAME[who] + ' (' + out.added + ' new' + (out.changed ? ', ' + out.changed + ' changed' : '') + ').' +
+            '<div style="margin-top:10px;color:#FFD98A">➡️ Step ' + (i + 2) + ' of ' + st.length + ': opening ' + STEP_NAME[go] + ' now.</div>' +
+            '<div style="font-size:15px;font-weight:600;margin-top:6px">When ' + (go === 'vinted' ? 'her closet' : 'the listings') + ' show, click the 📥 Sale-site import bookmark again.</div>');
+          setTimeout(function () { check(nx.mode, go, true); }, 1500);
+        } else {
+          try { localStorage.removeItem('fb_next'); } catch (e) {}
+          chainSet({ who: who, state: 'done', i: st.length, n: st.length });
+          window.fbImportResult = out;
+          card('🎉 All done' + (st.length > 1 ? ': ' + st.map(function (w) { return STEP_NAME[w].replace('YOUR', 'your'); }).join(', ') + ' are checked.' : ': ' + STEP_NAME[who] + ' is checked.') +
+            '<div style="font-size:15px;font-weight:600;margin-top:6px">' + out.added + ' new' + (out.changed ? ', ' + out.changed + ' changed' : '') + ' in this last step. New ads are below for you to Add or Archive.</div>' +
+            '<button style="margin-top:12px;font:800 16px system-ui;padding:8px 18px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer" onclick="this.parentNode.remove()">OK</button>', '#1E6B45');
+          reload().then(function () { tab = 'fb'; render(); });
+        }
+      }).catch(function (er) {
+        window.fbImportResult = { error: er.message }; chainSet(null);
+        card('⚠️ ' + STEP_NAME[who] + ' wasn\'t saved: ' + esc(er.message) + '<div style="font-size:15px;font-weight:600;margin-top:6px">Nothing was changed. Close this tab and tap Check again.</div><button style="margin-top:12px;font:800 16px system-ui;padding:8px 18px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer" onclick="this.parentNode.remove()">OK</button>', '#7A2219');
+      });
+    }, 300);
   }
+  // The admin tab that started the check: a banner while the other tab works through the steps.
+  function chainBanner() {
+    var c = chainGet(); if (!c || /#fbimport=/.test(location.hash) || document.getElementById('fbStepCard')) return '';
+    if (c.state === 'done') return '<div class="fbres ok" style="font-size:17px">🎉 The last check finished: all ' + c.n + ' step' + (c.n === 1 ? '' : 's') + ' are saved. Reload this page to see the newest ads.</div>';
+    return '<div class="fbres run" style="font-size:17px;border:3px solid #E3A946">📥 A check is running in the other tab: <b>step ' + c.i + ' of ' + c.n + ', ' + esc(STEP_NAME[c.who] || '') + '</b>' +
+      (c.state === 'saving' ? ' is being saved…' : '. Go to that tab and click the 📥 bookmark when the listings show.') + ' Don\'t tap Check again here unless you want to start over.</div>';
+  }
+  window.addEventListener('storage', function (e) { if (e.key === 'fb_chain' && typeof tab !== 'undefined' && tab === 'fb' && A && !document.getElementById('fbStepCard')) render(); });
   fromHash();
   function known() { return list().filter(function (r) { return r.who !== 'vinted'; }).map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
   function runImport(data) { return call('fbImport', data).then(function (out) { return reload().then(function () { return out; }); }); }
