@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.21-1557">
+<meta name="site-version" content="2026.12.21-1601">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -343,7 +343,7 @@ function render() {
     el.innerHTML = sc;
     if (keepX >= 0) document.getElementById('sfPan').scrollLeft = keepX;
     if (lastFloor === room) el.querySelector('.sf-scene').style.animation = 'none';
-    document.getElementById('sfNote').innerHTML = (total ? 'Everything on the floor is for sale: tap any piece. The full list is below.' : '') + (sub ? Shops.signLine(room) : '');
+    document.getElementById('sfNote').innerHTML = (total ? 'Pieces that light up when you point at them can be opened. Painted beds, furniture and plants are just decoration. Everything for sale here is listed below.' : '') + (sub ? Shops.signLine(room) : '');
     document.getElementById('sfListTitle').textContent = 'Everything in the ' + nm.toLowerCase() + ' (' + list.length + ')';
     document.getElementById('sfFilters').innerHTML = total ? fh : '';
     document.getElementById('sfCards').innerHTML = cardsHtml;
