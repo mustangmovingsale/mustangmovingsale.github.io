@@ -200,7 +200,31 @@ function fbBookmark() {
       await until(function () { return /\/marketplace\/profile\//.test(location.pathname) && ![].slice.call(document.querySelectorAll('[role=dialog]')).some(function (d) { return /\nDetails\n/.test(d.innerText); }); }, 6000);
     }
 
-    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.s || '', refresh: !!P.r };
+    // Dec 21: her seller page lists only ACTIVE ads, so a Pending ad drops off it just like a sold one. Each ad that's
+    // missing is looked up on its own page, which says live, pending or sold. (P.c = ads to look up again on any check,
+    // P.x = already known sold or removed.) First an ad that IS listed is looked up: if that one can't be read,
+    // Facebook changed its pages, and every missing ad is left as it is instead of being guessed at.
+    async function look(id) {
+      try {
+        var rs = await fetch('/marketplace/item/' + id + '/', { credentials: 'include', headers: { Accept: 'text/html' } }), t = await rs.text();
+        if (!rs.ok) return 'Unknown';
+        var m = /"is_live":(\w+),"is_pending":(\w+),"is_sold":(\w+)/.exec(t), at = t.indexOf('"id":"' + id + '"');
+        if (!m) return at < 0 && t.indexOf('"marketplace_product_details_page":{') < 0 ? 'Removed' : 'Unknown';
+        if (t.slice(Math.max(0, m.index - 8000), m.index).indexOf('"id":"' + id + '"') < 0) return 'Unknown'; // some other ad's status
+        return m[3] === 'true' ? 'Sold' : m[2] === 'true' ? 'Pending' : m[1] === 'true' ? 'Live' : 'Removed';
+      } catch (e) { return 'Unknown'; }
+    }
+    var on = {}, skip = {}, missing = {}, todo = String(P.c || '').split(',').filter(Boolean);
+    list.forEach(function (c) { on[c.id] = 1; }); String(P.x || '').split(',').forEach(function (x) { skip[x] = 1; });
+    if (full && ended) todo = todo.concat(Object.keys(known));
+    todo = todo.filter(function (x, i) { return !on[x] && !skip[x] && todo.indexOf(x) === i; });
+    if (todo.length) {
+      say('Looking up ' + todo.length + ' ad' + (todo.length === 1 ? '' : 's') + ' not on the active list (pending, sold or removed?)…');
+      var sure = await look(list[0].id) === 'Live';
+      for (var q = 0; q < todo.length; q++) missing[todo[q]] = sure ? await look(todo[q]) : 'Unknown';
+    }
+
+    var data = { seen: seen, details: details, complete: full && ended, mode: full ? 'full' : 'quick', seller: P.s || '', refresh: !!P.r, missing: missing };
     say('Done: ' + seen.length + ' ads checked, ' + Object.keys(details).length + ' read' + (failed ? ', ' + failed + ' couldn\'t be opened' : '') + '.<br>Taking you to the admin page to save…');
     try { window.name = ''; } catch (e) {}
     setTimeout(function () { location.href = ADMIN + '#fbimport=' + encodeURIComponent(JSON.stringify(data)); }, 700);

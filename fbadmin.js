@@ -51,6 +51,8 @@ var Fb = (function () {
   function catSelect(attr, id, cur) {
     return '<select class="fbsel" ' + attr + '="' + esc(id) + '" title="Category on the buyers\' page">' + cats().map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
   }
+  // Dec 21: a sold or removed ad whose item buyers can still claim on the sale site.
+  function stillUp(r) { var i = r.status === 'Added' && r.item && ((A && A.items) || []).filter(function (x) { return x.id === r.item; })[0]; return !!i && i.status !== 'Sold' && i.status !== 'Hidden'; }
   function card(r) {
     var vt = r.who === 'vinted', gone = r.live !== 'y', b = '<a class="fbopen" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on ' + (vt ? 'Vinted' : 'Facebook') + ' ↗</a>';
     if (gone) { /* only the link */ }
@@ -61,7 +63,9 @@ var Fb = (function () {
       '<div class="t">' + esc(r.title || '(no title)') + '</div>' + (r.price !== '' && r.price != null ? '<div class="p">' + esc(fbPrice(r.price)) + '</div>' : '') +
       (r.desc ? '<div class="d">' + esc(r.desc) + '</div>' : '') +
       (r.twin ? '<div class="m"><span class="fbtag gone">Hidden from buyers: same item as the Facebook ad “' + esc(r.twin) + '”</span></div>' : '') +
-      '<div class="m"><span class="fbwho">' + whoName(r.who) + '</span> · ' + (gone ? '<span class="fbtag gone">' + (vt ? 'Sold or removed on Vinted ' : 'No longer active on Facebook ') + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
+      '<div class="m"><span class="fbwho">' + whoName(r.who) + '</span> · ' + (gone ? '<span class="fbtag gone">' + (vt ? 'Sold or removed on Vinted ' : r.fbs === 'Sold' ? 'Sold on Facebook, noticed ' : r.fbs === 'Removed' ? 'Removed from Facebook, noticed ' : 'Not on her active list since ') + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
+      (!gone && !vt && r.fbs === 'Pending' ? '<div class="m"><span class="fbtag">⏳ Pending on Facebook' + (r.status === 'Added' ? ' (buyers can still make offers here)' : '') + '</span></div>' : '') +
+      (gone && !vt && stillUp(r) ? '<div class="m"><b>Still for sale on your site as ' + esc(r.item) + '.</b> If it sold, mark it Sold in Items.</div>' : '') +
       '<div class="bt">' + b + '</div></div></div>';
   }
   // Categories box: shown in this order on the buyers' page.
@@ -98,13 +102,15 @@ var Fb = (function () {
 
   // The bookmark is fbBookmark()'s own source (fbbook.js), so it always matches the site's current code.
   function bookmark() { return typeof fbBookmark === 'function' ? 'javascript:' + encodeURIComponent('(' + fbBookmark.toString() + ')()') : '#'; }
+  // Dec 21: ads off the active list whose own page couldn't be read (or the check ran from an older bookmark).
+  function unsure(r) { return r && r.unsure ? '<div class="fbres err">' + r.unsure + ' ad' + (r.unsure === 1 ? ' isn\'t' : 's aren\'t') + ' on the active list, and the check couldn\'t tell if ' + (r.unsure === 1 ? 'it\'s' : 'they\'re') + ' pending or sold, so nothing was changed for ' + (r.unsure === 1 ? 'it' : 'them') + '. If you haven\'t replaced your 📥 bookmark since Dec 21, 2026, drag the 📥 button to the bookmarks bar again and run a full check.</div>' : ''; }
   function result() {
     var r = window.fbImportResult; if (!r) return '';
     var whose = r.who === 'richard' ? 'your Facebook' : r.who === 'vinted' ? 'Debbie\'s Vinted' : 'Debbie\'s Facebook';
     if (r.running) return '<div class="fbres run">⏳ Saving the check of ' + whose + ' page in the background (photos are being copied). You can keep working.</div>';
     if (r.next) return '<div class="fbres run">✅ Check of ' + whose + ' page saved (' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + '). Opening ' + (r.next === 'vinted' ? 'Debbie\'s Vinted closet' : 'your Facebook page') + ' next: when the listings show, click the 📥 bookmark again.</div>';
     if (r.error) return '<div class="fbres err">The Facebook check wasn\'t saved: ' + esc(r.error) + '</div>';
-    return '<div class="fbres ok">✅ Check of ' + whose + ' page saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.gone ? ', ' + r.gone + ' no longer active' : '') + (r.back ? ', ' + r.back + ' back on her page' : '') + '.</div>';
+    return '<div class="fbres ok">✅ Check of ' + whose + ' page saved: ' + r.listed + ' ads checked, ' + r.added + ' new' + (r.changed ? ', ' + r.changed + ' changed' : '') + (r.pending ? ', ' + r.pending + ' pending' : '') + (r.gone ? ', ' + r.gone + ' sold or removed' : '') + (r.back ? ', ' + r.back + ' back with the current ads' : '') + '.</div>' + unsure(r);
   }
   // Check Facebook: opens her seller page with what the site already has (status, price, title), for the bookmark.
   // Short form: "listing.price.status.titleCode" per ad (same code as fbbook.js), so the address stays small.
@@ -117,7 +123,9 @@ var Fb = (function () {
     if (who === 'debbie') try { localStorage.setItem('fb_next', JSON.stringify({ mode: mode, at: Date.now() })); } catch (e) {}
     if (!sameTab) { var st = steps(who); chainSet({ who: who, state: 'waiting', i: 1, n: st.length }); setTimeout(function () { if (typeof render === 'function') render(); }, 50); }
     var k = list().filter(function (r) { return (r.who || 'debbie') === who; }).map(function (r) { return [String(r.id).replace(/^(fb|vt)/, ''), pn(r.price), String(r.fbs || '').replace(/[.,]/g, ''), code(r.title)].join('.'); }).join(',');
-    var j = JSON.stringify({ m: who === 'vinted' ? 'full' : mode, s: who, k: k }), u = (who === 'richard' ? meta().url2 : who === 'vinted' ? meta().url3 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
+    // Dec 21: c = ads to look up again even on a quick check (pending, or dropped off without a known reason); x = known sold or removed.
+    var mine = who === 'vinted' ? [] : list().filter(function (r) { return (r.who || 'debbie') === who; }), idOf = function (r) { return String(r.id).replace(/^fb/, ''); }, over = function (r) { return r.live !== 'y' && (r.fbs === 'Sold' || r.fbs === 'Removed'); };
+    var j = JSON.stringify({ m: who === 'vinted' ? 'full' : mode, s: who, k: k, c: mine.filter(function (r) { return r.live !== 'y' ? !over(r) : r.fbs === 'Pending'; }).map(idOf).join(','), x: mine.filter(over).map(idOf).join(',') }), u = (who === 'richard' ? meta().url2 : who === 'vinted' ? meta().url3 : meta().url).replace(/#.*$/, '') + '#mmsale=' + encodeURIComponent(j);
     if (sameTab) { location.href = u; return; }
     var w = window.open(u, 'mmsale:' + j); if (!w) location.href = u;
   }
@@ -131,7 +139,7 @@ var Fb = (function () {
     var m = meta(), rs = list(), live = rs.filter(function (r) { return r.live === 'y'; });
     var nw = live.filter(function (r) { return r.status === 'New'; }), on = live.filter(function (r) { return r.status === 'Added'; }),
       ar = live.filter(function (r) { return r.status === 'Archived'; }), gone = rs.filter(function (r) { return r.live !== 'y'; });
-    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your Facebook page' : m.last.who === 'vinted' ? 'Debbie\'s Vinted closet' : 'Debbie\'s Facebook page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on the page, ') + m.last.added + ' new' + (m.last.gone ? ', ' + m.last.gone + ' no longer active' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
+    var last = m.lastRun ? 'Last check: <b>' + when(m.lastRun) + '</b>' + (m.last && m.last.who ? ' (' + (m.last.who === 'richard' ? 'your Facebook page' : m.last.who === 'vinted' ? 'Debbie\'s Vinted closet' : 'Debbie\'s Facebook page') + ')' : '') + (m.last ? ' — ' + m.last.listed + (m.last.mode === 'quick' ? ' newest ads checked, ' : ' ads on the page, ') + m.last.added + ' new' + (m.last.pending ? ', ' + m.last.pending + ' pending' : '') + (m.last.gone ? ', ' + m.last.gone + ' sold or removed' : '') + (m.last.mode === 'quick' ? ' (quick check)' : m.last.complete === false ? ' (page only partly loaded, nothing marked sold)' : '') : '') : 'No check has run yet.';
     var h = '<div class="fbx"><h2>🛍️ More Items list: Facebook Marketplace + Vinted</h2>' + chainBanner() + '<div class="card">' +
       sellerRow('debbie', 'Debbie\'s Marketplace seller page', m.url) + sellerRow('richard', 'Your Marketplace seller page', m.url2) + sellerRow('vinted', 'Debbie\'s Vinted closet', m.url3) +
       '<div class="fbrun"><button class="btn gold" data-fbcheck="quick" title="Checks Debbie&#39;s Facebook page, then yours, then her Vinted closet: click the Sale-site import bookmark on each. On Facebook it reads only the newest ads, down to the first one the site already has unchanged">⚡ Check Facebook + Vinted (quick)</button>' +
@@ -142,13 +150,13 @@ var Fb = (function () {
       '<div class="fbbook"><a class="fbbm" href="' + esc(bookmark()) + '" title="Drag me to your bookmarks bar" onclick="event.preventDefault();return false">📥 Sale-site import</a>' +
       '<div class="fbnote"><b>One time:</b> drag the 📥 button to Chrome\'s bookmarks bar (on each computer you use). ' +
       '<b>Each check:</b> tap Check above. When Debbie\'s Facebook listings show, click the 📥 bookmark. It saves here, then your Facebook page opens: click the 📥 bookmark again. Then her Vinted closet opens: click it once more. Use your own Chrome (signed in to your Facebook). ' +
-      '<b>New Dec 20:</b> the bookmark learned Vinted, so drag the 📥 button to the bookmarks bar again once (replace the old one).</div></div></div>' +
+      '<b>New Dec 21:</b> the bookmark now tells pending ads from sold ones, so drag the 📥 button to the bookmarks bar again once (replace the old one).</div></div></div>' +
       catBox(on) +
       '<div class="fbsub">New from Facebook and Vinted (' + nw.length + ')</div>' + grid(nw, 'Nothing new. New ads from Facebook and Vinted show up here for you to Add or Archive.') +
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
       (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "More Items list" page.')) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
-      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook or Vinted (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that drop off the active listings land here. Facebook ones stay on the sale site until you mark the item Sold; Vinted ones that sold or were removed leave the site.') + '</details></div>';
+      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook or Vinted (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that sold or were removed land here (pending ones stay with the current ads). Facebook ones stay on the sale site until you mark the item Sold; Vinted ones that sold or were removed leave the site.') + '</details></div>';
     return h;
   }
 

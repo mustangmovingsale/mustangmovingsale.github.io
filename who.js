@@ -9,7 +9,7 @@
    Visits load in the background when the admin page signs in, and again on open if older than 5 minutes.
    Uses globals from admin.html (A, call, reload, render, esc, when, fmtPhone, itemOf). */
 var Who = (function () {
-  var S = { view: 'who', days: 7, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: { known: 1, out: 1 }, merge: '' };
+  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: { known: 1, out: 1 }, merge: '' };
   var TZ = 'America/Chicago';
   var NAMES = {
     front: 'Front of the house', map: 'House map', phoneHome: 'Phone home page', houseList: 'House view Items list', moreList: 'More Items list', guide: 'Guide',

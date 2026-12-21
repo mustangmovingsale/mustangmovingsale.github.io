@@ -50,6 +50,9 @@ Marketplace ads into the sale site's admin page, where Richard taps Add or Archi
    "(async()=>{await new Promise(r=>setTimeout(r,3000)); const S=JSON.parse(window.name); const main=document.querySelector('[role=main]')||document.body; [...main.querySelectorAll('[role=button]')].filter(b=>/^See more$/i.test(b.innerText.trim())).forEach(b=>b.click()); await new Promise(r=>setTimeout(r,700)); const t=main.innerText, id=location.pathname.match(/item\\/(\\d+)/)[1]; let a=t.indexOf('\\nDetails\\n'), seg=a>=0?t.slice(a+9):''; const e=seg.indexOf('Location is approximate'); seg=e>=0?seg.slice(0,e):seg; let L=seg.split('\\n'); L.pop(); while(L.length>2 && L[0].length<25 && L[1].length<40 && !/[.!]/.test(L[0])) L.splice(0,2); const desc=L.join('\\n').replace(/\\n?See less$/i,'').trim(); const imgs=[...main.querySelectorAll('img')].filter(i=>/scontent|fbcdn/.test(i.src)).sort((x,y)=>y.naturalWidth*y.naturalHeight-x.naturalWidth*x.naturalHeight); const h=main.innerText.split('\\n').map(s=>s.trim()).filter(Boolean); S.d[id]={title:h[0],desc,photo:imgs[0]?imgs[0].src:''}; window.name=JSON.stringify(S); return id.slice(-4)+':'+desc.length+':'+(imgs[0]?1:0)+' total '+Object.keys(S.d).length;})()"
    ```
    Each call returns `last4:descriptionLength:hasPhoto total N`. If nothing is new, skip to step 4.
+3b. **Ads that are missing.** Her page lists only active ads, so a Pending ad drops off it too. Never call a missing
+   ad sold: open it and read its status. Pass `missing: { NUMBER: 'Pending' | 'Live' | 'Sold' | 'Removed' }` in the
+   hand-off (`look()` in fbbook.js shows how). An ad left out of `missing` is left as it is.
 4. **Hand off.** Still on Facebook, run:
    ```js
    const S=JSON.parse(window.name); window.name='';
