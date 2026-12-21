@@ -208,10 +208,10 @@ function fbBookmark() {
       try {
         var rs = await fetch('/marketplace/item/' + id + '/', { credentials: 'include', headers: { Accept: 'text/html' } }), t = await rs.text();
         if (!rs.ok) return 'Unknown';
-        var m = /"is_live":(\w+),"is_pending":(\w+),"is_sold":(\w+)/.exec(t), at = t.indexOf('"id":"' + id + '"');
-        if (!m) return at < 0 && t.indexOf('"marketplace_product_details_page":{') < 0 ? 'Removed' : 'Unknown';
-        if (t.slice(Math.max(0, m.index - 8000), m.index).indexOf('"id":"' + id + '"') < 0) return 'Unknown'; // some other ad's status
-        return m[3] === 'true' ? 'Sold' : m[2] === 'true' ? 'Pending' : m[1] === 'true' ? 'Live' : 'Removed';
+        // The page also holds the status of ~20 other ads, in any order: use only the one right next to this ad's number.
+        var key = '"id":"' + id + '"', re = /"is_live":(\w+),"is_pending":(\w+),"is_sold":(\w+)/g, m;
+        while ((m = re.exec(t))) if (t.slice(m.index, m.index + 1500).indexOf(key) >= 0) return m[3] === 'true' ? 'Sold' : m[2] === 'true' ? 'Pending' : m[1] === 'true' ? 'Live' : 'Removed';
+        return t.indexOf(key) < 0 && t.indexOf('"marketplace_product_details_page":{') < 0 ? 'Removed' : 'Unknown';
       } catch (e) { return 'Unknown'; }
     }
     var on = {}, skip = {}, missing = {}, todo = String(P.c || '').split(',').filter(Boolean);
