@@ -256,6 +256,7 @@ var Fb = (function () {
     var data; try { data = JSON.parse(decodeURIComponent(m[1])); } catch (e) { window.fbImportResult = { error: 'Bad import data.' }; return; }
     try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
     var who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
+    window.__fbChainTab = true;
     var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
     var inChain = !!(nx && Date.now() - nx.at < 30 * 60000);
     var prev = chainGet(), log = inChain && prev && prev.log ? prev.log.filter(function (x) { return x.who !== who; }) : [];
@@ -283,8 +284,13 @@ var Fb = (function () {
         } else {
           try { localStorage.removeItem('fb_next'); } catch (e) {}
           chainSet({ who: who, state: 'done', i: st.length, n: st.length, log: log });
-          stepCard(head + stepList(st, log, '', '') + '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. New ads are on this page for you to Add or Archive.</div>' +
-            '<button style="' + BTN + '" onclick="this.parentNode.remove()">OK</button>', '#1E6B45');
+          // Dec 21: the check's own tab closes on OK; the admin tab that started it refreshes and shows this summary.
+          var fin = stepCard(head + stepList(st, log, '', '') + '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. Your other admin tab is updated: new ads are there for you to Add or Archive.</div>' +
+            '<button id="fbDoneOk" style="' + BTN + '">OK, close this tab</button>', '#1E6B45');
+          fin.querySelector('#fbDoneOk').onclick = function () {
+            try { window.close(); } catch (e) {}
+            setTimeout(function () { var c = document.getElementById('fbStepCard'); if (c) c.remove(); }, 400); // if Chrome won't close it, just clear the box
+          };
           reload().then(function () { tab = 'fb'; render(); });
         }
         tab = 'fb'; render();
@@ -297,11 +303,23 @@ var Fb = (function () {
   // The admin tab that started the check: a banner while the other tab works through the steps.
   function chainBanner() {
     var c = chainGet(); if (!c || /#fbimport=/.test(location.hash) || document.getElementById('fbStepCard')) return '';
-    if (c.state === 'done') return '<div class="fbres ok" style="font-size:17px">🎉 The last check finished: all ' + c.n + ' step' + (c.n === 1 ? '' : 's') + ' are saved. Reload this page to see the newest ads.</div>';
+    if (c.state === 'done') return '<div class="fbres ok" style="font-size:17px">🎉 The last check finished: all ' + c.n + ' step' + (c.n === 1 ? ' is' : 's are') + ' saved.</div>';
     return '<div class="fbres run" style="font-size:17px;border:3px solid #E3A946">📥 A check is running in the other tab: <b>step ' + c.i + ' of ' + c.n + ', ' + esc(STEP_NAME[c.who] || '') + '</b>' +
       (c.state === 'saving' ? ' is being saved…' : c.state === 'ready' ? ' is next. Click OK in that tab to open it.' : '. Go to that tab and click the 📥 bookmark when the listings show.') + ' Don\'t tap Check again here unless you want to start over.</div>';
   }
-  window.addEventListener('storage', function (e) { if (e.key === 'fb_chain' && typeof tab !== 'undefined' && tab === 'fb' && A && !document.getElementById('fbStepCard')) render(); });
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'fb_chain' || window.__fbChainTab || !A) return;
+    var c = chainGet();
+    if (c && c.state === 'done' && c.log) {
+      // The starting tab: fetch the new ads and show the same summary box (it stays until OK).
+      reload().then(function () {
+        tab = 'fb'; render();
+        var st = c.n === 1 ? [c.who] : ['debbie', 'richard', 'vinted'].filter(function (w) { return c.log.some(function (x) { return x.who === w; }); });
+        stepCard('<div style="font:800 20px system-ui;color:#FFD98A;margin-bottom:8px">📥 Facebook + Vinted check</div>' + stepList(st, c.log, '', '') +
+          '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. New ads are on this page for you to Add or Archive.</div><button style="' + BTN + '" onclick="this.parentNode.remove()">OK</button>', '#1E6B45');
+      });
+    } else if (typeof tab !== 'undefined' && tab === 'fb' && !document.getElementById('fbStepCard')) render();
+  });
   fromHash();
   function known() { return list().filter(function (r) { return r.who !== 'vinted'; }).map(function (r) { return String(r.id).replace(/^fb/, ''); }); }
   function runImport(data) { return call('fbImport', data).then(function (out) { return reload().then(function () { return out; }); }); }
