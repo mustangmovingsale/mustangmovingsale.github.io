@@ -233,11 +233,23 @@ var Fb = (function () {
   }
   function chainSet(o) { try { if (o) localStorage.setItem('fb_chain', JSON.stringify(Object.assign({ at: Date.now() }, o))); else localStorage.removeItem('fb_chain'); } catch (e) {} }
   function chainGet() { try { var c = JSON.parse(localStorage.getItem('fb_chain') || 'null'); return c && Date.now() - c.at < 10 * 60000 ? c : null; } catch (e) { return null; } }
-  function card(html, color) {
+  function stepCard(html, color) {
     var el = document.getElementById('fbStepCard');
     if (!el) { el = document.createElement('div'); el.id = 'fbStepCard'; document.body.appendChild(el); }
-    el.style.cssText = 'position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:99999;width:min(560px,92vw);background:' + (color || '#1B3A6B') + ';color:#fff;border:4px solid #E3A946;border-radius:16px;padding:20px 24px;font:700 19px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)';
+    el.style.cssText = 'position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:99999;width:min(600px,92vw);max-height:80vh;overflow:auto;background:' + (color || '#1B3A6B') + ';color:#fff;border:4px solid #E3A946;border-radius:16px;padding:20px 24px;font:700 18px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)';
     el.innerHTML = html;
+    return el;
+  }
+  var BTN = 'margin-top:14px;font:800 17px system-ui;padding:10px 22px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer';
+  // Dec 21: one box for the whole check. It lists every step (done ✅ / now ⏳ / still to do ▫️) with what each
+  // found, stays up, and only moves on to the next step when Richard clicks OK.
+  function stepList(st, log, cur, curState) {
+    return st.map(function (w, k) {
+      var done = log.filter(function (x) { return x.who === w; })[0];
+      var ic = done ? '✅' : w === cur ? (curState === 'error' ? '⚠️' : '⏳') : '▫️';
+      var info = done ? ' — ' + done.added + ' new' + (done.changed ? ', ' + done.changed + ' changed' : '') + (done.listed != null ? ' (' + done.listed + (w === 'vinted' ? ' items' : ' ads') + ' checked)' : '') : w === cur && curState === 'saving' ? ' — saving…' : '';
+      return '<div style="margin:4px 0;font-size:17px">' + ic + ' Step ' + (k + 1) + ': ' + STEP_NAME[w] + '<span style="font-weight:600">' + info + '</span></div>';
+    }).join('');
   }
   function fromHash() {
     var m = location.hash.match(/^#fbimport=(.+)$/); if (!m) return;
@@ -245,37 +257,40 @@ var Fb = (function () {
     try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
     var who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
     var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
-    var inChain = nx && Date.now() - nx.at < 30 * 60000;
-    function plan() { var st = steps(inChain ? 'debbie' : who); if (st.indexOf(who) < 0) st = [who]; return st; }
-    var st0 = ['debbie', 'richard', 'vinted'], guessN = inChain ? 3 : 1, guessI = inChain ? st0.indexOf(who) + 1 : 1;
-    card('📥 Step ' + guessI + ' of ' + guessN + ': saving ' + STEP_NAME[who] + '…<div style="font-size:15px;font-weight:600;margin-top:6px">Please wait, don\'t click anything yet. This takes a few seconds.</div>');
-    chainSet({ who: who, state: 'saving', i: guessI, n: guessN });
+    var inChain = !!(nx && Date.now() - nx.at < 30 * 60000);
+    var prev = chainGet(), log = inChain && prev && prev.log ? prev.log.filter(function (x) { return x.who !== who; }) : [];
+    var st = inChain ? ['debbie', 'richard', 'vinted'] : [who];
+    var head = '<div style="font:800 20px system-ui;color:#FFD98A;margin-bottom:8px">📥 Facebook + Vinted check</div>';
+    stepCard(head + stepList(st, log, who, 'saving') + '<div style="font-size:15px;font-weight:600;margin-top:10px">Please wait, don\'t click anything yet.</div>');
+    chainSet({ who: who, state: 'saving', i: st.indexOf(who) + 1, n: st.length, log: log });
     var tries = 0, t = setInterval(function () {
-      if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; card('⚠️ Not saved: this Chrome isn\'t signed in to the admin page.', '#7A2219'); chainSet(null); } return; }
-      clearInterval(t); window.fbImportResult = { running: true, who: who }; tab = 'fb'; render();
-      var st = plan(), i = st.indexOf(who), go = inChain && i >= 0 && i < st.length - 1 ? st[i + 1] : '';
-      card('📥 Step ' + (i + 1) + ' of ' + st.length + ': saving ' + STEP_NAME[who] + '…<div style="font-size:15px;font-weight:600;margin-top:6px">Please wait, don\'t click anything yet.</div>');
+      if (!A) { if (++tries > 120) { clearInterval(t); window.fbImportResult = { error: 'Not signed in on this Chrome.' }; stepCard(head + '⚠️ Not saved: this Chrome isn\'t signed in to the admin page.<br><button style="' + BTN + '" onclick="this.parentNode.remove()">OK</button>', '#7A2219'); chainSet(null); } return; }
+      clearInterval(t);
+      if (inChain) { var real = steps('debbie'); if (real.indexOf(who) >= 0) st = real; }
+      var i = st.indexOf(who), go = inChain && i >= 0 && i < st.length - 1 ? st[i + 1] : '';
+      stepCard(head + stepList(st, log, who, 'saving') + '<div style="font-size:15px;font-weight:600;margin-top:10px">Please wait, don\'t click anything yet.</div>');
+      window.fbImportResult = { running: true, who: who }; tab = 'fb'; render();
       call('fbImport', data).then(function (out) {
-        out.who = who;
+        out.who = who; log.push({ who: who, added: out.added || 0, changed: out.changed || 0, listed: out.listed });
+        window.fbImportResult = out;
         if (go) {
-          out.next = go; window.fbImportResult = out;
-          chainSet({ who: go, state: 'waiting', i: i + 2, n: st.length });
-          card('✅ Step ' + (i + 1) + ' of ' + st.length + ' saved: ' + STEP_NAME[who] + ' (' + out.added + ' new' + (out.changed ? ', ' + out.changed + ' changed' : '') + ').' +
-            '<div style="margin-top:10px;color:#FFD98A">➡️ Step ' + (i + 2) + ' of ' + st.length + ': opening ' + STEP_NAME[go] + ' now.</div>' +
-            '<div style="font-size:15px;font-weight:600;margin-top:6px">When ' + (go === 'vinted' ? 'her closet' : 'the listings') + ' show, click the 📥 Sale-site import bookmark again.</div>');
-          setTimeout(function () { check(nx.mode, go, true); }, 1500);
+          chainSet({ who: go, state: 'ready', i: i + 2, n: st.length, log: log });
+          var el = stepCard(head + stepList(st, log, '', '') +
+            '<div style="margin-top:12px;color:#FFD98A">Next, step ' + (i + 2) + ': ' + STEP_NAME[go] + '.</div>' +
+            '<div style="font-size:15px;font-weight:600;margin-top:4px">Click OK to open it. When ' + (go === 'vinted' ? 'her closet' : 'the listings') + ' show, click the 📥 Sale-site import bookmark again.</div>' +
+            '<button id="fbGoNext" style="' + BTN + '">OK, go to step ' + (i + 2) + '</button>');
+          el.querySelector('#fbGoNext').onclick = function () { this.textContent = 'Opening…'; this.disabled = true; chainSet({ who: go, state: 'waiting', i: i + 2, n: st.length, log: log }); check(nx.mode, go, true); };
         } else {
           try { localStorage.removeItem('fb_next'); } catch (e) {}
-          chainSet({ who: who, state: 'done', i: st.length, n: st.length });
-          window.fbImportResult = out;
-          card('🎉 All done' + (st.length > 1 ? ': ' + st.map(function (w) { return STEP_NAME[w].replace('YOUR', 'your'); }).join(', ') + ' are checked.' : ': ' + STEP_NAME[who] + ' is checked.') +
-            '<div style="font-size:15px;font-weight:600;margin-top:6px">' + out.added + ' new' + (out.changed ? ', ' + out.changed + ' changed' : '') + ' in this last step. New ads are below for you to Add or Archive.</div>' +
-            '<button style="margin-top:12px;font:800 16px system-ui;padding:8px 18px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer" onclick="this.parentNode.remove()">OK</button>', '#1E6B45');
+          chainSet({ who: who, state: 'done', i: st.length, n: st.length, log: log });
+          stepCard(head + stepList(st, log, '', '') + '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. New ads are on this page for you to Add or Archive.</div>' +
+            '<button style="' + BTN + '" onclick="this.parentNode.remove()">OK</button>', '#1E6B45');
           reload().then(function () { tab = 'fb'; render(); });
         }
+        tab = 'fb'; render();
       }).catch(function (er) {
         window.fbImportResult = { error: er.message }; chainSet(null);
-        card('⚠️ ' + STEP_NAME[who] + ' wasn\'t saved: ' + esc(er.message) + '<div style="font-size:15px;font-weight:600;margin-top:6px">Nothing was changed. Close this tab and tap Check again.</div><button style="margin-top:12px;font:800 16px system-ui;padding:8px 18px;border-radius:999px;border:0;background:#E3A946;color:#1B3A6B;cursor:pointer" onclick="this.parentNode.remove()">OK</button>', '#7A2219');
+        stepCard(head + stepList(st, log, who, 'error') + '<div style="margin-top:10px">⚠️ ' + STEP_NAME[who] + ' wasn\'t saved: ' + esc(er.message) + '</div><div style="font-size:15px;font-weight:600;margin-top:6px">Nothing was changed for this step. Tap Check again to start over.</div><button style="' + BTN + '" onclick="this.parentNode.remove()">OK</button>', '#7A2219');
       });
     }, 300);
   }
@@ -284,7 +299,7 @@ var Fb = (function () {
     var c = chainGet(); if (!c || /#fbimport=/.test(location.hash) || document.getElementById('fbStepCard')) return '';
     if (c.state === 'done') return '<div class="fbres ok" style="font-size:17px">🎉 The last check finished: all ' + c.n + ' step' + (c.n === 1 ? '' : 's') + ' are saved. Reload this page to see the newest ads.</div>';
     return '<div class="fbres run" style="font-size:17px;border:3px solid #E3A946">📥 A check is running in the other tab: <b>step ' + c.i + ' of ' + c.n + ', ' + esc(STEP_NAME[c.who] || '') + '</b>' +
-      (c.state === 'saving' ? ' is being saved…' : '. Go to that tab and click the 📥 bookmark when the listings show.') + ' Don\'t tap Check again here unless you want to start over.</div>';
+      (c.state === 'saving' ? ' is being saved…' : c.state === 'ready' ? ' is next. Click OK in that tab to open it.' : '. Go to that tab and click the 📥 bookmark when the listings show.') + ' Don\'t tap Check again here unless you want to start over.</div>';
   }
   window.addEventListener('storage', function (e) { if (e.key === 'fb_chain' && typeof tab !== 'undefined' && tab === 'fb' && A && !document.getElementById('fbStepCard')) render(); });
   fromHash();
