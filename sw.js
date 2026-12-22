@@ -4,7 +4,7 @@
    - Code, styles and the site's own pictures: shown from the saved copy at once, and refreshed in the background.
    - Item photos on Google (lh3.googleusercontent.com): saved after the first view, then shown from the phone.
    - Calls to the Google script (item data, Grab It, offers) are never touched. */
-var VER = '2026.12.21-2233', SITE = 'ms-site-' + VER, PICS = 'ms-pics';
+var VER = '2026.12.21-2239', SITE = 'ms-site-' + VER, PICS = 'ms-pics';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== SITE && k !== PICS; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
