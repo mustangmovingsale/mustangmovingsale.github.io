@@ -125,6 +125,8 @@ var Rooms = (function () {
   }
   function views(i) {
     var v = i.photos.map(function (u, k) { return { u: u, l: i.labels[k] || (k ? 'Photo ' + (k + 1) : 'Front') }; });
+    // Dec 21: cutout collections open on the cutout, then the front-and-bottom photo (a piece with 1 photo keeps it as the 2nd view)
+    if (cardCut(i)) v = [{ u: i.cut, l: 'Front', cut: 1 }].concat(v.length > 1 ? v.slice(1) : v.map(function (x) { return { u: x.u, l: 'Photo' }; }));
     return v.length ? v : [{ u: '', l: 'Photo coming soon' }];
   }
   // Dec 19: on phones, Facebook items link to the ad on Facebook for the rest of their photos (only one is imported).
@@ -255,7 +257,7 @@ var Rooms = (function () {
     var list = b.photos.map(function (u, n) { return { u: u, l: b.labels[n] || 'Photo ' + (n + 1) }; }), k = typeof startId === 'number' ? startId : 0;
     pcs.forEach(function (i) {
       if (i.id === startId) k = list.length;
-      i.photos.forEach(function (u, n) { list.push({ u: u, l: i.name + (i.photos.length > 1 ? ' · ' + (i.labels[n] || 'Photo ' + (n + 1)) : ''), info: pieceInfo(i) }); });
+      var vw = views(i); vw.forEach(function (x) { list.push({ u: x.u, l: i.name + (vw.length > 1 ? ' · ' + x.l : ''), info: pieceInfo(i) }); });
     });
     Viewer.open(list, k, b.name);
   }
