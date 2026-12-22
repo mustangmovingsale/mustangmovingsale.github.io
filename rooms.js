@@ -86,10 +86,19 @@ var Rooms = (function () {
       '<div class="r2">' + pill(i.status) + '<button class="btn navy" data-item="' + i.id + '">See more</button></div></div>'; // Dec 21: compact text, more room for the picture
     document.body.appendChild(popEl);
     if (innerWidth <= 760) return;
-    var r = anchor.getBoundingClientRect(), pw = popEl.offsetWidth, ph = popEl.offsetHeight;
-    var left = r.right + 8, top = r.top + r.height / 2 - ph / 2;
-    if (left + pw > innerWidth - 8) left = r.left - pw - 8;
-    popEl.style.left = Math.max(8, left) + 'px'; popEl.style.top = Math.max(8, Math.min(top, innerHeight - ph - 8)) + 'px';
+    // Dec 21: the card takes the picture's own shape (tall or wide), so nothing is cropped and no blank bands show.
+    var el = popEl, im = el.querySelector('img'), r = anchor.getBoundingClientRect();
+    var place = function () {
+      if (popEl !== el) return;
+      if (im.naturalWidth) {
+        var ar = im.naturalWidth / im.naturalHeight, w = Math.max(240, Math.min(400, 320 * ar));
+        el.style.width = Math.round(w) + 'px'; im.style.height = Math.round(Math.min(320, w / ar)) + 'px';
+      }
+      var pw = el.offsetWidth, ph = el.offsetHeight, left = r.right + 8, top = r.top + r.height / 2 - ph / 2;
+      if (left + pw > innerWidth - 8) left = r.left - pw - 8;
+      el.style.left = Math.max(8, left) + 'px'; el.style.top = Math.max(8, Math.min(top, innerHeight - ph - 8)) + 'px';
+    };
+    place(); if (!im.naturalWidth) im.onload = place;
   }
   function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
 
