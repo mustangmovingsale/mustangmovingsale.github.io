@@ -72,7 +72,14 @@ var Decor = (function () {
   function isLabel(p) { return !!p && String(p.src || '').indexOf('label:') === 0; }
   function lblParts(p) { var s = String(p.src).slice(6), b = s.indexOf('|'); return { t: b < 0 ? s : s.slice(0, b), w: b < 0 ? '' : s.slice(b + 1) }; }
   function lblSrc(target, words) { return 'label:' + target + '|' + String(words || '').slice(0, 300); }
-  function shopTag(it) { var k = Sale.portalOf(it), f = k && Sale.floorInfo(k); return f ? 'Step inside the ' + f[1] + ' ›' : ''; }
+  // Dec 22: does the room behind an entrance have anything for sale yet?
+  function stocked(k) {
+    var L = (window.A && A.items) || (window.V && V.items) || [], by = {}; L.forEach(function (i) { by[i.id] = i; });
+    return L.some(function (i) { return i.kind !== 'fixture' && !i.draft && i.host && i.status !== 'Hidden' && Sale.spotFloor(i, function (id) { return by[id]; }) === k; });
+  }
+  // An entrance whose picture already carries its words (boxNote "words-in-picture") only gets a "Coming soon" sign, and
+  // that goes away by itself once the room behind it has something for sale.
+  function shopTag(it) { var k = Sale.portalOf(it), f = k && Sale.floorInfo(k); if (f && it.boxNote === 'words-in-picture') return stocked(k) ? '' : 'Coming soon'; return f ? 'Step inside the ' + f[1] + ' ›' : ''; }
   // What signs this floor should have now: { target: { kind, def (wording), px, py, item } }
   function wanted(key, items) {
     var host = 'F:' + key, out = {}, on = (items || []).filter(function (i) { return i.host === host && i.status !== 'Hidden'; }), g = {};
@@ -111,7 +118,7 @@ var Decor = (function () {
         return '<text x="' + (W / 2) + '" y="' + (7 + lh * (n + 0.8)) + '" text-anchor="middle" font-family="' + fam + '" font-weight="700" font-size="' + (sub ? fs * 0.8 : fs) + '" fill="' + (shop ? '#FFE7B0' : (sub ? '#1B3A6B' : '#9A5C08')) + '">' + svgEsc(l) + '</text>'; }).join('') + '</svg>';
   }
   function lblHtml(p, admin, k, items) {
-    if (parked(p)) return '';
+    if (parked(p) || !words(p, items)) return '';
     var inf = lblInfo(p, items), go = inf.kind === 'shop' && inf.item ? inf.item.id : '';
     return '<div class="' + (admin ? 'ap dec lbl' : 'sf-lbl' + (go ? ' go' : '')) + '"' +
       (admin ? ' data-ap="dc:' + p.id + '" title="Sign: drag to move, corner to size"' : (go ? ' role="button" tabindex="0" title="Click to enter" data-lbl="' + esc(go) + '" aria-label="' + esc(words(p, items).replace(/\n/g, ' ')) + '"' : ' aria-hidden="true"')) +
