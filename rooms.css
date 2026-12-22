@@ -29,14 +29,14 @@
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;padding:8px 14px 0}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink2);vertical-align:-2px;margin-right:5px}
 .pop{position:absolute;z-index:5;width:250px;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
-.pop img{width:100%;height:170px;object-fit:cover;display:block;background:#EAE0CF}
+.pop img{width:100%;height:170px;object-fit:contain;display:block;background:#EAE0CF}
 .pop .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
 .pop h4{margin:0;font:700 16px 'Libre Caslon Text',Georgia,serif;padding-right:26px}
 .pop .x2,.sheet .x2{position:absolute;top:6px;right:6px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:var(--ink);font:800 18px Inter,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .dlist{display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px 14px 14px}
 .dlist.on{display:grid}
 .mini{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;color:var(--ink)}
-.mini img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#EAE0CF}
+.mini img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block;background:#EAE0CF}
 .mini .t{padding:6px 8px;font-size:14px;font-weight:600;line-height:1.3}
 .mini .t small{display:block;font-weight:700}
 .pill{display:inline-block;font:700 12px Inter,sans-serif;padding:2px 8px;border-radius:10px;margin-left:4px;vertical-align:1px}
@@ -54,7 +54,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .nav.l{left:8px}.nav.r{right:8px}
 .thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .th{width:72px;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#fff;padding:0;font:600 11px Inter,sans-serif;color:var(--ink)}
-.th.on{border-color:var(--gold)}.th img{width:100%;height:58px;object-fit:cover;display:block}
+.th.on{border-color:var(--gold)}.th img{width:100%;height:58px;object-fit:contain;display:block;background:#EAE0CF}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .quick button{background:#FBF6EC;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:700;color:var(--ink);min-height:38px}
 .info{min-width:0;padding:20px;display:flex;flex-direction:column;gap:10px}
@@ -84,7 +84,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .roomtile.chest span{color:#F3D9A4}
 .boxes{display:grid;gap:10px}
 .boxrow{display:flex;gap:12px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:left;color:var(--ink);width:100%}
-.boxrow img,.boxrow .ph2{width:64px;height:64px;border-radius:8px;object-fit:cover;flex:none;background:#EAE0CF;display:flex;align-items:center;justify-content:center;font-size:28px}
+.boxrow img,.boxrow .ph2{width:64px;height:64px;border-radius:8px;object-fit:contain;flex:none;background:#EAE0CF;display:flex;align-items:center;justify-content:center;font-size:28px}
 .boxrow b{display:block;font-size:17px}
 .open-anim{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 55%,rgba(255,215,120,.35),rgba(20,12,6,.88) 60%)}
 .open-anim.on{display:flex}
@@ -112,7 +112,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .recent{margin-top:16px}
 .results{display:flex;flex-direction:column;gap:8px}
 .res{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px;text-align:left;color:var(--ink);width:100%}
-.res img,.res .ph2{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;background:#EAE0CF;display:flex;align-items:center;justify-content:center;font-size:24px}
+.res img,.res .ph2{width:56px;height:56px;border-radius:8px;object-fit:contain;flex:none;background:#EAE0CF;display:flex;align-items:center;justify-content:center;font-size:24px}
 .res small{display:block;color:var(--ink2);font-weight:600}
 @media (max-width:760px){
   .sheet .body{grid-template-columns:1fr}
@@ -133,7 +133,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 /* Dec 18: small comic covers in a treasure box list; tap to see big */
 .ltable th.cvc,.ltable td.cvc{width:52px;padding:4px 6px}
 .ltable .cv{display:block;padding:0;border:1px solid var(--line);border-radius:4px;background:#F3EDE2;cursor:zoom-in;overflow:hidden;line-height:0}
-.ltable .cv img{width:42px;height:64px;object-fit:cover;display:block}
+.ltable .cv img{width:42px;height:64px;object-fit:contain;display:block}
 .ltable .cv:hover,.ltable .cv:focus-visible{outline:2px solid #1F3A68;outline-offset:1px}
 .ltable .cv:active{transform:scale(.94)}
 .ltable .cv0{font-size:11px;color:#2E4A78}
@@ -141,7 +141,7 @@ dialog.sheet{max-width:960px;width:calc(100% - 24px);padding:0}
 .pdfdl .btn.on{background:#FFF6DF}
 .info>.strip,.info>h4,.info>.listbox,.info>.pdfdl{flex-shrink:0}
 .strip.boxpics .mini{flex:0 0 min(360px,80%)}
-.strip.boxpics .mini img{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:#F2E8D6}
+.strip.boxpics .mini img{aspect-ratio:3/2;height:auto;max-height:none;object-fit:contain;background:#F2E8D6}
 
 /* Dec 20: a box's outside-catalog link (e.g. the comics on CLZ) — a big gold card that can't be mistaken for a header. */
 .cat-link{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px 18px;border-radius:14px;background:#FFE7B0;border:3px solid var(--gold,#E3A946);color:#1B3A6B;text-decoration:none;box-shadow:0 4px 0 #C68E2E;transition:transform .1s,box-shadow .1s}

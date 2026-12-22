@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.21-2117">
+<meta name="site-version" content="2026.12.21-2120">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -39,7 +39,7 @@ header.top .wrap{position:relative}header.top .toprow{padding-right:38px}body.ph
 /* Dec 19: compact header buttons so the whole row fits beside the title (computers) */
 @media (min-width:901px){header .actions{gap:6px}header .actions .btn{padding:6px 11px;font-size:14px;min-height:40px}#overBtn,#reqBtn{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding-top:4px;padding-bottom:4px}#overBtn small,#reqBtn small{font-size:12px;font-weight:600}header .actions .ab-key{padding:6px 9px;font-size:17px}header .actions .site-ver-top{font-size:12px}}
 #overBtn small,#reqBtn small{display:block}
-.rq-pics{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.rq-pic{position:relative}.rq-pic img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block;border:1px solid #D9E0EA}.rq-pic button{position:absolute;top:-8px;right:-8px;width:30px;height:30px;min-height:0;border-radius:50%;border:2px solid #fff;background:#A8322A;color:#fff;font-weight:700;cursor:pointer;padding:0}.rq-add{cursor:pointer;display:inline-flex;align-items:center;gap:6px}.rq-add small{font-weight:600}
+.rq-pics{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.rq-pic{position:relative}.rq-pic img{width:96px;height:96px;object-fit:contain;border-radius:8px;display:block;border:1px solid #D9E0EA}.rq-pic button{position:absolute;top:-8px;right:-8px;width:30px;height:30px;min-height:0;border-radius:50%;border:2px solid #fff;background:#A8322A;color:#fff;font-weight:700;cursor:pointer;padding:0}.rq-add{cursor:pointer;display:inline-flex;align-items:center;gap:6px}.rq-add small{font-weight:600}
 .pickrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:0 0 10px}
 body.phone .pickrow{display:none!important}
 .banner{background:var(--navy);color:#fff;margin:18px 0 0;border-radius:14px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
@@ -69,7 +69,7 @@ body.phone .pickrow{display:none!important}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
 .ph{position:relative;aspect-ratio:4/3;background:#EAE0CF;display:flex;align-items:center;justify-content:center;color:var(--ink2);font-weight:600;cursor:pointer;border:0;padding:0;width:100%}
-.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph img{width:100%;height:100%;object-fit:contain;display:block}
 .status{position:absolute;left:10px;top:10px;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
 .st-Available{background:var(--greenBg);color:#2D4E2F}.st-Offers{background:#FFF0CC;color:#5C3D00}.st-Pending{background:#DDE7F5;color:#1F3A5F}.st-Sold{background:#F6DAD6;color:#7A1E14}
 .heart{position:absolute;right:8px;top:8px;background:rgba(255,253,248,.95);border:0;border-radius:999px;padding:6px 10px;font-weight:700;color:var(--red);min-height:36px;display:flex;align-items:center;gap:4px}
@@ -112,12 +112,12 @@ textarea{min-height:80px}
 @media (max-width:520px){.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.brand b{font-size:17px}.btns .btn{flex:1 1 40%}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="rooms.css?v=9">
+<link rel="stylesheet" href="rooms.css?v=10">
 <link rel="stylesheet" href="fun.css">
 <link rel="stylesheet" href="floor.css?v=11">
 <link rel="stylesheet" href="dollhouse.css?v=2">
 <link rel="stylesheet" href="entrance.css?v=5">
-<link rel="stylesheet" href="viewer.css?v=3">
+<link rel="stylesheet" href="viewer.css?v=4">
 <link rel="stylesheet" href="trail.css?v=2">
 <link rel="stylesheet" href="fullscreen.css?v=2">
 <link rel="stylesheet" href="phone.css?v=11">
@@ -260,7 +260,7 @@ textarea{min-height:80px}
 <script src="alert.js?v=1"></script>
 <script src="visits.js?v=3"></script>
 <script>/* Dec 19 (speed): the picture-editing and sign tools are admin-only, so they load only once an admin is signed in. */
-var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=6', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
+var AdminTools = { load: function () { if (this.done) return; this.done = 1; ['pic.js?v=1', 'gemedit.js?v=7', 'sign.js?v=1'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); } };
 try { if (localStorage.getItem('ms_pw')) AdminTools.load(); } catch (e) {}</script>
 <script src="trail.js?v=3"></script>
 <script>

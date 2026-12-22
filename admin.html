@@ -31,7 +31,7 @@ nav button.on{background:#fff;color:var(--navy)}
 .note.new{background:#FFF8E5;margin:0 -14px;padding:10px 14px}
 .note small{color:var(--ink2);white-space:nowrap;font-weight:600}
 .it{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px}.it>div{min-width:0}.row input{max-width:100%}
-.it img,.thumb{width:90px;height:90px;object-fit:cover;border-radius:8px;background:#E6EBF2}
+.it img,.thumb{width:90px;height:90px;object-fit:contain;border-radius:8px;background:#E6EBF2}
 .thumb{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center}
 .it h3{margin:0;font-size:18px}
 .signprev{margin-top:8px}.signbox{position:relative;width:280px;aspect-ratio:.615}.signbox img,.signbox .dsp-svg{position:absolute;inset:0;width:100%;height:100%}#e_font{min-height:44px;font-size:16px}
@@ -50,12 +50,12 @@ label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
 input,select,textarea{border:1.5px solid #B9C4D4;border-radius:9px;padding:9px 11px;background:#fff;min-height:44px}
 textarea{min-height:70px}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form .full{grid-column:1/-1}
-.prev{display:flex;gap:8px;flex-wrap:wrap}.prev img{width:110px;height:110px;object-fit:cover;border-radius:8px}
+.prev{display:flex;gap:8px;flex-wrap:wrap}.prev img{width:110px;height:110px;object-fit:contain;border-radius:8px}
 .err{color:var(--red);font-weight:700}.ok{color:var(--green);font-weight:700}
 [hidden]{display:none!important}
 .who-c .who-l{margin-top:6px;font-weight:600}.vcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.vcols .card{margin:0}.vchart{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:2px solid var(--line)}.vchart div{flex:1;background:#3D6FB0;border-radius:3px 3px 0 0;min-height:1px}.vaxis{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);font-weight:600}.vbar{display:grid;grid-template-columns:minmax(120px,40%) 1fr auto;gap:8px;align-items:center;margin:4px 0;font-size:15px}.vbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vbar i{background:#E6EBF2;border-radius:6px;height:14px;display:block}.vbar i b{display:block;height:100%;background:#E3A946;border-radius:6px}.vbar em{font-style:normal;font-weight:700}.vcat{margin-top:8px}.vcat-h{width:100%;text-align:left;background:#F3F5F9;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer;min-height:44px}.vrow{cursor:pointer}.vrow:hover{background:#F7F9FC}.vhist td{background:#FBFCFE;font-size:14px;line-height:1.6}
 .rqc.rqnew{border:2px solid var(--gold);background:#FFFBF0}.rqwho{font-weight:600;margin-top:2px}.rqtext{white-space:pre-wrap;font-size:17px;margin:8px 0}.rqlink{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}.rqi{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:4px 4px 4px 10px;background:#F7F9FC}.bsm{min-height:36px;padding:4px 10px;font-size:14px}
-.sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lbl{display:block;font-weight:600;margin-bottom:4px}details.more>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 0}.eph{width:130px}.eph img{width:130px;height:110px;object-fit:cover;border-radius:8px;display:block}.eph input{width:100%;margin-top:4px}
+.sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lbl{display:block;font-weight:600;margin-bottom:4px}details.more>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 0}.eph{width:130px}.eph img{width:130px;height:110px;object-fit:contain;border-radius:8px;display:block}.eph input{width:100%;margin-top:4px}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.filters button{background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-weight:600;min-height:40px}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .login{max-width:420px;margin:60px auto}
 .editbn{position:sticky;top:var(--abh,0px);z-index:40;background:#FFF0CC;border-bottom:2px solid #E3A946;color:#1F3A5F}
@@ -101,7 +101,7 @@ textarea{min-height:70px}
 .cut-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#F3F5F9;border-bottom:1px solid var(--line)}
 .cut-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;padding:14px;max-height:calc(100vh - 90px);overflow:auto}
 .cut-pick{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-.cut-th{padding:0;border:2px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}.cut-th img{width:54px;height:54px;object-fit:cover;display:block;border-radius:4px}
+.cut-th{padding:0;border:2px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}.cut-th img{width:54px;height:54px;object-fit:contain;display:block;border-radius:4px}
 .cut-stage{position:relative;background:repeating-conic-gradient(#DDE3EC 0 25%,#fff 0 50%) 0 0/22px 22px;border-radius:10px;display:flex;justify-content:center;align-items:center;min-height:300px}
 .cut-stage canvas{max-width:100%;max-height:70vh;display:block;touch-action:none;cursor:crosshair}
 .cut-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.82);font-weight:700;text-align:center;padding:20px;border-radius:10px}
@@ -153,7 +153,7 @@ textarea{min-height:70px}
 .lot-gh{display:flex;gap:8px;align-items:center;margin-bottom:6px}.lot-mini{margin-left:auto;background:none;border:0;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer;min-height:32px}
 .lot-ph{display:flex;flex-wrap:wrap;gap:6px}
 .lot-t{position:relative;width:82px;height:82px;border-radius:8px;overflow:hidden;border:3px solid transparent;touch-action:none;cursor:grab;background:#E6EBF2}
-.lot-t img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.lot-t img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .lot-t.main{border-color:var(--gold)}.lot-t.sel{outline:2px dashed var(--navy);outline-offset:1px}
 .lot-star{position:absolute;left:0;right:0;bottom:0;background:rgba(227,169,70,.95);color:#3A2400;font:800 11px/1.6 Inter,sans-serif;text-align:center}
 .lot-more{position:absolute;top:2px;right:2px;width:26px;height:22px;border:0;border-radius:6px;background:rgba(255,255,255,.92);color:var(--navy);font-weight:800;cursor:pointer;line-height:1}
@@ -218,12 +218,12 @@ textarea{min-height:70px}
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
 <script src="pic.js?v=1"></script>
-<script src="gemedit.js?v=6"></script>
+<script src="gemedit.js?v=7"></script>
 <script src="sign.js?v=1"></script>
 <script src="adminbar.js?v=8"></script>
 <script src="alert.js?v=1"></script>
 <script src="fbbook.js?v=11"></script>
-<script src="fbadmin.js?v=19"></script>
+<script src="fbadmin.js?v=20"></script>
 <script src="housegroups.js?v=4"></script>
 <script src="houseadmin.js?v=2"></script>
 <script src="reqadmin.js?v=1"></script>
@@ -537,7 +537,7 @@ function addForm() {
 }
 function drawPrev() {
   $('prev').innerHTML = newPhotos.length ? '<div class="small" style="margin-bottom:6px">Name each view. The first photo is the main picture.</div><div style="display:flex;gap:10px;flex-wrap:wrap">' + newPhotos.map(function (p, k) {
-    return '<div style="width:130px"><img src="' + p.data + '" alt="" style="width:130px;height:100px;object-fit:cover;border-radius:8px"><input list="viewNames" data-lbl="' + k + '" value="' + esc(p.label) + '" style="width:100%;margin-top:4px"></div>';
+    return '<div style="width:130px"><img src="' + p.data + '" alt="" style="width:130px;height:100px;object-fit:contain;border-radius:8px"><input list="viewNames" data-lbl="' + k + '" value="' + esc(p.label) + '" style="width:100%;margin-top:4px"></div>';
   }).join('') + '</div><datalist id="viewNames">' + VIEW_NAMES.map(function (v) { return '<option value="' + v + '">'; }).join('') + '</datalist>' : '';
   document.querySelectorAll('[data-lbl]').forEach(function (inp) { inp.oninput = function () { newPhotos[+inp.dataset.lbl].label = inp.value; }; });
 }

@@ -23,7 +23,7 @@ dialog.fsv::backdrop{background:#141210}
 .fsv-bar:empty{display:none}
 .fsv-bar button{flex:none;background:#2A2520;border:2px solid transparent;border-radius:10px;padding:4px;color:#FFF3DA;font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;width:96px}
 .fsv-bar button.on{border-color:#FFD58A}
-.fsv-bar img{width:84px;height:60px;object-fit:cover;border-radius:6px;background:#fff}
+.fsv-bar img{width:84px;height:60px;object-fit:contain;border-radius:6px;background:#fff}
 .fsv-open{position:absolute;right:10px;bottom:10px;z-index:2;background:rgba(31,58,95,.92);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px;min-height:40px}
 .sf-pop img{cursor:zoom-in}
 @media (max-width:760px){.fsv-nav{min-width:42px;height:60px;padding:0 8px;font-size:30px}.fsv-nav span{display:none}.fsv-bar{justify-content:flex-start}}

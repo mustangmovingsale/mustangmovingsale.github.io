@@ -22,7 +22,7 @@ var Fb = (function () {
       '.fbc{background:#fff;border:1.5px solid #D9CBB0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}' +
       '.fbc.new{border-color:#E3A946;box-shadow:0 0 0 2px #FFE7B0}' +
       '.fbc .ph{aspect-ratio:4/3;background:#F3EBDD;display:flex;align-items:center;justify-content:center;font-size:40px}' +
-      '.fbc .ph img{width:100%;height:100%;object-fit:cover;display:block}' +
+      '.fbc .ph img{width:100%;height:100%;object-fit:contain;display:block}' +
       '.fbc .bd{padding:10px 12px;display:flex;flex-direction:column;gap:5px;flex:1}' +
       '.fbc .t{font-weight:800;color:#1B3A6B;font-size:16px;line-height:1.3}.fbc .p{font-weight:800;color:#1F6B3A;font-size:17px}' +
       '.fbc .d{color:#2B4A75;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}' +
