@@ -118,6 +118,15 @@ var Api = (function () {
     if (Array.isArray(j.items)) j.items.forEach(function (i) { if (i && i.roomName && R[i.room]) i.roomName = R[i.room]; });
     return j;
   }
+  // Dec 22: room saves carry the site's list of rooms inside rooms (with each one's stretch), so the script knows new ones.
+  var ROOMY = { saveDecor: 1, setWidth: 1, setFlat: 1, resetDecor: 1, place: 1 };
+  function withSubs(action, args) {
+    var a = args || {}, list = function (x) { return Object.assign({}, x, { subs: Sale.SUBS.map(function (s) { return [s[0], s[1], s[2], Sale.slice(s[0])]; }) }); };
+    if (!window.Sale) return a;
+    if (ROOMY[action]) return list(a);
+    if (action === 'batch' && Array.isArray(a.steps)) return Object.assign({}, a, { steps: a.steps.map(function (st) { return st && ROOMY[st.action] ? Object.assign({}, st, { args: list(st.args || {}) }) : st; }) });
+    return a;
+  }
   function rawCall(action, args, pass) {
     // Who's who (Dec 20): whatever a buyer sends carries this device, so the device's visits join their name.
     if (args && args.contact && typeof args.contact === 'object') { try { args.contact.device = deviceId(); } catch (e) {} }
@@ -145,7 +154,7 @@ var Api = (function () {
       });
     }
     return fetch(SITE.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: action, args: args || {}, pass: pass || '' }) })
+      body: JSON.stringify({ action: action, args: withSubs(action, args), pass: pass || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.error) throw new Error(j.error); return names(j); });
   }

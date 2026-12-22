@@ -18,6 +18,16 @@ var Sale = (function () {
   // parent's room code (so they count and list in that room) but are placed on the sub-floor ('F:PS').
   // [key, name, parent floor]. Reached from a sign hanging in the parent room (see Sale.portalOf).
   var SUBS = [['PS', 'Pewter Shop', 'LR'], ['SG', 'Stained Glass Room', 'M'], ['SC', 'Sports Collectibles Room', 'B2']];
+  // Dec 22: the site sends its own list of rooms-inside-rooms with every room save, so the Google script accepts a new
+  // one without being updated. Only well-formed entries whose parent is a real room are added; nothing is replaced.
+  function learnSubs(a) {
+    (a && Array.isArray(a.subs) ? a.subs : []).slice(0, 40).forEach(function (s) {
+      if (!Array.isArray(s) || !/^[A-Z][A-Z0-9]{1,3}$/.test(String(s[0])) || floorInfo(String(s[0]))) return;
+      if (!FLOORS.some(function (f) { return f[0] === s[2]; })) return;
+      SUBS.push([String(s[0]), String(s[1] || s[0]).slice(0, 60), String(s[2])]);
+      if (Array.isArray(s[3]) && s[3][0] >= 0 && s[3][1] > s[3][0] && s[3][1] <= 100) SLICES[s[0]] = [Number(s[3][0]), Number(s[3][1])];
+    });
+  }
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
@@ -500,7 +510,7 @@ var Sale = (function () {
   function clearPlace(it) { it.host = ''; it.px = ''; it.py = ''; it.ph = ''; it.rot = ''; it.flip = ''; it.pz = ''; it.on = ''; }
   // Movable room decor (Part 4): plants, platforms, stools, rugs, shelves... per floor, saved as a whole list.
   // Each piece: { id, src, px, py, ph, rot, flip, pz, use (items can sit on it), surf (% from its top where items sit) }.
-  function saveDecor(db, a) {
+  function saveDecor(db, a) { learnSubs(a);
     var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.');
     var list = (Array.isArray(a.list) ? a.list : []).slice(0, 80).map(function (d) {
       return { id: String(d.id || '').slice(0, 24), src: cap(d.src), px: Math.round(clamp(d.px, -20, 120 + MAXW * 25) * 100) / 100, py: Math.round(clamp(d.py, -20, 120) * 100) / 100,
@@ -517,7 +527,7 @@ var Sale = (function () {
   }
   // Make a room wider or narrower. Everything right of the repeated stretch shifts with it.
   // The page sends the room's decor already shifted (its starting decor lives on the page, not here).
-  function setWidth(db, a) {
+  function setWidth(db, a) { learnSubs(a);
     var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.');
     db.meta.floorN = db.meta.floorN || {};
     var old = Math.max(1, num(db.meta.floorN[key]) || 1), n = Math.max(1, Math.min(MAXW, Math.round(num(a.n) || 1))), s = slice(key), w = s[1] - s[0];
@@ -533,10 +543,10 @@ var Sale = (function () {
     else if (db.meta.flat) delete db.meta.flat[key];
     return { ok: true, n: n };
   }
-  function setFlat(db, a) { var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.'); db.meta.flat = db.meta.flat || {}; db.meta.flat[key] = a.url ? { url: cap(a.url), sig: String(a.sig || '').slice(0, 80) } : null; return { ok: true }; }
-  function resetDecor(db, a) { var key = String(a.floor || ''); if (db.meta.decor) delete db.meta.decor[key]; if (db.meta.flat) delete db.meta.flat[key]; db.items.forEach(function (i) { if (i.host === 'F:' + key) i.on = ''; }); return { ok: true }; }
+  function setFlat(db, a) { learnSubs(a); var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.'); db.meta.flat = db.meta.flat || {}; db.meta.flat[key] = a.url ? { url: cap(a.url), sig: String(a.sig || '').slice(0, 80) } : null; return { ok: true }; }
+  function resetDecor(db, a) { learnSubs(a); var key = String(a.floor || ''); if (db.meta.decor) delete db.meta.decor[key]; if (db.meta.flat) delete db.meta.flat[key]; db.items.forEach(function (i) { if (i.host === 'F:' + key) i.on = ''; }); return { ok: true }; }
   function clamp(v, lo, hi) { v = num(v); return v < lo ? lo : v > hi ? hi : v; }
-  function place(db, a) {
+  function place(db, a) { learnSubs(a);
     var host = String(a.host || '');
     var pos = { host: host, px: Math.round(clamp(a.x, -20, 120 + MAXW * 25) * 100) / 100, py: Math.round(clamp(a.y, -20, 120) * 100) / 100, ph: Math.round(clamp(a.h, 0.5, 300) * 100) / 100,
       rot: Math.round(num(a.rot) * 10) / 10 % 360, flip: a.flip ? 'y' : '', pz: Math.round(num(a.z)), on: String(a.on || '') };
