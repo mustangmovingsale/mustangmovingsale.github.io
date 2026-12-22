@@ -18,16 +18,59 @@ var Sale = (function () {
   // parent's room code (so they count and list in that room) but are placed on the sub-floor ('F:PS').
   // [key, name, parent floor]. Reached from a sign hanging in the parent room (see Sale.portalOf).
   var SUBS = [['PS', 'Pewter Shop', 'LR'], ['SG', 'Stained Glass Room', 'M'], ['SC', 'Sports Collectibles Room', 'B2']];
-  // Dec 22: the site sends its own list of rooms-inside-rooms with every room save, so the Google script accepts a new
-  // one without being updated. Only well-formed entries whose parent is a real room are added; nothing is replaced.
-  function learnSubs(a) {
-    (a && Array.isArray(a.subs) ? a.subs : []).slice(0, 40).forEach(function (s) {
-      if (!Array.isArray(s) || !/^[A-Z][A-Z0-9]{1,3}$/.test(String(s[0])) || floorInfo(String(s[0]))) return;
-      if (!FLOORS.some(function (f) { return f[0] === s[2]; })) return;
-      SUBS.push([String(s[0]), String(s[1] || s[0]).slice(0, 60), String(s[2])]);
-      if (Array.isArray(s[3]) && s[3][0] >= 0 && s[3][1] > s[3][0] && s[3][1] <= 100) SLICES[s[0]] = [Number(s[3][0]), Number(s[3][1])];
-    });
+  /* ---------- The sale map (Dec 22) ----------
+     Rooms and settings come from sale-map.js. The lists above are only the built-in fallback. useMap checks every entry
+     and changes the lists in place; a bad map changes nothing. Rooms are added or renamed, never removed. */
+  var CFG = { v: '', offerHours: 24, pendingHours: 24, newDays: 7, justSoldDays: 14, fields: [], stores: [] };
+  function useMap(m) {
+    var bad = function (t) { throw new Error('Sale map: ' + t); }, KEY = /^[A-Z][A-Z0-9]{0,3}$/, FK = /^[a-z][a-zA-Z0-9]{0,19}$/;
+    var nm = function (t, k) { t = String(t || '').trim(); if (!t || t.length > 60 || /[<>]/.test(t)) bad('name of ' + k); return t; };
+    var arr = function (x, k, max) { if (x === undefined) return []; if (!Array.isArray(x) || x.length > max) bad(k); return x; };
+    if (!m || typeof m !== 'object' || !/^[0-9A-Za-z.\-]{1,40}$/.test(String(m.v || ''))) bad('version');
+    var rooms = arr(m.rooms, 'rooms', 60).map(function (r) { if (!Array.isArray(r) || !KEY.test(r[0])) bad('room ' + r); return [r[0], nm(r[1], r[0])]; });
+    var codes = {}, fl = {}, sb = {}; ROOMS.concat(rooms).forEach(function (r) { codes[r[0]] = 1; });
+    SUBS.forEach(function (x) { sb[x[0]] = 1; });
+    var floors = arr(m.floors, 'floors', 40).map(function (f) { if (!Array.isArray(f) || !KEY.test(f[0]) || sb[f[0]] || !Array.isArray(f[2]) || !f[2].length || f[2].some(function (c) { return !codes[c]; })) bad('floor ' + f); return [f[0], nm(f[1], f[0]), f[2].slice()]; });
+    FLOORS.concat(floors).forEach(function (f) { fl[f[0]] = 1; });
+    var subs = arr(m.subs, 'subs', 60).map(function (x) { if (!Array.isArray(x) || !KEY.test(x[0]) || fl[x[0]] || !fl[x[2]]) bad('sub-room ' + x); return [x[0], nm(x[1], x[0]), x[2]]; });
+    var sl = m.slices || {}; Object.keys(sl).forEach(function (k) { var v = sl[k]; if (!KEY.test(k) || !Array.isArray(v) || !(v[0] >= 0) || !(v[1] > v[0]) || !(v[1] <= 100)) bad('slice ' + k); });
+    var st = m.settings || {}, lim = { offerHours: [1, 336], pendingHours: [1, 336], newDays: [0, 60], justSoldDays: [0, 90], maxSections: [1, 30] };
+    Object.keys(lim).forEach(function (k) { if (st[k] !== undefined && !(typeof st[k] === 'number' && st[k] >= lim[k][0] && st[k] <= lim[k][1])) bad('setting ' + k); });
+    var fields = arr(m.fields, 'fields', 30).map(function (f) { if (!Array.isArray(f) || !FK.test(f[0])) bad('field ' + f); return [f[0], nm(f[1], f[0]), f[2] === 'public' ? 'public' : 'admin']; });
+    var stores = arr(m.stores, 'stores', 30).map(function (f) { if (!Array.isArray(f) || !FK.test(f[0])) bad('store ' + f); return [f[0], f[1] === 'public' ? 'public' : 'admin']; });
+    // Everything checked out: apply it.
+    var put = function (L, x) { for (var i = 0; i < L.length; i++) if (L[i][0] === x[0]) { L[i] = x; return; } L.push(x); };
+    rooms.forEach(function (r) { put(ROOMS, r); }); floors.forEach(function (f) { put(FLOORS, f); }); subs.forEach(function (x) { put(SUBS, x); });
+    Object.keys(sl).forEach(function (k) { SLICES[k] = [sl[k][0], sl[k][1]]; });
+    ['offerHours', 'pendingHours', 'newDays', 'justSoldDays'].forEach(function (k) { if (st[k] !== undefined) CFG[k] = st[k]; });
+    if (st.maxSections !== undefined) MAXW = Math.round(st.maxSections);
+    CFG.fields = fields; CFG.stores = stores; CFG.v = String(m.v);
+    return CFG.v;
   }
+  function offerMs() { return CFG.offerHours * HOUR; }
+  function pendMs() { return CFG.pendingHours * HOUR; }
+  // Extra item details named in the map ("fields"). Kept with the sale's settings, by item number; copies share the main item's.
+  function setExtra(db, it, x) {
+    if (!x || typeof x !== 'object') return;
+    var all = JSON.parse(JSON.stringify(db.meta.extra || {})), id = it.copyOf || it.id, o = all[id] || {};
+    CFG.fields.forEach(function (f) { if (x[f[0]] === undefined) return; var v = String(x[f[0]] === null ? '' : x[f[0]]).trim().slice(0, 300); if (v) o[f[0]] = v; else delete o[f[0]]; });
+    if (Object.keys(o).length) all[id] = o; else delete all[id];
+    if (JSON.stringify(all).length > 40000) err('There is no more room for extra item details.');
+    db.meta.extra = all;
+  }
+  function extraOf(db, it, admin) {
+    var o = (db.meta.extra || {})[it.copyOf || it.id] || {}, out = {};
+    CFG.fields.forEach(function (f) { if ((admin || f[2] === 'public') && o[f[0]]) out[f[0]] = o[f[0]]; });
+    return out;
+  }
+  // Data the site saves for itself, in the places named in the map ("stores"), so new site features need no script change.
+  function saveStore(db, a) {
+    var k = String(a.key || ''); if (!CFG.stores.some(function (s) { return s[0] === k; })) err('Unknown store.');
+    if (a.value === undefined || a.value === null) { delete db.meta['store_' + k]; return { ok: true }; }
+    if (JSON.stringify(a.value).length > 40000) err('That is too much to save in one place.');
+    db.meta['store_' + k] = a.value; return { ok: true };
+  }
+  function storesOut(db, admin) { var o = {}; CFG.stores.forEach(function (s) { if ((admin || s[1] === 'public') && db.meta['store_' + s[0]] !== undefined) o[s[0]] = db.meta['store_' + s[0]]; }); return o; }
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
@@ -183,7 +226,7 @@ var Sale = (function () {
   function refresh(db, it, now) {
     if (it.status === 'Sold' || it.status === 'Pending' || it.status === 'Hidden') return;
     var open = openOffersOn(db, it.id);
-    if (open.length) { it.status = 'Offers open'; if (!it.windowEnds) it.windowEnds = now + DAY; }
+    if (open.length) { it.status = 'Offers open'; if (!it.windowEnds) it.windowEnds = now + offerMs(); }
     else { it.status = 'Available'; it.windowEnds = ''; }
   }
 
@@ -214,12 +257,12 @@ var Sale = (function () {
     var o = { id: uid(db, 'o'), items: list.map(function (x) { return x.id; }).join(','), kind: 'grab', count: n, amount: money(num(m.price) * n), contactId: c.id, created: now, amountAt: now, status: 'accepted', note: String(a.note || '').slice(0, 500) };
     db.offers.push(o);
     list.forEach(function (x) { setPending(db, x, o, now); });
-    note(db, now, 'grab', who(c) + ' tapped Grab It on ' + n + ' of ' + m.id + ' ' + m.name + ' (' + o.items + ') at $' + m.price + ' each, $' + o.amount + ' in all. Pending until ' + fmt(now + DAY) + '.' + reach(c), ids(o.items));
-    return { ok: true, offerId: o.id, pendingUntil: now + DAY };
+    note(db, now, 'grab', who(c) + ' tapped Grab It on ' + n + ' of ' + m.id + ' ' + m.name + ' (' + o.items + ') at $' + m.price + ' each, $' + o.amount + ' in all. Pending until ' + fmt(now + pendMs()) + '.' + reach(c), ids(o.items));
+    return { ok: true, offerId: o.id, pendingUntil: now + pendMs() };
   }
 
   function setPending(db, it, o, now, until) {
-    it.status = 'Pending'; it.pendingOffer = o.id; it.pendingUntil = until || (now + DAY);
+    it.status = 'Pending'; it.pendingOffer = o.id; it.pendingUntil = until || (now + pendMs());
     it.pendingNoted = ''; it.windowEnds = '';
   }
 
@@ -246,7 +289,7 @@ var Sale = (function () {
     db.offers.push(o);
     list.forEach(function (id) {
       var it = item(db, id);
-      if (it.status === 'Available') { it.status = 'Offers open'; it.windowEnds = now + DAY; } // rule 22
+      if (it.status === 'Available') { it.status = 'Offers open'; it.windowEnds = now + offerMs(); } // rule 22
     });
     var what = kind === 'bulk' ? 'a BULK offer on everything for sale' : (kind === 'bundle' ? 'a bundle offer on ' + list.join(', ') : 'an offer on ' + (n > 1 ? n + ' of ' : '') + list[0] + ' ' + item(db, list[0]).name);
     note(db, now, 'offer', who(c) + ' made ' + what + ': $' + amount + '.' + reach(c), list);
@@ -361,7 +404,7 @@ var Sale = (function () {
 
   /* ---------- What the public sees (no amounts, no contact info) ---------- */
   function publicView(db, now) {
-    var WEEK = 7 * DAY;
+    var WEEK = CFG.newDays * DAY;
     var items = db.items.filter(function (it) { return listed(it) && !it.copyOf; }).map(function (it) {
       var open = openOffersOn(db, it.id), fam = family(db, it).filter(listed), st = it.status, pu = it.pendingUntil;
       var free = fam.length > 1 ? freeOf(db, fam).length : 0;
@@ -369,7 +412,7 @@ var Sale = (function () {
         if (free) st = open.length ? 'Offers open' : 'Available';
         else { var pe = fam.filter(function (x) { return x.status === 'Pending'; }); st = pe.length ? 'Pending' : 'Sold'; if (pe.length) pu = Math.min.apply(null, pe.map(function (x) { return num(x.pendingUntil); })); }
       }
-      return { qty: fam.length, avail: fam.length > 1 ? free : (st === 'Available' || st === 'Offers open' ? 1 : 0),
+      return { extra: extraOf(db, it), qty: fam.length, avail: fam.length > 1 ? free : (st === 'Available' || st === 'Offers open' ? 1 : 0),
         id: it.id, room: it.room, roomName: roomName(it.room), name: it.name, price: num(it.price) > 0 ? num(it.price) : null,
         quote: it.quote || '', details: it.details || '', spot: it.spot || '', photos: ids(it.photos), labels: labelsOf(it.labels), size: sizeText(it),
         status: st, windowEnds: st === 'Offers open' ? num(it.windowEnds) : null,
@@ -387,11 +430,11 @@ var Sale = (function () {
     });
     var cols = {}; items.forEach(function (i) { if (i.collection && i.kind === 'item') cols[i.collection] = (cols[i.collection] || 0) + 1; });
     // Rule 75: recent sales for the "just sold" ribbon (names only, no buyers, no prices).
-    var justSold = db.items.filter(function (i) { return i.status === 'Sold' && !isDraft(i) && num(i.soldAt) > now - 14 * DAY; })
+    var justSold = db.items.filter(function (i) { return i.status === 'Sold' && !isDraft(i) && num(i.soldAt) > now - CFG.justSoldDays * DAY; })
       .sort(function (a, b) { return num(b.soldAt) - num(a.soldAt); }).slice(0, 8).map(function (i) { return i.name; });
     var forSale = items.filter(function (i) { return i.kind !== 'fixture'; });
     var total = forSale.length, sold = forSale.filter(function (i) { return i.status === 'Sold'; }).length;
-    return { now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, collections: cols, justSold: justSold, rooms: ROOMS,
+    return { mapV: CFG.v, store: storesOut(db), now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, collections: cols, justSold: justSold, rooms: ROOMS,
       progress: total ? Math.round(sold * 100 / total) : 0, left: total - sold };
   }
 
@@ -424,7 +467,7 @@ var Sale = (function () {
       boxLink: a.boxLink || '', boxList: a.boxList || '', boxCount: num(a.boxCount) || '', boxNote: a.boxNote || '',
       w: dim(a.w), d: dim(a.d), h: dim(a.h), lot: String(a.lot || ''), lotOnly: a.lotOnly ? 'y' : '', dsp: a.dsp ? JSON.stringify(a.dsp) : '', on: '', noChest: a.noChest ? 'y' : '',
       draft: a.draft ? 'y' : '' };
-    db.items.push(it);
+    db.items.push(it); setExtra(db, it, a.extra);
     if (count(a.qty) > 1 && it.kind === 'item') setQty(db, { id: it.id, qty: a.qty }, now);
     return { ok: true, id: it.id };
   }
@@ -459,6 +502,7 @@ var Sale = (function () {
     if (a.hidden === true && it.status !== 'Sold') it.status = 'Hidden';
     if (a.hidden === false && it.status === 'Hidden') { it.status = 'Available'; }
     if (a.draft !== undefined) it.draft = a.draft ? 'y' : '';
+    setExtra(db, it, a.extra);
     syncCopies(db, it);
     if (a.qty !== undefined) setQty(db, { id: it.id, qty: a.qty }, now);
     return { ok: true };
@@ -510,7 +554,7 @@ var Sale = (function () {
   function clearPlace(it) { it.host = ''; it.px = ''; it.py = ''; it.ph = ''; it.rot = ''; it.flip = ''; it.pz = ''; it.on = ''; }
   // Movable room decor (Part 4): plants, platforms, stools, rugs, shelves... per floor, saved as a whole list.
   // Each piece: { id, src, px, py, ph, rot, flip, pz, use (items can sit on it), surf (% from its top where items sit) }.
-  function saveDecor(db, a) { learnSubs(a);
+  function saveDecor(db, a) {
     var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.');
     var list = (Array.isArray(a.list) ? a.list : []).slice(0, 80).map(function (d) {
       return { id: String(d.id || '').slice(0, 24), src: cap(d.src), px: Math.round(clamp(d.px, -20, 120 + MAXW * 25) * 100) / 100, py: Math.round(clamp(d.py, -20, 120) * 100) / 100,
@@ -527,7 +571,7 @@ var Sale = (function () {
   }
   // Make a room wider or narrower. Everything right of the repeated stretch shifts with it.
   // The page sends the room's decor already shifted (its starting decor lives on the page, not here).
-  function setWidth(db, a) { learnSubs(a);
+  function setWidth(db, a) {
     var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.');
     db.meta.floorN = db.meta.floorN || {};
     var old = Math.max(1, num(db.meta.floorN[key]) || 1), n = Math.max(1, Math.min(MAXW, Math.round(num(a.n) || 1))), s = slice(key), w = s[1] - s[0];
@@ -543,10 +587,10 @@ var Sale = (function () {
     else if (db.meta.flat) delete db.meta.flat[key];
     return { ok: true, n: n };
   }
-  function setFlat(db, a) { learnSubs(a); var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.'); db.meta.flat = db.meta.flat || {}; db.meta.flat[key] = a.url ? { url: cap(a.url), sig: String(a.sig || '').slice(0, 80) } : null; return { ok: true }; }
-  function resetDecor(db, a) { learnSubs(a); var key = String(a.floor || ''); if (db.meta.decor) delete db.meta.decor[key]; if (db.meta.flat) delete db.meta.flat[key]; db.items.forEach(function (i) { if (i.host === 'F:' + key) i.on = ''; }); return { ok: true }; }
+  function setFlat(db, a) { var key = String(a.floor || ''); if (!floorInfo(key)) err('Unknown room floor.'); db.meta.flat = db.meta.flat || {}; db.meta.flat[key] = a.url ? { url: cap(a.url), sig: String(a.sig || '').slice(0, 80) } : null; return { ok: true }; }
+  function resetDecor(db, a) { var key = String(a.floor || ''); if (db.meta.decor) delete db.meta.decor[key]; if (db.meta.flat) delete db.meta.flat[key]; db.items.forEach(function (i) { if (i.host === 'F:' + key) i.on = ''; }); return { ok: true }; }
   function clamp(v, lo, hi) { v = num(v); return v < lo ? lo : v > hi ? hi : v; }
-  function place(db, a) { learnSubs(a);
+  function place(db, a) {
     var host = String(a.host || '');
     var pos = { host: host, px: Math.round(clamp(a.x, -20, 120 + MAXW * 25) * 100) / 100, py: Math.round(clamp(a.y, -20, 120) * 100) / 100, ph: Math.round(clamp(a.h, 0.5, 300) * 100) / 100,
       rot: Math.round(num(a.rot) * 10) / 10 % 360, flip: a.flip ? 'y' : '', pz: Math.round(num(a.z)), on: String(a.on || '') };
@@ -579,7 +623,7 @@ var Sale = (function () {
     list.forEach(function (id) { setPending(db, item(db, id), o, now); });
     if (fam.length > 1) refresh(db, fam[0], now);
     var c = contact(db, o.contactId);
-    note(db, now, 'accepted', 'You accepted ' + who(c) + "'s " + o.kind + ' offer of $' + o.amount + ' on ' + list.join(', ') + '. Pending until ' + fmt(now + DAY) + '.', list);
+    note(db, now, 'accepted', 'You accepted ' + who(c) + "'s " + o.kind + ' offer of $' + o.amount + ' on ' + list.join(', ') + '. Pending until ' + fmt(now + pendMs()) + '.', list);
     return { ok: true };
   }
 
@@ -621,7 +665,7 @@ var Sale = (function () {
     list.forEach(function (id) { var x = item(db, id); if (x && x.status === 'Pending' && x.pendingOffer === it.pendingOffer) { x.status = 'Available'; x.pendingOffer = ''; x.pendingUntil = ''; x.windowEnds = ''; } });
     if (a.toOfferId) return accept(db, { offerId: a.toOfferId }, now);
     // Items with backup offers reopen their offer window (rule 22); others are Available.
-    list.forEach(function (id) { var x = item(db, id); if (x && x.status === 'Available' && openOffersOn(db, id).length) { x.status = 'Offers open'; x.windowEnds = now + DAY; } });
+    list.forEach(function (id) { var x = item(db, id); if (x && x.status === 'Available' && openOffersOn(db, id).length) { x.status = 'Offers open'; x.windowEnds = now + offerMs(); } });
     note(db, now, 'released', 'Pending released on ' + list.join(', ') + (old ? ' (' + (contact(db, old.contactId) || {}).name + ')' : '') + '.', list);
     return { ok: true };
   }
@@ -700,13 +744,13 @@ var Sale = (function () {
         shelf: isOn(it.shelf), spots: isOn(it.spots), cut: it.cut || '', host: it.host || '', floor: floorOf(it.room),
         px: num(it.px), py: num(it.py), ph: num(it.ph), rot: num(it.rot), flip: isOn(it.flip), pz: num(it.pz), boxLink: it.boxLink || '', boxList: it.boxList || '', boxCount: it.boxCount || '', boxNote: it.boxNote || '',
         lot: it.lot || '', lotOnly: isOn(it.lotOnly), noChest: isOn(it.noChest), dsp: dspOf(it), on: it.on || '', draft: isDraft(it),
-        copyOf: it.copyOf || '', qty: it.copyOf ? 0 : family(db, it).length,
+        extra: extraOf(db, it, true), copyOf: it.copyOf || '', qty: it.copyOf ? 0 : family(db, it).length,
         status: it.status, windowEnds: it.windowEnds, pendingUntil: it.pendingUntil, soldPrice: it.soldPrice, soldAt: it.soldAt,
         created: it.created, pending: p ? offerOut(db, p) : null, offers: open, favCount: favs.length,
         favContacts: favs.filter(function (f) { return f.contactId; }).map(function (f) { return contactOut(contact(db, f.contactId)); }) };
     });
     var offers = db.offers.slice().sort(function (a, b) { return num(b.created) - num(a.created); }).map(function (o) { return offerOut(db, o); });
-    return { now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.filter(function (c) { return !c.merged; }).map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
+    return { mapV: CFG.v, store: storesOut(db, true), now: now, items: items, floors: FLOORS, subs: SUBS, chestPos: db.meta.chestPos || null, decor: db.meta.decor || {}, floorN: db.meta.floorN || {}, flat: db.meta.flat || {}, offers: offers, contacts: db.contacts.filter(function (c) { return !c.merged; }).map(contactOut), requests: reqs(db).slice().sort(function (x, y) { return num(y.time) - num(x.time); }).map(function (r) { return reqOut(db, r, true); }), reqStatus: REQ_STATUS, ackAt: num(db.meta.ackAt), log: db.log.slice().reverse().slice(0, 300), totals: totals(db), rooms: ROOMS };
   }
   // Admin lists show your own name for a person first (Who's who), then the name they typed.
   function contactOut(c) {
@@ -754,12 +798,37 @@ var Sale = (function () {
   var adminActions = { addItem: addItem, updateItem: updateItem, accept: accept, declineAll: declineAll, declineOne: declineOne,
     extendPending: extendPending, release: release, markSold: markSold, relist: relist,
     addDisplay: addDisplay, updateDisplay: updateDisplay, placeSpot: placeSpot, place: place, unplace: unplace, saveDecor: saveDecor, resetDecor: resetDecor, setWidth: setWidth, setFlat: setFlat, goLive: goLive, setQty: setQty,
-    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack, whoEdit: whoEdit, whoMerge: whoMerge };
+    reqUpdate: reqUpdate, reqLink: reqLink, reqUnlink: reqUnlink, ack: ack, whoEdit: whoEdit, whoMerge: whoMerge, saveStore: saveStore };
 
-  return { slice: slice, roomTotal: roomTotal, MAXW: MAXW, ROOMS: ROOMS, FLOORS: FLOORS, SUBS: SUBS, floorOf: floorOf, floorInfo: floorInfo, parentOf: parentOf, fits: fits, subsOf: subsOf, portalOf: portalOf, spotFloor: spotFloor, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
+  return { useMap: useMap, cfg: CFG, slice: slice, roomTotal: roomTotal, get MAXW() { return MAXW; }, ROOMS: ROOMS, FLOORS: FLOORS, SUBS: SUBS, floorOf: floorOf, floorInfo: floorInfo, parentOf: parentOf, fits: fits, subsOf: subsOf, portalOf: portalOf, spotFloor: spotFloor, migrate: migrate, sizeText: sizeText, roomName: roomName, roomCode: roomCode, empty: empty, publicView: publicView, adminView: adminView,
     sweep: sweep, totals: totals, buyerActions: buyerActions, adminActions: adminActions, fmt: fmt, DAY: DAY };
 })();
+if (typeof SALE_MAP !== 'undefined') { try { Sale.useMap(SALE_MAP); } catch (e) { if (typeof console !== 'undefined') console.error(e); } } // the site: sale-map.js loads first
 if (typeof module !== 'undefined') module.exports = Sale;
+/* Dec 22, Google script only: read the sale map from the site's GitHub. The last good copy is kept in the script's properties
+   and used on every run. The 30-minute job looks for a new one; visitors never wait for it. The admin page can ask right away
+   (action mapCheck). The map is data only: it is parsed as JSON and checked by useMap, never run as code. */
+var SALE_WEB = false;
+if (typeof UrlFetchApp !== 'undefined' && typeof PropertiesService !== 'undefined') (function () {
+  var URL = 'https://raw.githubusercontent.com/mustangmovingsale/mustangmovingsale.github.io/main/sale-map.js';
+  var P = PropertiesService.getScriptProperties(), last = '';
+  function load() { var n = Number(P.getProperty('MAP_N') || 0), t = ''; for (var i = 0; i < n; i++) t += P.getProperty('MAP_' + i) || ''; return t; }
+  function store(t) { var o = {}, n = Math.ceil(t.length / 2500); for (var i = 0; i < n; i++) o['MAP_' + i] = t.substr(i * 2500, 2500); o.MAP_N = String(n); P.setProperties(o); }
+  try { last = load(); if (last) Sale.useMap(JSON.parse(last)); } catch (e) {}
+  Sale.mapCheck = function () {
+    var r = UrlFetchApp.fetch(URL + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Sale map: the file could not be read (' + r.getResponseCode() + ').');
+    var t = r.getContentText(), a = t.indexOf('var SALE_MAP'), b = t.lastIndexOf('}'); a = t.indexOf('{', a < 0 ? 0 : a);
+    if (a < 0 || b < a || b - a > 60000) throw new Error('Sale map: the file is not readable.');
+    var m = JSON.parse(t.slice(a, b + 1)), s = JSON.stringify(m), v = Sale.useMap(m);
+    if (s !== last) { store(s); last = s; }
+    return v;
+  };
+  Sale.adminActions.mapCheck = function () { try { return { ok: true, v: Sale.mapCheck() }; } catch (e) { e.user = true; throw e; } };
+  if (typeof run === 'function') { var webRun = run; run = function (req) { SALE_WEB = true; return webRun(req); }; } // a page called: don't look for a new map
+  var baseSweep = Sale.sweep;
+  Sale.sweep = function (db, now) { if (!SALE_WEB) { try { Sale.mapCheck(); } catch (e) {} } return baseSweep(db, now); };
+})();
 // Dec 19: buyers' optional "best time to contact" gets its own column in the Buyers sheet (Google script only).
 if (typeof TABLES !== 'undefined' && TABLES.Buyers && TABLES.Buyers.indexOf('bestTime') < 0) TABLES.Buyers.push('bestTime');
 function buyersSetup() { // run once from the script editor: adds the bestTime header to the Buyers sheet

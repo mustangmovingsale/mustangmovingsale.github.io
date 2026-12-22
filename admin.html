@@ -203,9 +203,11 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="logic.js?v=13"></script>
+<script src="sale-map.js?v=1"></script>
+<script src="logic.js?v=14"></script>
+<script src="mapcheck.js?v=1"></script>
 <script src="fb-logic.js?v=14"></script>
-<script src="api.js?v=10"></script>
+<script src="api.js?v=11"></script>
 <script src="floor.js?v=19"></script>
 <script src="decor/decor-data.js?v=9"></script>
 <script src="decor.js?v=8"></script>
@@ -262,7 +264,7 @@ $('signin').onclick = signin; $('pw').onkeydown = function (e) { if (e.key === '
 // Dec 18: one sign-in per device for the whole site. With a saved sign-in, never show the password box
 // unless the saved one stops working (e.g., the password was changed).
 if (PW) { $('login').hidden = true; $('signingIn').hidden = false; $('pw').value = PW; signin(); }
-function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); }); }
+function reload() { return call('admin').then(function (d) { A = d; render(); AdminBar.counts(A); SaleMap.auto(); }); }
 // Dec 20: the minute refresh never redraws over something being typed or picked. While a form is open
 // (Add item, Add a lot, editing an item) or a field has the cursor, it just updates the counts and redraws later.
 function formBusy() {
@@ -624,7 +626,7 @@ function people() {
 function totals() {
   var t = A.totals;
   var s = [['Items sold', t.soldCount], ['Sales so far', '$' + t.soldDollars.toLocaleString()], ['Pending items', t.pendingCount], ['Pending dollars', '$' + t.pendingDollars.toLocaleString()], ['Offers open', t.offersOpen], ['Available', t.available], ['Listed', t.listed]];
-  var h = '<h2>Totals</h2><div class="stats">' + s.map(function (x) { return '<div class="stat"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>';
+  var h = '<h2>Totals</h2>' + SaleMap.card() + '<div class="stats">' + s.map(function (x) { return '<div class="stat"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>';
   var sold = A.items.filter(function (i) { return i.status === 'Sold'; }).sort(function (a, b) { return a.soldAt - b.soldAt; }), run = 0;
   h += '<div class="card" style="overflow-x:auto"><h3 style="margin-top:0">Sold items</h3><table><tr><th>#</th><th>Item</th><th>Room</th><th>Listed</th><th>Sold for</th><th>Running total</th><th>Sold on</th></tr>' +
     sold.map(function (i) { run += Number(i.soldPrice) || 0; return '<tr><td>' + i.id + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.roomName) + '</td><td>' + (i.price ? '$' + i.price : 'Offer') + '</td><td><b>$' + i.soldPrice + '</b></td><td>$' + run.toLocaleString() + '</td><td>' + when(i.soldAt) + '</td></tr>'; }).join('') + '</table></div>';
