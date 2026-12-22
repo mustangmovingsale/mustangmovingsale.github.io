@@ -36,3 +36,31 @@ body:not(.outside) #entrance{display:none}
   .en-cap .btns3 .btn{flex:1 1 100%}
 }
 @media (prefers-reduced-motion:reduce){.en-stage{transition:none}.en-door{animation:none}}
+/* Dec 22: computer only, front page only: no blue list buttons in the header (the same two are in the box below; every page past
+   this one keeps them), and a shorter top: title + pickup + search on one line, all the header buttons on the next. */
+@media (min-width:761px){body.outside:not(.phone) #fbLink{display:none}}
+@media (min-width:901px){
+  body.outside:not(.phone) header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding-top:8px;padding-bottom:8px}
+  body.outside:not(.phone) .toprow{display:contents}
+  body.outside:not(.phone) .tabs{display:none}
+  body.outside:not(.phone) .brand .logo{width:46px;height:44px}
+  body.outside:not(.phone) .pickrow{order:1;flex:1 1 480px;min-width:0;flex-wrap:nowrap;justify-content:flex-end;padding:0 42px 0 0}
+  body.outside:not(.phone) .pickup{line-height:1.3}
+  body.outside:not(.phone) .searchbar{flex:0 1 380px}
+  body.outside:not(.phone) .searchbar input{min-height:38px;min-width:0;padding:6px 16px}
+  body.outside:not(.phone) header .actions{order:2;flex:1 1 100%;margin:0;justify-content:flex-start}
+  body.outside:not(.phone) .site-ver-top{margin-left:auto}
+  body.outside:not(.phone) .banner{margin-top:12px;padding:8px 16px}
+  body.outside:not(.phone) .banner .btn{padding:6px 14px;min-height:40px}
+  body.outside:not(.phone) .en{margin-top:12px}
+  body.outside:not(.phone) .en-pick{padding:10px 16px;margin-bottom:12px}
+  body.outside:not(.phone) .en-pick .ep>p{margin-top:4px}
+  body.outside:not(.phone) .en-pick .hunt{margin-top:4px;padding-top:8px}
+  body.outside:not(.phone) .en-pick .hunt .btn{padding:6px 14px;min-height:40px}
+}
+@media (min-width:901px){
+  body.outside:not(.phone) .searchbar{flex-basis:420px}
+  body.outside:not(.phone) .en-pick h2{text-wrap:balance}
+  body.outside:not(.phone) .banner,body.outside:not(.phone) .en-pick .hunt{flex-wrap:nowrap}
+  body.outside:not(.phone) .banner .btn,body.outside:not(.phone) .en-pick .hunt .btn,body.outside:not(.phone) .en-pick .hunt h2{flex:none}
+}
