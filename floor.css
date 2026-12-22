@@ -95,6 +95,8 @@ body.sfz-open{overflow:hidden}
 .sf-admin{margin:12px 0 14px}.sf-admin .btn{display:inline-block;text-decoration:none;padding:10px 18px}
 /* Part 4: movable decor + painted display frames */
 .sf-scene,.sf-unitbox{isolation:isolate}
+.sf-soon{position:absolute;filter:drop-shadow(0 1px 1.5px rgba(45,28,8,.55)) drop-shadow(2px 4px 5px rgba(45,28,8,.22))} /* Dec 22: coming-soon pieces */
+.sf-soon>img{height:100%;width:auto;display:block;max-width:none}
 .sf-dec{position:absolute;pointer-events:none}
 .sf-dec>img{height:100%;width:auto;display:block;max-width:none}
 .dsp-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}

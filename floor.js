@@ -77,6 +77,8 @@ var Floor = (function () {
   function pieceHtml(i, all, small, k) {
     var kids = i.shelf && !i.spots ? onHost(all, i.id) : [];
     var t = tagText(i), sm = small || i.ph < SMALL, portal = Sale.portalOf(i);
+    // Dec 22: a display-only piece that isn't a shelf or an entrance is "coming soon": it dresses the room, nothing opens.
+    if (i.kind === 'fixture' && !i.shelf && !portal) return '<div class="sf-soon" title="' + esc(i.name) + ': coming soon" style="' + posStyle(i, 0, k) + '">' + imgTag(pic(i), i.flip, i.name + ', coming soon') + '</div>';
     return '<div class="sf-it' + (sm ? ' sm' : '') + (i.shelf ? ' unit' : '') + (i.dsp ? ' dspf' : '') + (portal ? ' portal' : '') + (i.status === 'Sold' ? ' sold' : '') + '" role="button" tabindex="0" data-sf="' + i.id + '"' +
       (i.shelf ? ' data-unit="' + i.id + '"' : '') + ' style="' + posStyle(i, 0, k) + '" aria-label="' + esc(i.name + (t ? ', ' + t : '')) + '">' +
       imgTag(pic(i), i.flip, i.name) + dspSvg(i) +
