@@ -1,4 +1,4 @@
-/* Shops inside a room (Dec 20, 2026): the Pewter Shop in the living room and, Dec 21, the Stained Glass Room in the primary bedroom (computer site only).
+/* Shops inside a room (Dec 20, 2026): the Pewter Shop in the living room and, Dec 21, the Stained Glass Room in the primary bedroom, and Dec 22, the Sports Collectibles Room in the exercise room (computer site only).
    A shop is a sub-floor (Sale.SUBS in logic.js): its own painted sales floor whose pieces keep their parent room,
    so every piece still counts and lists in the parent room (Living room totals include the Pewter Shop).
    A sign hanging in the parent room opens it: any item whose boxLink reads "room:PS". The sign starts as

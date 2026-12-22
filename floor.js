@@ -8,12 +8,13 @@ var Floor = (function () {
     KD: { src: 'img/floor-KD.jpg?v=3', ar: 1493 / 640 },
     M: { src: 'img/floor-M.jpg?v=3', ar: 1493 / 640 },
     GS: { src: 'img/floor-GS.jpg?v=3', ar: 1493 / 640 },
-    B2: { src: 'img/floor-B2.jpg?v=3', ar: 1493 / 640 },
+    B2: { src: 'img/empty/floor-B2.jpg?v=4', ar: 1493 / 640 }, // Dec 22: Bedroom 2 became the Exercise room (Gemini, empty gym)
     O: { src: 'img/floor-O.jpg?v=2', ar: 1493 / 640 },
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
     PS: { src: 'img/floor-PS.jpg', ar: 1493 / 640 } // Dec 20: the Pewter Shop inside the living room (Gemini, colonial shop)
     , SG: { src: 'img/empty/floor-SG.jpg?v=2', ar: 1493 / 640 } // Dec 21: the Stained Glass Room inside the primary bedroom (Gemini, stone chapel gallery)
+    , SC: { src: 'img/empty/floor-SC.jpg?v=1', ar: 1493 / 640 } // Dec 22: the Sports Collectibles Room inside the exercise room (Gemini; pale sports wallpaper and carpet, left empty on purpose)
   };
   var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
   var CHEST = 'img/chest-level.png'; // Dec 19: leveled version of chest-closed.png so it sits flat on crates and platforms

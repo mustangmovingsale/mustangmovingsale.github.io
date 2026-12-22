@@ -118,7 +118,7 @@ body.sfz-open{overflow:hidden}
 .sf-it.portal:hover>.enter,.sf-it.portal:focus-visible>.enter{opacity:1}
 @keyframes goPulse{0%,100%{box-shadow:0 3px 6px rgba(40,20,5,.3)}50%{box-shadow:0 0 0 4px rgba(255,214,140,.55),0 3px 8px rgba(40,20,5,.35)}}
 body.in-shop #sfTitle{font-family:'Libre Caslon Text',Georgia,serif;color:#3B2412;letter-spacing:.5px}
-#floorPage[data-floor="SG"] #sfTitle{color:#1F4E8C}
+#floorPage[data-floor="SG"] #sfTitle,#floorPage[data-floor="SC"] #sfTitle{color:#1F4E8C}
 #floorPage[data-floor="PS"] #sfTitle::after{content:" · Estab. 1788";font-size:.5em;color:#7A5530;font-style:italic}
 .sf-signsale{margin:6px 0;font-weight:600;color:#3B2412}
 /* Dec 20: Pewter Shop pieces are painted into the room; their tap areas are invisible, so hovering shows a soft glow box */

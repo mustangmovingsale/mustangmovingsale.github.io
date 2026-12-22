@@ -16,7 +16,7 @@ var Who = (function () {
     item: 'Item pages', photos: 'Full-screen photos', search: 'Search results', chest: 'Treasure chest', box: 'Treasure boxes', collection: 'Collections',
     grab: 'Grab It window', offer: 'Offer window', bulkOffer: 'Whole-house offer window', bundles: 'My bundles', mine: 'My offers and favorites', request: 'Looking for something window',
     message: 'Message window', favorites: 'My favorites', qr: 'QR code & share', thanks: 'Thank-you messages', dialog: 'Other pop-ups',
-    room_LR: 'Living room', room_KD: 'Kitchen & dining', room_M: 'Primary bedroom', room_GS: 'Guest suite', room_B2: 'Bedroom 2', room_O: 'Office', room_G: 'Garage', room_S: 'Shop', room_PS: 'Pewter Shop', room_SG: 'Stained Glass Room',
+    room_LR: 'Living room', room_KD: 'Kitchen & dining', room_M: 'Primary bedroom', room_GS: 'Guest suite', room_B2: 'Exercise room', room_O: 'Office', room_G: 'Garage', room_S: 'Shop', room_PS: 'Pewter Shop', room_SG: 'Stained Glass Room', room_SC: 'Sports Collectibles Room',
     // actions
     search: 'Searches', bundleAdd: 'Added to a bundle', favorite: 'Favorites', lookup: 'Looked up their offers', raise: 'Raised an offer', bundleOffer: 'Bundle offers',
     toFacebook: 'Went to Facebook', toVinted: 'Went to Vinted', wholeProperty: 'Whole property view',

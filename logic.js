@@ -5,23 +5,23 @@ var Sale = (function () {
 
   var ROOMS = [
     ['LR', 'Living room'], ['K', 'Kitchen'], ['D', 'Dining'], ['M', 'Primary bedroom'],
-    ['B2', 'Bedroom 2'], ['O', 'Office'], ['GS', 'Guest suite'], ['E', 'Entry'],
+    ['B2', 'Exercise room'], ['O', 'Office'], ['GS', 'Guest suite'], ['E', 'Entry'],
     ['H', 'Halls and closets'], ['BA', 'Bathrooms'], ['L', 'Laundry'], ['G', 'Garage'],
     ['S', 'Shop'], ['P', 'Screened porch'], ['Y', 'Backyard']
   ];
   // The 8 tagged areas that get a sales floor (Kitchen and Dining share one).
   var FLOORS = [
     ['LR', 'Living room', ['LR']], ['KD', 'Kitchen & dining', ['K', 'D']], ['M', 'Primary bedroom', ['M']], ['GS', 'Guest suite', ['GS']],
-    ['B2', 'Bedroom 2', ['B2']], ['O', 'Office', ['O']], ['G', 'Garage', ['G']], ['S', 'Shop', ['S']]
+    ['B2', 'Exercise room', ['B2']], ['O', 'Office', ['O']], ['G', 'Garage', ['G']], ['S', 'Shop', ['S']]
   ];
   // Dec 20: shops inside a room. A sub-floor is its own sales floor that belongs to a parent room: its pieces keep the
   // parent's room code (so they count and list in that room) but are placed on the sub-floor ('F:PS').
   // [key, name, parent floor]. Reached from a sign hanging in the parent room (see Sale.portalOf).
-  var SUBS = [['PS', 'Pewter Shop', 'LR'], ['SG', 'Stained Glass Room', 'M']];
+  var SUBS = [['PS', 'Pewter Shop', 'LR'], ['SG', 'Stained Glass Room', 'M'], ['SC', 'Sports Collectibles Room', 'B2']];
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
-  var SLICES = { PS: [47, 55], SG: [37.04, 63.36], LR: [44, 54.5], KD: [47.6, 56], M: [50.6, 58.6], GS: [50.4, 59.6], B2: [43.8, 51.8], O: [50.8, 61.8], G: [44, 66], S: [44, 66] };
+  var SLICES = { PS: [47, 55], SG: [37.04, 63.36], SC: [38.781, 60.5492], LR: [44, 54.5], KD: [47.6, 56], M: [50.6, 58.6], GS: [50.4, 59.6], B2: [43.5365, 57.4682], O: [50.8, 61.8], G: [44, 66], S: [44, 66] };
   var MAXW = 12;
   function slice(key) { return SLICES[key] || [44, 54]; }
   function roomTotal(key, n) { var s = slice(key); return 100 + (Math.max(1, n || 1) - 1) * (s[1] - s[0]); }
