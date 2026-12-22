@@ -82,3 +82,5 @@ a{color:var(--navy)}
 
 /* Dec 19: Help ? in the header's top-right corner (opens the guide) */
 .helpq{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--navy);color:var(--navy);background:#fff;font:800 16px/24px Inter,system-ui,sans-serif;text-align:center;text-decoration:none;align-self:flex-start}.helpq:hover{background:#EEF3FA}
+
+.card .ph img.iscut{padding:14px;box-sizing:border-box}

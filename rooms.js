@@ -32,7 +32,7 @@ var Rooms = (function () {
   function stCls(s) { return s === 'Offers open' ? 'Offers' : s; }
   function pill(s) { return '<span class="pill p-' + stCls(s) + '">' + esc(s === 'Offers open' ? 'Offers in' : s) + '</span>'; }
   function priceTxt(i) { return i.lotOnly ? 'Whole lot only' : (i.price ? dollars(i.price) + (i.qty > 1 ? ' each' : '') : 'Make an offer'); }
-  function thumb(i) { return i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
+  function thumb(i) { return cardPic(i) ? '<img' + (cardCut(i) ? ' class="iscut"' : '') + ' src="' + esc(phSz(cardPic(i), 400)) + '" alt="" loading="lazy">' : '<span class="ph2">' + (i.kind === 'box' ? '🧰' : '📷') + '</span>'; }
   function items() { return V ? V.items : []; }
   function boxes() { return items().filter(function (i) { return i.kind === 'box' && !i.noChest; }); } // only boxes kept in the treasure chest
   // Dec 19: the chest is only where you put it (any room). Not placed = not on any floor.
@@ -79,7 +79,7 @@ var Rooms = (function () {
     closePop();
     var i = itemById(id); if (!i || !anchor) return;
     popEl = document.createElement('div'); popEl.className = 'sf-pop';
-    popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="">' : '<img alt="">') +
+    popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (cardPic(i) ? '<img' + (cardCut(i) ? ' class="iscut"' : '') + ' src="' + esc(phSz(cardPic(i), 400)) + '" alt="">' : '<img alt="">') +
       '<div class="in"><div class="r1"><h4>' + esc(i.name) + '</h4><b>' + priceTxt(i) + '</b></div>' +
       (i.size ? '<div style="font-size:14px;font-weight:600">📏 ' + esc(i.size) + '</div>' : '') +
       (i.favs >= 2 ? '<div style="color:var(--red);font-weight:700;font-size:14px">♥ ' + i.favs + ' people love this</div>' : '') +

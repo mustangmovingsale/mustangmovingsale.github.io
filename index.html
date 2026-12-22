@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.21-2120">
+<meta name="site-version" content="2026.12.21-2124">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -112,7 +112,7 @@ textarea{min-height:80px}
 @media (max-width:520px){.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.brand b{font-size:17px}.btns .btn{flex:1 1 40%}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="rooms.css?v=10">
+<link rel="stylesheet" href="rooms.css?v=11">
 <link rel="stylesheet" href="fun.css">
 <link rel="stylesheet" href="floor.css?v=11">
 <link rel="stylesheet" href="dollhouse.css?v=2">
@@ -246,11 +246,11 @@ textarea{min-height:80px}
 <script src="decor/decor-data.js?v=8"></script>
 <script src="decor.js?v=8"></script>
 <script src="displays.js?v=5"></script>
-<script src="picsize.js?v=1"></script>
+<script src="picsize.js?v=2"></script>
 <script src="viewer.js?v=6"></script>
 <script src="bundles.js?v=2"></script>
 <script src="shops.js?v=3"></script>
-<script src="rooms.js?v=30"></script>
+<script src="rooms.js?v=31"></script>
 <script src="requests.js?v=1"></script>
 <script src="dollhouse.js?v=7"></script>
 <script src="nav.js?v=3"></script>
@@ -386,7 +386,7 @@ function collCard(name, pcs) {
   var pt = !open.length ? '' : !prices.length ? '<span class="price offer">Make an offer</span>' : '<span class="price">' + (lo === hi ? dollars(lo) + ' each' : 'From ' + dollars(lo)) + '</span>';
   var isNew = pcs.some(function (x) { return x.isNew; });
   return '<article class="card">' +
-    '<div style="position:relative"><button class="ph" data-coll="' + esc(name) + '" aria-label="See all ' + pcs.length + ' pieces of ' + esc(name) + '">' + (main.photos[0] ? '<img src="' + esc(main.photos[0]) + '" alt="' + esc(name) + '" loading="lazy">' : 'Photo coming soon') +
+    '<div style="position:relative"><button class="ph" data-coll="' + esc(name) + '" aria-label="See all ' + pcs.length + ' pieces of ' + esc(name) + '">' + (cardPic(main) ? '<img' + (cardCut(main) ? ' class="iscut"' : '') + ' src="' + esc(cardPic(main)) + '" alt="' + esc(name) + '" loading="lazy">' : 'Photo coming soon') +
     (!open.length ? '<span class="stamp">Sold</span>' : '') + '</button><span class="status st-Available">📚 ' + pcs.length + ' pieces</span></div>' +
     '<div class="cb"><div class="nm"><h3>' + esc(name) + '</h3>' + pt + '</div>' +
     '<p class="size">' + (open.length === pcs.length ? 'All ' + pcs.length + ' still available' : open.length + ' of ' + pcs.length + ' still available') + '</p>' +
@@ -398,7 +398,7 @@ function card(i) {
   var st = i.status === 'Offers open' ? 'Offers' : i.status;
   var inB = bundle.indexOf(i.id) >= 0, sold = i.status === 'Sold';
   return '<article class="card">' +
-    '<div style="position:relative"><button class="ph" data-open="' + i.id + '" aria-label="See ' + esc(i.name) + '">' + (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="' + esc(i.name) + '" loading="lazy">' : 'Photo coming soon') +
+    '<div style="position:relative"><button class="ph" data-open="' + i.id + '" aria-label="See ' + esc(i.name) + '">' + (cardPic(i) ? '<img' + (cardCut(i) ? ' class="iscut"' : '') + ' src="' + esc(cardPic(i)) + '" alt="' + esc(i.name) + '" loading="lazy">' : 'Photo coming soon') +
     (sold ? '<span class="stamp">Sold</span>' : '') + '</button><span class="status st-' + st + '">' + esc(i.status) + '</span>' +
     '<button class="heart" data-fav="' + i.id + '" aria-label="' + (myFavs[i.id] ? 'Remove from' : 'Add to') + ' my favorites">' + (myFavs[i.id] ? '♥' : '♡') + ' ' + i.favs + '</button></div>' +
     '<div class="cb"><div class="nm"><h3>' + esc(i.name) + '</h3>' + (i.price ? '<span class="price">' + dollars(i.price) + '</span>' : '<span class="price offer">Make an offer</span>') + '</div>' +
@@ -589,7 +589,7 @@ AdminBar.init();
 load(); setInterval(load, 120000);
 </script>
 <script src="emailfix.js?v=2"></script>
-<script src="phone.js?v=10"></script>
+<script src="phone.js?v=11"></script>
 <script src="counts.js?v=2"></script>
 <script src="version.js?v=6"></script>
 <script src="fblink.js?v=11"></script>

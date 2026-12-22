@@ -7,3 +7,8 @@ function phSz(u, w) {
   u = String(u);
   return /^https:\/\/lh3\.googleusercontent\.com\/d\/[^=?#\/]+$/.test(u) ? u + '=w' + (w || 400) : u;
 }
+/* Dec 21, 2026: collections whose pieces show their cutout (no background) on hover cards, small pictures and list
+   cards. The item page keeps the real photos. Add a collection's name here to give it the same look. */
+var CUT_CARDS = ['Myth & Magic'];
+function cardCut(i) { return !!(i && i.cut && CUT_CARDS.indexOf(i.collection) >= 0); }
+function cardPic(i) { return cardCut(i) ? i.cut : (i && i.photos && i.photos[0]) || ''; }

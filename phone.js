@@ -77,14 +77,14 @@ var Phone = (function () {
     if (g.coll) {
       var m = Rooms.mainOf(g.pcs), open = g.pcs.filter(function (x) { return x.status !== 'Sold'; });
       return '<article class="pc"><button class="pc-ph" data-coll="' + esc(g.coll) + '" aria-label="See all ' + g.pcs.length + ' pieces of ' + esc(g.coll) + '">' +
-        (m.photos[0] ? '<img src="' + esc(m.photos[0]) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') + (open.length ? '' : '<span class="pc-stamp">Sold</span>') + '</button>' +
+        (cardPic(m) ? '<img src="' + esc(cardPic(m)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') + (open.length ? '' : '<span class="pc-stamp">Sold</span>') + '</button>' +
         '<span class="pc-st c">📚 ' + g.pcs.length + ' pieces</span>' +
         '<button class="pc-b" data-coll="' + esc(g.coll) + '"><b>' + esc(g.coll) + '</b><span class="pc-pr">' + (g.inf.price ? 'From ' + dollars(g.inf.price) : open.length ? 'Make an offer' : 'Sold') + '</span>' +
         '<small>' + open.length + ' of ' + g.pcs.length + ' available</small>' + collTimer(g.pcs) + '</button></article>';
     }
     var i = g.i, sold = i.status === 'Sold', box = i.kind === 'box';
     return '<article class="pc"><button class="pc-ph" data-open="' + i.id + '" aria-label="See ' + esc(i.name) + '">' +
-      (i.photos[0] ? '<img src="' + esc(i.photos[0]) + '" alt="" loading="lazy">' : '<span class="pc-no">' + (box ? '🧰' : '📷') + '</span>') + (sold ? '<span class="pc-stamp">Sold</span>' : '') + '</button>' +
+      (cardPic(i) ? '<img src="' + esc(cardPic(i)) + '" alt="" loading="lazy">' : '<span class="pc-no">' + (box ? '🧰' : '📷') + '</span>') + (sold ? '<span class="pc-stamp">Sold</span>' : '') + '</button>' +
       '<span class="pc-st s-' + (i.status === 'Offers open' ? 'Offers' : i.status) + '">' + (box ? '🧰 ' : '') + esc(stLabel(i.status)) + '</span>' +
       (box ? '' : '<button class="pc-heart" data-fav="' + i.id + '" aria-label="' + (myFavs[i.id] ? 'Remove from' : 'Add to') + ' my favorites">' + (myFavs[i.id] ? '♥' : '♡') + (i.favs ? ' ' + i.favs : '') + '</button>') +
       '<button class="pc-b" data-open="' + i.id + '"><b>' + esc(i.name) + '</b><span class="pc-pr' + (i.price ? '' : ' o') + '">' + (i.lotOnly ? 'Whole lot only' : i.price ? dollars(i.price) + (i.qty > 1 ? ' each' : '') : 'Make an offer') + '</span>' +
@@ -92,7 +92,7 @@ var Phone = (function () {
       (i.size ? '<small>📏 ' + esc(i.size) + '</small>' : '') + timer(i) + '</button></article>';
   }
   function mini(i) {
-    return '<button class="pv-mini" data-open="' + i.id + '">' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
+    return '<button class="pv-mini" data-open="' + i.id + '">' + (cardPic(i) ? '<img src="' + esc(phSz(cardPic(i), 400)) + '" alt="" loading="lazy">' : '<span class="pc-no">📷</span>') +
       '<b>' + esc(i.name) + '</b><span>' + (i.price ? dollars(i.price) : 'Make an offer') + '</span></button>';
   }
 
