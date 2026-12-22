@@ -65,6 +65,7 @@ var Fb = (function () {
       (r.twin ? '<div class="m"><span class="fbtag gone">Hidden from buyers: same item as the Facebook ad “' + esc(r.twin) + '”</span></div>' : '') +
       '<div class="m"><span class="fbwho">' + whoName(r.who) + '</span> · ' + (gone ? '<span class="fbtag gone">' + (vt ? 'Sold or removed on Vinted ' : r.fbs === 'Sold' ? 'Sold on Facebook, noticed ' : r.fbs === 'Removed' ? 'Removed from Facebook, noticed ' : 'Not on her active list since ') + when(r.goneAt) + '</span>' : 'Found ' + when(r.firstSeen)) + '</div>' +
       (!gone && !vt && r.fbs === 'Pending' ? '<div class="m"><span class="fbtag">⏳ Pending on Facebook' + (r.status === 'Added' ? ' (buyers can still make offers here)' : '') + '</span></div>' : '') +
+      (gone && !vt && r.fbs === 'Sold' && r.item && !stillUp(r) && ((A && A.items) || []).some(function (x) { return x.id === r.item && x.status === 'Hidden'; }) ? '<div class="m"><b>Off your site.</b> To count the sale, mark ' + esc(r.item) + ' Sold in Items with the price.</div>' : '') +
       (gone && !vt && stillUp(r) ? '<div class="m"><b>Still for sale on your site as ' + esc(r.item) + '.</b> If it sold, mark it Sold in Items.</div>' : '') +
       '<div class="bt">' + b + '</div></div></div>';
   }
@@ -156,7 +157,7 @@ var Fb = (function () {
       '<div class="fbsub">On the sale site (' + on.length + ') <a class="small" href="fb.html" target="_blank" style="font:600 14px Inter,system-ui,sans-serif;margin-left:8px">See the page buyers see ↗</a></div>' +
       (on.length ? onSite(on) : grid(on, 'None yet. Tap ➕ Add on a new ad to put it on the sale site\'s "More Items list" page.')) +
       '<details id="fbArch"' + (openArch ? ' open' : '') + '><summary>Archived (' + ar.length + ')</summary>' + grid(ar, 'Nothing archived.') + '</details>' +
-      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook or Vinted (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that sold or were removed land here (pending ones stay with the current ads). Facebook ones stay on the sale site until you mark the item Sold; Vinted ones that sold or were removed leave the site.') + '</details></div>';
+      '<details id="fbGone"' + (openGone ? ' open' : '') + '><summary>No longer active on Facebook or Vinted (' + gone.length + ')</summary>' + grid(gone, 'None so far. Ads that sold or were removed land here (pending ones stay with the current ads). Sold ones come off the sale site right away; ones removed from Facebook without a sale stay until you mark the item Sold; Vinted ones that sold or were removed leave the site.') + '</details></div>';
     return h;
   }
 
@@ -264,6 +265,8 @@ var Fb = (function () {
     var data; try { data = JSON.parse(decodeURIComponent(m[1])); } catch (e) { window.fbImportResult = { error: 'Bad import data.' }; return; }
     try { history.replaceState(null, '', location.pathname + '?tab=fb'); } catch (e) {}
     var who = data.seller === 'richard' ? 'richard' : data.seller === 'vinted' ? 'vinted' : 'debbie';
+    // Dec 21: an older bookmark doesn't send the missing-ads lookup: say so on every check, and say when it's current.
+    var bm = who === 'vinted' ? '' : data.missing ? '<div style="font-size:15px;font-weight:600;margin-top:8px;color:#B8F0C8">✅ Your 📥 bookmark is up to date.</div>' : '<div style="font-size:15px;font-weight:700;margin-top:8px;color:#FFD98A">⚠️ This is the OLD 📥 bookmark. Drag the 📥 button from the More Items tab to your bookmarks bar again and delete the old one.</div>';
     window.__fbChainTab = true;
     var nx = null; try { nx = JSON.parse(localStorage.getItem('fb_next') || 'null'); } catch (e) {}
     var inChain = !!(nx && Date.now() - nx.at < 30 * 60000);
@@ -284,7 +287,7 @@ var Fb = (function () {
         window.fbImportResult = out;
         if (go) {
           chainSet({ who: go, state: 'ready', i: i + 2, n: st.length, log: log });
-          var el = stepCard(head + stepList(st, log, '', '') +
+          var el = stepCard(head + stepList(st, log, '', '') + bm +
             '<div style="margin-top:12px;color:#FFD98A">Next, step ' + (i + 2) + ': ' + STEP_NAME[go] + '.</div>' +
             '<div style="font-size:15px;font-weight:600;margin-top:4px">Click OK to open it. When ' + (go === 'vinted' ? 'her closet' : 'the listings') + ' show, click the 📥 Sale-site import bookmark again.</div>' +
             '<button id="fbGoNext" style="' + BTN + '">OK, go to step ' + (i + 2) + '</button>');
@@ -293,7 +296,7 @@ var Fb = (function () {
           try { localStorage.removeItem('fb_next'); } catch (e) {}
           chainSet({ who: who, state: 'done', i: st.length, n: st.length, log: log });
           // Dec 21: the check's own tab closes on OK; the admin tab that started it refreshes and shows this summary.
-          var fin = stepCard(head + stepList(st, log, '', '') + '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. Your other admin tab is updated: new ads are there for you to Add or Archive.</div>' +
+          var fin = stepCard(head + stepList(st, log, '', '') + bm + '<div style="margin-top:12px;color:#B8F0C8">🎉 All done. Your other admin tab is updated: new ads are there for you to Add or Archive.</div>' +
             '<button id="fbDoneOk" style="' + BTN + '">OK, close this tab</button>', '#1E6B45');
           fin.querySelector('#fbDoneOk').onclick = function () {
             try { window.close(); } catch (e) {}

@@ -109,13 +109,17 @@
       } else if (st === 'Sold' || st === 'Removed') {
         if (r.live === 'y') { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40) + ': ' + st.toLowerCase()); }
         else if (r.fbs !== st) out.changed++;
+        // Dec 21: sold on Facebook = off the sale site at once (hidden, so no sale price is made up; Richard enters it when he
+        // marks it Sold). Done once, so showing it again by hand sticks. An item with more copies stays: only one sold.
+        var si = st === 'Sold' && r.fbs !== st && r.status === 'Added' ? itemOf(db, r.item) : null;
+        if (si && (si.status === 'Available' || si.status === 'Offers open') && !db.items.some(function (x) { return x.copyOf === si.id; })) { si.status = 'Hidden'; out.off = (out.off || 0) + 1; }
         r.fbs = st;
       } else if (complete && !a.statusOnly && r.live === 'y') out.unsure++; // couldn't be read: left as it is
     });
     if (complete && who === 'vinted') rows(db).forEach(function (r) { var n = num(r.id); if (r.live === 'y' && !got[n] && whoOf(r) === who) { r.live = 'gone'; r.goneAt = now; out.gone++; var gi = itemOf(db, r.item); goneNames.push((gi ? gi.id + ' ' : '') + String(r.title || '').slice(0, 40)); } });
     var m = meta(db); if (!a.statusOnly) m.lastRun = now; if (!a.statusOnly) m.last = { added: out.added, gone: out.gone, pending: out.pending, unsure: out.unsure, back: out.back, listed: out.listed, complete: complete, mode: a.mode || 'full', who: who };
     if (out.added || out.gone) {
-      var txt = (who === 'vinted' ? 'Vinted check (Debbie\'s closet): ' : 'Facebook check (' + (who === 'richard' ? 'Richard' : 'Debbie') + '\'s page): ') + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + (who === 'vinted' ? ' sold or removed on Vinted (' + goneNames.join('; ') + '). They are off the site' : ' sold or removed on Facebook (' + goneNames.join('; ') + '). They stay on the site until you mark them Sold') : ''].filter(Boolean).join(', ') + '.';
+      var txt = (who === 'vinted' ? 'Vinted check (Debbie\'s closet): ' : 'Facebook check (' + (who === 'richard' ? 'Richard' : 'Debbie') + '\'s page): ') + [out.added ? out.added + ' new ad' + (out.added === 1 ? '' : 's') + ' waiting for Add or Archive' : '', out.gone ? out.gone + (who === 'vinted' ? ' sold or removed on Vinted (' + goneNames.join('; ') + '). They are off the site' : ' sold or removed on Facebook (' + goneNames.join('; ') + '). Sold ones are off the site: mark them Sold in Items with the price to count them. Removed ones stay for sale') : ''].filter(Boolean).join(', ') + '.';
       db.log = db.log || []; db.log.push({ id: 'n' + now.toString(36) + 'fb', time: now, type: 'facebook', text: txt, items: '', seen: false, emailed: false });
     }
     syncItems(db, now);
@@ -169,9 +173,9 @@
   /* Facebook ads as real sale items (Dec 19, 2026): every ad Richard adds becomes an item in the
      "Facebook Marketplace" room (FB1, FB2, ...), so buyers can favorite it, bundle it, Grab It or make an
      offer, and it goes Pending/Sold like the house items. The room has no sales floor. The ad row keeps the
-     item's number in its "item" column. Archived ads hide their item. Dec 19: an ad that is
-     sold or removed on Facebook no longer marks its item Sold; the item keeps its status and
-     stays listed, and Richard gets a notice so he can mark it Sold himself. Only Sold takes it off the site. */
+     item's number in its "item" column. Archived ads hide their item. Dec 21: an ad that is
+     Sold on Facebook takes its item off the site (Hidden) and Richard gets a notice to mark it Sold with the price;
+     a Pending ad, or one removed from Facebook without a sale, stays listed. */
   if (!Sale.roomCode('FB')) Sale.ROOMS.push(['FB', 'Facebook Marketplace']);
   function pnum(v) { var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; }
   function itemOf(db, id) { if (!id) return null; for (var i = 0; i < db.items.length; i++) if (db.items[i].id === id) return db.items[i]; return null; }
@@ -188,7 +192,7 @@
         if (it.status === 'Hidden') it.status = 'Available';
         if (open || it.status === 'Available') { it.name = r.title || it.name; var p = pnum(r.price); it.price = p > 0 ? p : ''; if (r.photo && String(it.photos).split(',')[0] !== r.photo) it.photos = r.photo; if (r.desc && !it.details) it.details = r.desc; }
       } else if (it && r.status === 'Added') {
-        if (it.status === 'Hidden') it.status = 'Available'; // gone from Facebook: keep it listed until marked Sold
+        if (it.status === 'Hidden' && r.fbs !== 'Sold') it.status = 'Available'; // removed from Facebook (not sold): keep it listed until marked Sold
       } else if (it && open) it.status = 'Hidden';
     });
     return made;
