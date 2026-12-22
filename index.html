@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="site-version" content="2026.12.22-1042">
+<meta name="site-version" content="2026.12.22-1051">
 <title>Shop Our House: moving sale in Mustang, OK</title>
 <meta name="claude:search" content="A playful moving-sale website for a family home. Visitors tour each room as a watercolor showroom where the real items for sale stand cut out on platforms and shelves with hang-tag prices, then grab, offer on, bundle or favorite them. Like an online estate sale or garage sale catalog.">
 <link rel="stylesheet" href="fonts/fonts.css?v=2">
@@ -116,7 +116,7 @@ textarea{min-height:80px}
 <link rel="stylesheet" href="fun.css">
 <link rel="stylesheet" href="floor.css?v=13">
 <link rel="stylesheet" href="dollhouse.css?v=2">
-<link rel="stylesheet" href="entrance.css?v=5">
+<link rel="stylesheet" href="entrance.css?v=6">
 <link rel="stylesheet" href="viewer.css?v=4">
 <link rel="stylesheet" href="trail.css?v=2">
 <link rel="stylesheet" href="fullscreen.css?v=2">
@@ -164,6 +164,13 @@ textarea{min-height:80px}
   </div>
 
   <section class="en" id="entrance" aria-label="The front of our house">
+    <!-- Dec 22: computer only: the quick way to see everything, then the walk through the house -->
+    <div class="en-pick">
+      <div class="ep"><h2>See everything we have for sale</h2><p>Just click these two buttons.</p></div>
+      <div class="ep"><a class="ep-b blue" href="house.html"><span>🏠 House view Items list <span data-epn="house"></span></span><span>›</span></a><p>Everything for sale inside our house, like furniture, pewter, stained glass, collectibles and comics.</p></div>
+      <div class="ep"><a class="ep-b blue" href="fb.html"><span>🛍️ More Items list <span data-epn="fb"></span></span><span>›</span></a><p>Our other items, also on Facebook Marketplace and Vinted, like Christmas gifts, kitchen things, clothing and video games.</p></div>
+      <div class="ep hunt"><h2>🧭 Rather make it a treasure hunt?</h2><p>Walk through our house room by room and see what you find.</p><button class="btn navy" data-enin="1" title="Go inside and see the house map">Come on in 🚪</button></div>
+    </div>
     <div class="en-frame">
       <div class="en-stage">
         <img src="photos/house/entrance.jpg" alt="The front of our house: garage doors decorated with a nativity scene and the words Moving Sale and Welcome">
@@ -242,7 +249,7 @@ textarea{min-height:80px}
 <script src="sale-map.js?v=1"></script>
 <script src="logic.js?v=14"></script>
 <script src="fb-logic.js?v=14"></script>
-<script src="api.js?v=11"></script>
+<script src="api.js?v=12"></script>
 <script src="floor.js?v=21"></script>
 <script src="decor/decor-data.js?v=12"></script>
 <script src="decor.js?v=9"></script>
@@ -257,6 +264,7 @@ textarea{min-height:80px}
 <script src="dollhouse.js?v=7"></script>
 <script src="nav.js?v=3"></script>
 <script src="extlinks.js?v=1"></script>
+<script src="guidelink.js?v=1"></script>
 <script src="entrance.js?v=7"></script>
 <script src="adminbar.js?v=8"></script>
 <script src="alert.js?v=1"></script>
@@ -313,6 +321,7 @@ function render() {
   document.getElementById('rooms').innerHTML = FL.map(function (r) { var n = counts[r[0]] || 0; return '<button class="roomtile" data-room="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + (n ? n + ' item' + (n > 1 ? 's' : '') : 'coming soon') + '</span></button>'; }).join('');
   drawHouse(counts);
   var nLeft = ListCounts.house(V) + ListCounts.fb(V); // Dec 21: always the two blue list buttons added together
+  document.querySelectorAll('[data-epn]').forEach(function (e) { e.textContent = '(' + ListCounts[e.dataset.epn](V) + ')'; if (Api.demo) e.closest('a').search = '?demo=1'; });
   document.getElementById('leftChip').textContent = nLeft + ' item' + (nLeft === 1 ? '' : 's') + ' still looking for a home';
   document.getElementById('progTxt').textContent = V.progress + '% of the house lightened. Thank you!';
   document.getElementById('progBar').style.width = V.progress + '%';
@@ -593,7 +602,7 @@ load(); setInterval(load, 120000);
 </script>
 <script src="emailfix.js?v=2"></script>
 <script src="phone.js?v=11"></script>
-<script src="version.js?v=6"></script>
+<script src="version.js?v=7"></script>
 <script src="fblink.js?v=11"></script>
 <script>Nav.init();</script>
 </body>

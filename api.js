@@ -88,14 +88,14 @@ var Api = (function () {
         on = true; css();
         if (!badge) { badge = document.createElement('div'); badge.id = 'busyBadge'; badge.setAttribute('role', 'status'); badge.innerHTML = '<i></i>Working…'; }
         var dl = document.querySelectorAll('dialog[open]'); (dl.length ? dl[dl.length - 1] : document.body).appendChild(badge); // inside an open window so it isn't dimmed
-        if (last.isConnected && !last.classList.contains('is-busy')) { held.push({ b: last, d: last.disabled }); last.classList.add('is-busy'); last.setAttribute('aria-busy', 'true'); last.disabled = true; }
+        if (last.isConnected && !last.classList.contains('is-busy')) { held.push({ b: last, own: !last.disabled }); /* Dec 22: a button its form already locked is unlocked by the form, not here */ last.classList.add('is-busy'); last.setAttribute('aria-busy', 'true'); last.disabled = true; }
       }
     }
     function end() {
       pending = Math.max(0, pending - 1);
       if (!pending && on) t = setTimeout(function () {
         if (pending) return; on = false; last = null;
-        held.forEach(function (h) { h.b.classList.remove('is-busy'); h.b.removeAttribute('aria-busy'); h.b.disabled = h.d; }); held = [];
+        held.forEach(function (h) { h.b.classList.remove('is-busy'); h.b.removeAttribute('aria-busy'); if (h.own) h.b.disabled = false; }); held = [];
         if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
       }, 500);
     }

@@ -18,6 +18,13 @@ body:not(.outside) #entrance{display:none}
 .en-cap .btns3{display:flex;gap:8px;flex-wrap:wrap}
 .en-over img{width:100%;display:block;border-radius:10px}
 .en-over .lbl{position:absolute;left:12px;top:12px;background:rgba(31,58,95,.92);color:#fff;font-weight:700;border-radius:999px;padding:6px 14px;font-size:16px}
+/* Dec 22: computer only: "See everything we have for sale" (the two list buttons) above the house picture, then the treasure hunt. */
+.en-pick{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr) minmax(0,1.15fr);gap:6px 20px;align-items:start;background:var(--card);border:3px solid var(--gold);border-radius:16px;padding:14px 18px;margin:0 0 14px;box-shadow:var(--shadow)}
+.en-pick h2{font-size:22px;line-height:1.2}.en-pick p{margin:6px 0 0;font-size:15px;font-weight:600;line-height:1.4}
+.ep-b{display:flex;justify-content:space-between;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:18px;border-radius:12px;padding:11px 16px;color:#fff;background:linear-gradient(135deg,#2D8CFF,#1877F2);border:2px solid #0F63D1;box-shadow:0 3px 10px rgba(20,30,50,.22);transition:transform .15s}.ep-b:hover{transform:translateY(-1px);background:#0F63D1}.ep-b:active{background:#0B4FA8}
+.en-pick .hunt{grid-column:1/-1;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;border-top:1.5px solid var(--line);margin-top:8px;padding-top:10px}.en-pick .hunt p{margin:0;font-size:16px}.en-pick .hunt .btn{margin-left:auto}
+@media (max-width:1000px){.en-pick{grid-template-columns:repeat(2,minmax(0,1fr))}.ep:first-child{grid-column:1/-1}}
+@media (max-width:760px){.en-pick{display:none}}
 /* Dec 19: computer only — the front-door line is gone and Whole property sits on the driveway between the pillars. */
 @media (min-width:761px){.en-cap{display:none}}
 @media (max-width:760px){

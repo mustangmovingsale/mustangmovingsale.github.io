@@ -32,7 +32,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slot); else slot();
   // Background loading: the other pages and their code, then the pictures the lists show first.
   function pagesAndCode() {
-    return Promise.all(['house.html', 'fb.html', 'guide.html'].map(function (u) {
+    return Promise.all(['house.html', 'fb.html', matchMedia('(max-width:760px)').matches ? 'guide.html' : 'guide-computer.html'].map(function (u) {
       return fetch(u).then(function (r) { return r.text(); }).then(function (t) {
         var refs = []; t.replace(/(?:src|href)="([^"#:]+\.(?:js|css)(?:\?[^"]*)?)"/g, function (_, x) { refs.push(x); });
         return Promise.all(refs.map(function (x) { return fetch(x).catch(function () {}); }));
