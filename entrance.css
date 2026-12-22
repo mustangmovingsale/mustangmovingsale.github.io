@@ -37,12 +37,13 @@ body:not(.outside) #entrance{display:none}
 }
 @media (prefers-reduced-motion:reduce){.en-stage{transition:none}.en-door{animation:none}}
 /* Dec 22: computer only, front page only: no blue list buttons in the header (the same two are in the box below; every page past
-   this one keeps them), and a shorter top: title + pickup + search on one line, all the header buttons on the next. */
+   this one keeps them), and a shorter top: title + pickup + search on one line, the header buttons on the next, then the room links. */
 @media (min-width:761px){body.outside:not(.phone) #fbLink{display:none}}
 @media (min-width:901px){
   body.outside:not(.phone) header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding-top:8px;padding-bottom:8px}
   body.outside:not(.phone) .toprow{display:contents}
-  body.outside:not(.phone) .tabs{display:none}
+  body.outside:not(.phone) .tabs{order:3;flex:1 1 100%;margin:-2px 0 -4px -10px}
+  body.outside:not(.phone) .tabs button{padding:3px 10px}
   body.outside:not(.phone) .brand .logo{width:46px;height:44px}
   body.outside:not(.phone) .pickrow{order:1;flex:1 1 480px;min-width:0;flex-wrap:nowrap;justify-content:flex-end;padding:0 42px 0 0}
   body.outside:not(.phone) .pickup{line-height:1.3}
