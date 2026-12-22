@@ -13,7 +13,7 @@ var Floor = (function () {
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
     PS: { src: 'img/floor-PS.jpg', ar: 1493 / 640 } // Dec 20: the Pewter Shop inside the living room (Gemini, colonial shop)
-    , SG: { src: 'img/empty/floor-SG.jpg', ar: 1493 / 640 } // Dec 21: the Stained Glass Room inside the primary bedroom (Gemini, stone chapel gallery)
+    , SG: { src: 'img/empty/floor-SG.jpg?v=2', ar: 1493 / 640 } // Dec 21: the Stained Glass Room inside the primary bedroom (Gemini, stone chapel gallery)
   };
   var SMALL = 14; // pieces shorter than this (% of the room height) get no hang tag until tapped or hovered
   var CHEST = 'img/chest-level.png'; // Dec 19: leveled version of chest-closed.png so it sits flat on crates and platforms

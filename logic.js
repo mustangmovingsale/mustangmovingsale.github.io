@@ -21,7 +21,7 @@ var Sale = (function () {
   // Room width (Part 4): each floor can repeat a plain stretch of wall and floor in its middle.
   // [start, end] of that stretch in % of the 1-section picture. Placements are stored in "room units":
   // % of the 1-section width, so a 3-section room runs from 0 to 100 + 2 x (end - start).
-  var SLICES = { PS: [47, 55], SG: [47.6, 56.2], LR: [44, 54.5], KD: [47.6, 56], M: [50.6, 58.6], GS: [50.4, 59.6], B2: [43.8, 51.8], O: [50.8, 61.8], G: [44, 66], S: [44, 66] };
+  var SLICES = { PS: [47, 55], SG: [37.04, 63.36], LR: [44, 54.5], KD: [47.6, 56], M: [50.6, 58.6], GS: [50.4, 59.6], B2: [43.8, 51.8], O: [50.8, 61.8], G: [44, 66], S: [44, 66] };
   var MAXW = 12;
   function slice(key) { return SLICES[key] || [44, 54]; }
   function roomTotal(key, n) { var s = slice(key); return 100 + (Math.max(1, n || 1) - 1) * (s[1] - s[0]); }
