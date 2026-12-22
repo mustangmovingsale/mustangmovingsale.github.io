@@ -213,7 +213,7 @@ textarea{min-height:70px}
 <script src="straighten.js?v=1"></script>
 <script src="build.js?v=8"></script>
 <script src="split.js?v=1"></script>
-<script src="lot.js?v=9"></script>
+<script src="lot.js?v=10"></script>
 <script src="arrange.js?v=23"></script>
 <script>(function(){var m=location.search.match(/[?&]floor=([A-Z0-9]+)/);if(m)Arr.setFloor(m[1]);})();</script>
 <script src="cutout.js?v=3"></script>
@@ -526,7 +526,7 @@ function addForm() {
     (box ? '' : '<label class="chk full"><input type="checkbox" id="a_shelf"> Shelving unit: other items can sit on its shelves</label>') +
     (box ? '' : '<label>Collection (pick one or type a new one)<input id="a_coll" list="collList" placeholder="Dillard\'s angels"><span class="small" id="a_sugg"></span></label>') +
     '<label>Story note<input id="a_story" placeholder="Where it came from, why we loved it"></label>' +
-    (box ? '<label class="chk full"><input type="checkbox" id="a_chest" checked> 🧰 Put it in the treasure chest</label>' : '') +
+    (box ? '<label class="chk full"><input type="checkbox" id="a_chest"> 🧰 Put it in the treasure chest</label>' : '') +
     (box ? '<label class="full">Link to an outside catalog (optional)<input id="a_link" placeholder="https://cloud.clz.com/..."></label>' +
       '<label class="full">List of what\'s inside (optional: a CSV or text export, makes the box searchable)<input id="a_list" type="file" accept=".csv,.txt,text/csv,text/plain"><span class="small" id="a_listmsg"></span></label>' +
       '<label class="full">About this box (shown at the top)<textarea id="a_note" placeholder="2,334 comics, 1947 to 2024, all ungraded (raw)"></textarea></label>' : '') +

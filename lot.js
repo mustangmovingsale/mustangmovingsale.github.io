@@ -10,7 +10,7 @@ var Lot = (function () {
   // Pictures still coming in (folder reading or Google Photos copying). Save waits for these (Dec 18).
   function track(p) { loads.push(p); var done = function () { loads.splice(loads.indexOf(p), 1); }; p.then(done, done); return p; }
   function whenLoaded() { return loads.length ? Promise.all(loads.map(function (p) { return p.catch(function () {}); })).then(whenLoaded) : Promise.resolve(); }
-  var S = { coll: '', room: '', price: '', lotPrice: '', story: '', chest: true };
+  var S = { coll: '', room: '', price: '', lotPrice: '', story: '', chest: false };
 
   /* ---------- 1. bringing pictures in ---------- */
   var IMG = /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
@@ -312,7 +312,7 @@ var Lot = (function () {
       call('batch', { steps: s2.ids.map(function (id) { return { action: 'updateItem', args: { id: id, cut: '' } }; }) })
         .then(function () { s2.cutDone = false; s2.cutMsg = 'Full photos are back on all ' + s2.ids.length + ' items.'; return reload(); }).then(function () { draw(); }).catch(function (e) { s2.cutMsg = e.message; draw(); }); return true; }
     if (d.lbuild) { Build.open({ items: saved.ids, floor: Sale.floorOf(saved.room) }); return true; }
-    if (d.lnew) { P = []; G = []; saved = null; note = ''; S.coll = ''; draw(); return true; }
+    if (d.lnew) { P = []; G = []; saved = null; note = ''; S.coll = ''; S.chest = false; draw(); return true; }
     return false;
   }
 
