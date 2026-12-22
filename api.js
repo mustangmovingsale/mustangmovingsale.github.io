@@ -108,6 +108,16 @@ var Api = (function () {
     p.then(Busy.end, Busy.end);
     return p;
   }
+  // Dec 22: room names always come from the site's own list (logic.js), so renaming a room shows everywhere at once
+  // even before the Google script has the new name.
+  function names(j) {
+    if (!j || typeof j !== 'object' || !window.Sale) return j;
+    var R = {}, F = {}; Sale.ROOMS.forEach(function (r) { R[r[0]] = r[1]; }); Sale.FLOORS.forEach(function (f) { F[f[0]] = f[1]; });
+    if (Array.isArray(j.rooms)) j.rooms.forEach(function (r) { if (r && R[r[0]]) r[1] = R[r[0]]; });
+    if (Array.isArray(j.floors)) j.floors.forEach(function (f) { if (f && F[f[0]]) f[1] = F[f[0]]; });
+    if (Array.isArray(j.items)) j.items.forEach(function (i) { if (i && i.roomName && R[i.room]) i.roomName = R[i.room]; });
+    return j;
+  }
   function rawCall(action, args, pass) {
     // Who's who (Dec 20): whatever a buyer sends carries this device, so the device's visits join their name.
     if (args && args.contact && typeof args.contact === 'object') { try { args.contact.device = deviceId(); } catch (e) {} }
@@ -137,7 +147,7 @@ var Api = (function () {
     return fetch(SITE.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, args: args || {}, pass: pass || '' }) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.error) throw new Error(j.error); return j; });
+      .then(function (j) { if (j && j.error) throw new Error(j.error); return names(j); });
   }
   /* Dec 19 (speed): the sale's item data, shown at once from the copy saved on this device, then checked with
      Google in the background. onData(v, fromCopy) runs right away with the saved copy (if there is one) and again
