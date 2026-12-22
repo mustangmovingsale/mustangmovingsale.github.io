@@ -38,10 +38,12 @@
 .sf-empty b{display:block;font:700 26px/1.1 Caveat,cursive;color:#1B3A6B}
 .floorpage h2.sf-h2{font-size:24px;margin:26px 0 12px}
 /* pop-up on a sales floor */
-.sf-pop{position:fixed;z-index:80;width:260px;background:var(--tag,#F4E7CF);border-radius:16px;box-shadow:0 12px 28px rgba(60,35,10,.32);overflow:hidden;animation:swing .6s cubic-bezier(.3,1.6,.5,1);transform-origin:0 0}
-.sf-pop img{width:100%;height:240px;object-fit:contain;display:block;background:#EAE0CF;border-bottom:3px solid #fff}
-.sf-pop .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
-.sf-pop h4{margin:0;font:700 24px/1.05 Caveat,cursive;padding-right:26px;color:var(--ink)}
+.sf-pop{position:fixed;z-index:80;width:280px;background:var(--tag,#F4E7CF);border-radius:16px;box-shadow:0 12px 28px rgba(60,35,10,.32);overflow:hidden;animation:swing .6s cubic-bezier(.3,1.6,.5,1);transform-origin:0 0}
+.sf-pop img{width:100%;height:320px;object-fit:contain;display:block;background:#EAE0CF;border-bottom:3px solid #fff}
+.sf-pop .in{padding:7px 12px 9px;display:flex;flex-direction:column;gap:4px}
+.sf-pop .r1,.sf-pop .r2{display:flex;justify-content:space-between;align-items:center;gap:10px}.sf-pop .r1{align-items:baseline}.sf-pop .r1 b{flex:none;font-size:17px;color:var(--ink)}
+.sf-pop .r2 .btn{min-height:32px;padding:5px 14px;font-size:14px;width:auto;flex:none}
+.sf-pop h4{margin:0;font:700 24px/1.05 Caveat,cursive;color:var(--ink)}
 .sf-pop .x2{position:absolute;top:6px;right:6px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:var(--ink);font:800 18px Inter,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 /* shelving unit close-up */
 .sfz{position:fixed;inset:0;z-index:65;background:rgba(27,20,10,.72);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 12px}
@@ -69,7 +71,7 @@ body.sfz-open{overflow:hidden}
   .sf-sign{font-size:15px}
   .sf-pop{left:10px!important;right:10px;bottom:10px;top:auto!important;width:auto;display:flex}
   .sf-pop img{width:116px;height:auto;min-height:128px;border-bottom:0;border-right:3px solid #fff}
-  .sf-pop .in{flex:1}
+  .sf-pop .in{flex:1;padding-top:10px}.sf-pop .r1{padding-right:34px}
   .sfz{padding:8px 4px}
   .sfz-hd h3{font-size:26px}
   .sf-unitbox{height:min(62vh,520px)}

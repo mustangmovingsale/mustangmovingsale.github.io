@@ -80,10 +80,10 @@ var Rooms = (function () {
     var i = itemById(id); if (!i || !anchor) return;
     popEl = document.createElement('div'); popEl.className = 'sf-pop';
     popEl.innerHTML = '<button class="x2" aria-label="Close" data-popx="1">✕</button>' + (i.photos[0] ? '<img src="' + esc(phSz(i.photos[0], 400)) + '" alt="">' : '<img alt="">') +
-      '<div class="in"><h4>' + esc(i.name) + '</h4><div><b>' + priceTxt(i) + '</b> ' + pill(i.status) + '</div>' +
+      '<div class="in"><div class="r1"><h4>' + esc(i.name) + '</h4><b>' + priceTxt(i) + '</b></div>' +
       (i.size ? '<div style="font-size:14px;font-weight:600">📏 ' + esc(i.size) + '</div>' : '') +
       (i.favs >= 2 ? '<div style="color:var(--red);font-weight:700;font-size:14px">♥ ' + i.favs + ' people love this</div>' : '') +
-      '<button class="btn navy" data-item="' + i.id + '">See more</button></div>';
+      '<div class="r2">' + pill(i.status) + '<button class="btn navy" data-item="' + i.id + '">See more</button></div></div>'; // Dec 21: compact text, more room for the picture
     document.body.appendChild(popEl);
     if (innerWidth <= 760) return;
     var r = anchor.getBoundingClientRect(), pw = popEl.offsetWidth, ph = popEl.offsetHeight;
