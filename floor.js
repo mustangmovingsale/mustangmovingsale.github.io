@@ -8,7 +8,7 @@ var Floor = (function () {
     KD: { src: 'img/floor-KD.jpg?v=3', ar: 1493 / 640 },
     M: { src: 'img/floor-M.jpg?v=3', ar: 1493 / 640 },
     GS: { src: 'img/floor-GS.jpg?v=3', ar: 1493 / 640 },
-    B2: { src: 'img/empty/floor-B2.jpg?v=4', ar: 1493 / 640 }, // Dec 22: Bedroom 2 became the Exercise room (Gemini, empty gym)
+    B2: { src: 'img/empty/floor-B2.jpg?v=5', ar: 1493 / 830 }, // Dec 22: Bedroom 2 became the Exercise room (Gemini, empty gym)
     O: { src: 'img/floor-O.jpg?v=2', ar: 1493 / 640 },
     G: { src: 'img/floor-G.jpg', ar: 1493 / 640 },
     S: { src: 'img/floor-S.jpg', ar: 1493 / 640 },
