@@ -9,7 +9,7 @@
    Visits load in the background when the admin page signs in, and again on open if older than 5 minutes.
    Uses globals from admin.html (A, call, reload, render, esc, when, fmtPhone, itemOf). */
 var Who = (function () {
-  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: { known: 1, out: 1 }, merge: '' };
+  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: {}, merge: '', refreshing: false, failed: false };
   var TZ = 'America/Chicago';
   var NAMES = {
     front: 'Front of the house', map: 'House map', phoneHome: 'Phone home page', houseList: 'House view Items list', moreList: 'More Items list', guide: 'Guide',
@@ -42,12 +42,14 @@ var Who = (function () {
     Api.quiet('usage', { days: Math.max(S.days, 30) }, AdminBar.pw()).then(function (d) {
       S.busy = false;
       if (!d || !d.ok) throw new Error((d && d.error) || 'not ok');
-      S.data = d; S.at = Date.now(); show();
+      S.data = d; S.at = Date.now(); S.refreshing = S.failed = false; show();
     }).catch(function (er) {
       S.busy = false;
       try { console.warn('Visits load failed (try ' + (tries + 1) + '):', er && er.message); } catch (e) {}
       if (tries < 2) { setTimeout(function () { load(true, tries + 1); }, 3000 * (tries + 1)); return; }
-      S.data = { ok: false }; show();
+      S.refreshing = false; S.failed = true;
+      if (!S.data || !S.data.ok) S.data = { ok: false }; // a failed refresh keeps the visits already on screen
+      show();
     });
   }
   function fmt(t, o) { try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o)).format(new Date(t)); } catch (e) { return new Date(t).toLocaleString(); } }
@@ -66,8 +68,12 @@ var Who = (function () {
     var d = S.data; if (!d || !d.ok) return [];
     var from = Date.now() - S.days * 86400000;
     if (S.days === 1) { var now = new Date(), p = fmt(now, { hour: 'numeric', hour12: false, minute: 'numeric' }).split(':'); from = Date.now() - ((+p[0] % 24) * 60 + (+p[1])) * 60000; }
-    return d.visits.filter(function (v) { return v[0] >= from; });
+    var L = d.visits.filter(function (v) { return v[0] >= from; });
+    if (S.days === 7) { var k7 = {}; lastDays(7).forEach(function (x) { k7[x.k] = 1; }); L = L.filter(function (v) { return k7[day(v[0])]; }); } // whole days, so the day-by-day counts add up to the total
+    return L;
   }
+  // The last n calendar days, today first: k = day key, t = a time in that day.
+  function lastDays(n) { var o = []; for (var j = 0; j < n; j++) { var t = Date.now() - j * 86400000; o.push({ k: day(t), t: t }); } return o; }
   function active(v) { return Object.keys(v[7] || {}).length || Object.keys(v[9] || {}).length || Object.keys(v[6] || {}).length > 1; }
 
   /* ---------- 📇 Who's who ---------- */
@@ -142,12 +148,14 @@ var Who = (function () {
       evs.map(function (e) { return '<div><b>' + esc(fmt(v[0] + e[0] * 1000, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</b> ' + esc(String(e[1]).replace(/→ ([A-Za-z_:.]+)/, function (m, k) { return '→ ' + nm(k); })) + '</div>'; }).join('') + '</div></details>';
     return h;
   }
-  function table(rows) {
+  // pre: which day the table belongs to (7-day view), so one person can be open on one day only.
+  function table(rows, pre) {
+    pre = pre || '';
     var h = '<div style="overflow-x:auto"><table><tr><th>Who</th><th>Visits</th><th>Days</th><th>Time</th><th>Used most</th><th>Last seen</th><th>Device</th></tr>';
     rows.forEach(function (p) {
       var used = top(p.tm, false, 3).map(function (x) { return nm(x[0]) + ' ' + dur(x[1]); }).join(', ');
-      h += '<tr class="vrow" data-vrow="' + esc(p.k) + '" title="Tap for the visit history"><td><b>' + esc(who(p.k)) + '</b></td><td>' + p.n + '</td><td>' + Object.keys(p.days).length + '</td><td>' + esc(mins(p.min)) + '</td><td>' + esc(used || '–') + '</td><td>' + esc(dShort(p.last) + ' ' + tm(p.last)) + '</td><td>' + esc(Object.keys(p.dev).join(', ')) + '</td></tr>';
-      if (S.open === p.k) {
+      h += '<tr class="vrow" data-vrow="' + esc(pre + p.k) + '" title="Tap for the visit history"><td><b>' + esc(who(p.k)) + '</b></td><td>' + p.n + '</td><td>' + Object.keys(p.days).length + '</td><td>' + esc(mins(p.min)) + '</td><td>' + esc(used || '–') + '</td><td>' + esc(dShort(p.last) + ' ' + tm(p.last)) + '</td><td>' + esc(Object.keys(p.dev).join(', ')) + '</td></tr>';
+      if (S.open === pre + p.k) {
         var did = top(p.act, true, 40).map(function (x) { return nm(x[0], true) + ' ' + x[1]; }).join(', ');
         var its = top(p.it, false, 10).map(function (x) { return itemName(x[0]) + ' (#' + x[0] + ')' + (x[1] > 1 ? ' ×' + x[1] : ''); }).join(', ');
         h += '<tr class="vhist"><td colspan="7"><b>Visit history</b> · first seen ' + esc(dShort(p.first)) + ' · last seen ' + esc(dShort(p.last)) +
@@ -168,7 +176,8 @@ var Who = (function () {
   function liveBox() {
     var now = Date.now(), live = visits().filter(function (v) { return now - v[1] < 180000; }).sort(function (a, b) { return b[1] - a[1]; });
     var h = '<div class="card" style="border:2px solid #2E8B57;margin-bottom:12px"><div class="row" style="margin-top:0;justify-content:space-between;align-items:center"><h3 style="margin:0">🟢 On the site now <span class="small">(' + live.length + ')</span></h3>' +
-      '<span class="small" style="font-weight:700">Updated ' + esc(fmt(S.at || now, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + ' · refreshes every minute</span></div>';
+      '<span class="row" style="margin:0;align-items:center"><span class="small" id="vUpd" style="font-weight:700">' + (S.failed ? '⚠️ Couldn\'t refresh. Still showing ' : 'Updated ') + esc(fmt(S.at || now, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + ' · refreshes every minute</span>' +
+      '<button class="btn line bsm" data-vrefresh="1" title="Get the latest visits now, without reloading the page"' + (S.refreshing ? ' disabled' : '') + '>' + (S.refreshing ? '⏳ Refreshing…' : '🔄 Refresh visits') + '</button></span></div>';
     if (!live.length) return h + '<p class="small" style="margin-bottom:0">Nobody right now.</p></div>';
     live.forEach(function (v) {
       var evs = v[12] || [], here = '', last = [];
@@ -183,6 +192,34 @@ var Who = (function () {
   }
   setInterval(function () { if (typeof tab !== 'undefined' && tab === 'visits' && document.visibilityState === 'visible' && document.getElementById('app') && !S.busy) { S.silent = true; load(true); } }, 60000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && typeof tab !== 'undefined' && tab === 'visits' && !S.busy && Date.now() - S.at > 60000) { S.silent = true; load(true); } });
+  // Groups and days that open and close. Until tapped: today is open, other days closed; "didn't tap anything" closed.
+  function isOpen(k) { return k in S.cats ? !!S.cats[k] : k.indexOf('day:') === 0 ? k === 'day:' + day(Date.now()) : !/idle$/.test(k); }
+  function catHead(k, title, info) { var op = isOpen(k); return '<button class="vcat-h" data-vcat="' + esc(k) + '" aria-expanded="' + op + '" title="' + (op ? 'Hide' : 'Show') + ' this ' + (k.indexOf('day:') === 0 ? 'day' : 'group') + '">' + (op ? '▾ ' : '▸ ') + title + ' <span class="small">(' + info + ')</span></button>'; }
+  function vN(n) { return n + ' visit' + (n === 1 ? '' : 's'); }
+  function groups(list, pre) {
+    var g = { known: [], out: [], idle: [] };
+    list.forEach(function (v) { g[!active(v) ? 'idle' : owner(v[2]) ? 'known' : 'out'].push(v); });
+    return [['known', '✅', 'People we know · used the site'], ['out', '👀', 'Visitors · used the site'], ['idle', '💤', 'Opened, didn\'t tap anything']].map(function (c) {
+      var L = g[c[0]], rows = agg(L), k = pre + c[0];
+      if (pre && !rows.length) return '';
+      return '<div class="vcat">' + catHead(k, c[1] + ' ' + esc(c[2]), rows.length + ' · ' + vN(L.length)) + (isOpen(k) ? (rows.length ? table(rows, pre) : '<p class="small">None in this range.</p>') : '') + '</div>';
+    }).join('');
+  }
+  // 7 days view (Dec 24): one collapsible section per day, today first.
+  function byDay(all) {
+    var per = {}; all.forEach(function (v) { var k = day(v[0]); (per[k] || (per[k] = [])).push(v); });
+    return lastDays(7).map(function (x, i) {
+      var L = per[x.k] || [], k = 'day:' + x.k, ppl = {}, m = 0;
+      L.forEach(function (v) { ppl[keyOf(v)] = 1; m += Math.max(0, (v[1] - v[0]) / 60000); });
+      var n = Object.keys(ppl).length;
+      return '<div class="vcat vday">' + catHead(k, '📅 ' + (i === 0 ? 'Today · ' : i === 1 ? 'Yesterday · ' : '') + esc(dWeek(x.t)), L.length ? vN(L.length) + ' · ' + n + (S.group === 'device' ? ' device' : ' visitor') + (n === 1 ? '' : 's') + ' · ' + mins(m) : 'no visits') +
+        (isOpen(k) ? '<div style="margin-left:14px">' + (L.length ? groups(L, x.k + '|') : '<p class="small">No visits this day.</p>') + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  function listCard(title, body) {
+    return '<div class="card"><div class="row" style="margin-top:0;justify-content:space-between"><h3 style="margin:0">' + title + '</h3>' +
+      chips('vgroup', [['person', 'Person'], ['device', 'Device']], S.group).replace('class="filters"', 'class="filters" style="margin:0"') + '</div>' + body + '</div>';
+  }
   function visitsView() {
     var d = S.data;
     var h = chips('vdays', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']], S.days) +
@@ -199,6 +236,7 @@ var Who = (function () {
     var tile = function (n, t) { return '<div class="stat"><span>' + esc(t) + '</span><b>' + esc(String(n)) + '</b></div>'; };
     h += '<div class="stats">' + tile(all.length, 'Visits') + tile(Object.keys(known).length, 'People we know who visited') + tile(devN, 'Visitors (devices)') +
       tile(all.length ? mins(totMin / all.length) : '–', 'Average visit') + tile(mins(totMin), 'Total time') + tile(pct(phone, all.length), 'On phones') + '</div>';
+    if (S.days === 7) h += listCard('Day by day', byDay(all));
     // charts
     var hours = []; for (var i = 0; i < 24; i++) hours.push(0);
     all.forEach(function (v) { var hr = parseInt(fmt(v[0], { hour: 'numeric', hour12: false }), 10) % 24; hours[hr]++; });
@@ -229,17 +267,7 @@ var Who = (function () {
     var qs = top(qT, false, 12), qm = qs.length ? qs[0][1] : 1;
     h += '<div class="card"><h3 style="margin-top:0">Searches</h3>' + (qs.length ? bars(qs.map(function (x) { return ['“' + x[0] + '”', x[1]]; }), qm) : '<p class="small">No searches yet.</p>') + '</div>';
     h += '</div>';
-    // groups
-    var knownV = [], outV = [], idleV = [];
-    all.forEach(function (v) { if (!active(v)) idleV.push(v); else if (owner(v[2])) knownV.push(v); else outV.push(v); });
-    h += '<div class="card"><div class="row" style="margin-top:0;justify-content:space-between"><h3 style="margin:0">By person / device</h3>' +
-      chips('vgroup', [['person', 'Person'], ['device', 'Device']], S.group).replace('class="filters"', 'class="filters" style="margin:0"') + '</div>';
-    [['known', '✅', 'People we know · used the site', knownV], ['out', '👀', 'Visitors · used the site', outV], ['idle', '💤', 'Opened, didn\'t tap anything', idleV]].forEach(function (c) {
-      var rows = agg(c[3]), op = !!S.cats[c[0]];
-      h += '<div class="vcat"><button class="vcat-h" data-vcat="' + c[0] + '" aria-expanded="' + op + '" title="' + (op ? 'Hide' : 'Show') + ' this group">' + (op ? '▾ ' : '▸ ') + c[1] + ' ' + esc(c[2]) + ' <span class="small">(' + rows.length + ' · ' + c[3].length + ' visit' + (c[3].length === 1 ? '' : 's') + ')</span></button>' +
-        (op ? (rows.length ? table(rows) : '<p class="small">None in this range.</p>') : '') + '</div>';
-    });
-    return h + '</div>';
+    return h + (S.days === 7 ? '' : listCard('By person / device', groups(all, '')));
   }
 
   // Dec 20, 2026: People and Visits are separate admin tabs (Visits used to hide behind a button inside Who's who).
@@ -257,8 +285,11 @@ var Who = (function () {
     if (d.vdays) { S.days = +d.vdays; if (S.data && S.data.days < S.days) load(true); render(); }
     else if (d.vkind) { S.kind = d.vkind; render(); }
     else if (d.vgroup) { S.group = d.vgroup; S.open = ''; render(); }
-    else if (d.vcat) { S.cats[d.vcat] = !S.cats[d.vcat]; render(); }
+    else if (d.vcat) { S.cats[d.vcat] = !isOpen(d.vcat); render(); }
     else if (d.vrow) { S.open = S.open === d.vrow ? '' : d.vrow; render(); }
+    else if (d.vrefresh) { // only the visits are fetched; the page itself never reloads
+      S.refreshing = S.silent = true; S.failed = false; b.disabled = true; b.textContent = '⏳ Refreshing…'; load(true);
+    }
     else if (d.vreload) { load(true); render(); }
     else if (d.whoedit !== undefined) { S.edit = d.whoedit; render(); }
     else if (d.whosave) { var id = d.whosave; call('whoEdit', { id: id, alias: (document.getElementById('whoA') || {}).value, note: (document.getElementById('whoN') || {}).value }).then(function () { S.edit = ''; return reload(); }).catch(function (er) { var el = document.getElementById('whe_' + id); if (el) el.textContent = er.message; }); }
