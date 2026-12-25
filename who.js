@@ -9,7 +9,7 @@
    Visits load in the background when the admin page signs in, and again on open if older than 5 minutes.
    Uses globals from admin.html (A, call, reload, render, esc, when, fmtPhone, itemOf). */
 var Who = (function () {
-  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: {}, merge: '', refreshing: false, failed: false };
+  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: {}, merge: '', refreshing: false, failed: false, col: 'last', dir: -1 };
   var TZ = 'America/Chicago';
   var NAMES = {
     front: 'Front of the house', map: 'House map', phoneHome: 'Phone home page', houseList: 'House view Items list', moreList: 'More Items list', guide: 'Guide',
@@ -148,11 +148,36 @@ var Who = (function () {
       evs.map(function (e) { return '<div><b>' + esc(fmt(v[0] + e[0] * 1000, { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</b> ' + esc(String(e[1]).replace(/→ ([A-Za-z_:.]+)/, function (m, k) { return '→ ' + nm(k); })) + '</div>'; }).join('') + '</div></details>';
     return h;
   }
+  // Dec 24: every column title sorts its list, like the dashboard's Usage panel. One choice for all the lists;
+  // tap the same title again to flip it. [key, title, numeric (starts high to low)]
+  var COLS = [['who', 'Who', 0], ['visits', 'Visits', 1], ['days', 'Days', 1], ['time', 'Time', 1], ['used', 'Used most', 1], ['last', 'Last seen', 1], ['device', 'Device', 0]];
+  function sortVal(p, c) {
+    return c === 'who' ? who(p.k) : c === 'visits' ? p.n : c === 'days' ? Object.keys(p.days).length : c === 'time' ? p.min :
+      c === 'used' ? (top(p.tm, false, 1)[0] || [0, 0])[1] : c === 'device' ? Object.keys(p.dev).join(', ') : p.last;
+  }
+  function sortRows(rows) {
+    return rows.map(function (p) { return [sortVal(p, S.col), p]; }).sort(function (a, b) {
+      var d = typeof a[0] === 'number' ? a[0] - b[0] : a[0].localeCompare(b[0], undefined, { numeric: true, sensitivity: 'base' });
+      return d * S.dir || b[1].last - a[1].last;
+    }).map(function (x) { return x[1]; });
+  }
+  function headRow() {
+    return '<tr>' + COLS.map(function (c) {
+      var on = S.col === c[0];
+      return '<th aria-sort="' + (on ? (S.dir < 0 ? 'descending' : 'ascending') : 'none') + '"><button class="vsort' + (on ? ' on' : '') + '" data-vsort="' + c[0] + '" title="Sort by ' + c[1] + (on ? ' (tap to reverse)' : '') + '">' + c[1] + ' <i>' + (on ? (S.dir < 0 ? '▼' : '▲') : '↕') + '</i></button></th>';
+    }).join('') + '</tr>';
+  }
+  function setSort(k) {
+    if (S.col === k) S.dir = -S.dir; else { S.col = k; S.dir = COLS.filter(function (c) { return c[0] === k; })[0][2] ? -1 : 1; }
+    var x = [].map.call(document.querySelectorAll('#main .vscr'), function (e) { return e.scrollLeft; }); // keep the sideways spot on phones
+    render();
+    [].forEach.call(document.querySelectorAll('#main .vscr'), function (e, i) { e.scrollLeft = x[i] || 0; });
+  }
   // pre: which day the table belongs to (7-day view), so one person can be open on one day only.
   function table(rows, pre) {
     pre = pre || '';
-    var h = '<div style="overflow-x:auto"><table><tr><th>Who</th><th>Visits</th><th>Days</th><th>Time</th><th>Used most</th><th>Last seen</th><th>Device</th></tr>';
-    rows.forEach(function (p) {
+    var h = '<div class="vscr" style="overflow-x:auto"><table>' + headRow();
+    sortRows(rows).forEach(function (p) {
       var used = top(p.tm, false, 3).map(function (x) { return nm(x[0]) + ' ' + dur(x[1]); }).join(', ');
       h += '<tr class="vrow" data-vrow="' + esc(pre + p.k) + '" title="Tap for the visit history"><td><b>' + esc(who(p.k)) + '</b></td><td>' + p.n + '</td><td>' + Object.keys(p.days).length + '</td><td>' + esc(mins(p.min)) + '</td><td>' + esc(used || '–') + '</td><td>' + esc(dShort(p.last) + ' ' + tm(p.last)) + '</td><td>' + esc(Object.keys(p.dev).join(', ')) + '</td></tr>';
       if (S.open === pre + p.k) {
@@ -285,6 +310,7 @@ var Who = (function () {
     if (d.vdays) { S.days = +d.vdays; if (S.data && S.data.days < S.days) load(true); render(); }
     else if (d.vkind) { S.kind = d.vkind; render(); }
     else if (d.vgroup) { S.group = d.vgroup; S.open = ''; render(); }
+    else if (d.vsort) setSort(d.vsort);
     else if (d.vcat) { S.cats[d.vcat] = !isOpen(d.vcat); render(); }
     else if (d.vrow) { S.open = S.open === d.vrow ? '' : d.vrow; render(); }
     else if (d.vrefresh) { // only the visits are fetched; the page itself never reloads
