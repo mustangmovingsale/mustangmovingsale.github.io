@@ -34,7 +34,7 @@
       (it ? '<a class="go house" href="' + esc(see) + '">Grab it or make an offer ›</a>' : '') +
       '<a class="fblnk" href="' + esc(a.url) + '"' + fbTarget + ' rel="noopener">See it on Facebook ↗</a></div></article>';
   }
-  function show() { CatList.start({ store: 'fb_shut', cats: cats, empty: EMPTY, cards: ads.map(function (a) { return { cat: a.cat, text: a.title + ' ' + a.desc, html: cardHtml(a) }; }) }); }
+  function show() { CatList.start({ store: 'fb_shut', cats: cats, empty: EMPTY, cards: ads.map(function (a) { var it = byItem[a.item], m = it ? Finder.marks(it) : Finder.ad(a); return { cat: a.cat, text: a.title + ' ' + a.desc, name: a.title, vint: m.vint, kw: m.kw, html: cardHtml(a) }; }) }); }
   var grid = document.getElementById('grid');
   grid.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (!b) return; open[b.dataset.more] = !open[b.dataset.more]; show(); });
   FavBundle.wire(grid, function (k) { var a = ads.filter(function (x) { return x.id === k; })[0], it = a && byItem[a.item]; return it ? [it] : null; }, show);

@@ -7,11 +7,12 @@ var CatList = (function () {
   var grid = document.getElementById('grid'), chips = document.getElementById('chips'), count = document.getElementById('count');
 
   function draw() {
-    var cards = o.cards, cats = o.cats, words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    var list = cards.filter(function (c) { var t = c.text.toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
-    count.textContent = cards.length ? list.length + (list.length === cards.length ? '' : ' of ' + cards.length) + ' item' + (cards.length === 1 ? '' : 's') : '';
+    var cards = o.cards, cats = o.cats, hit = Finder.split(cards, q, function (c) { return c; });
+    var list = hit.exact, rel = hit.related; // Dec 24: hidden search words (search.js)
+    count.textContent = cards.length ? list.length + (list.length === cards.length ? '' : ' of ' + cards.length) + ' item' + (cards.length === 1 ? '' : 's') + (rel.length ? ' + ' + rel.length + ' related' : '') : '';
     if (!cards.length) { chips.hidden = true; grid.innerHTML = '<div class="empty">' + o.empty + '</div>'; return; }
-    if (!list.length) { chips.hidden = true; grid.innerHTML = '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
+    var relHtml = rel.length ? '<section class="sec"><h2 class="cathd" style="cursor:default;margin:0">Related items <small>(' + rel.length + ')</small></h2><div class="grid">' + rel.map(function (x) { return x.html; }).join('') + '</div></section>' : '';
+    if (!list.length) { chips.hidden = true; grid.innerHTML = rel.length ? relHtml : '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
     var known = {}; cats.forEach(function (c) { known[c.id] = 1; });
     var last = cats.length ? cats[cats.length - 1].id : '_more';
     var groups = cats.map(function (c) { return { id: c.id, name: c.name, items: list.filter(function (x) { return (known[x.cat] ? x.cat : last) === c.id; }) }; });
@@ -26,7 +27,7 @@ var CatList = (function () {
       return '<section class="sec' + (sh ? ' shut' : '') + '">' + (g.name ? '<button class="cathd" data-fold="' + esc(g.id) + '" aria-expanded="' + !sh + '" title="' + (sh ? 'Show' : 'Hide') + ' this category">' +
         esc(g.name) + ' <small>(' + g.items.length + ')</small><span class="tw">' + (sh ? '▸ Show' : '▾ Hide') + '</span></button>' : '') +
         '<div class="grid">' + g.items.map(function (x) { return x.html; }).join('') + '</div></section>';
-    }).join('');
+    }).join('') + (pick === 'all' ? relHtml : '');
   }
   grid.addEventListener('click', function (e) {
     var f = e.target.closest('[data-fold]'); if (!f) return;

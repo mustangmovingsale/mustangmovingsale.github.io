@@ -249,16 +249,18 @@ var Phone = (function () {
   }
   function results() {
     if (!el.Res || !V) return;
-    var words = pQ.length >= 2 ? pQ.toLowerCase().split(/\s+/) : null;
-    if (!words) { el.Res.innerHTML = ''; return; }
-    var hits = V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden' && matches(i, words); });
-    var house = hits.filter(function (i) { return i.room !== 'FB'; }), fb = hits.filter(function (i) { return i.room === 'FB'; });
-    var vt = (V.fb || []).filter(function (a) { if (a.src !== 'vinted') return false; var t = (a.title + ' ' + a.desc).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    if (pQ.length < 2) { el.Res.innerHTML = ''; return; }
+    // Dec 24: hidden search words (search.js): exact matches first, then related ones.
+    var S = Finder.split(V.items.filter(function (i) { return i.kind !== 'fixture' && i.status !== 'Sold' && i.status !== 'Hidden'; }), pQ, Finder.item(Finder.index(V.items)));
+    var VS = Finder.split((V.fb || []).filter(function (a) { return a.src === 'vinted'; }), pQ, Finder.ad);
+    var house = S.exact.filter(function (i) { return i.room !== 'FB'; }), fb = S.exact.filter(function (i) { return i.room === 'FB'; }), vt = VS.exact, rel = S.related, rv = VS.related;
+    var top = {}; S.exact.concat(rel).forEach(function (i) { if (i.kind === 'box') top[i.id] = 1; }); // a lot that shows stands for its pieces
+    var fold = function (i) { return !(i.lot && top[i.lot]); }; house = house.filter(fold); rel = rel.filter(fold);
     function vrow(a) { return '<a class="brow pv-favrow" href="' + esc(a.url) + '" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pc-no">📷</span>') + '<span><b>' + esc(a.title) + '</b><br>' + esc(a.price || '') + ' · View on Vinted ↗</span><span class="go">›</span></a>'; }
     function part(t, L, V2) { var n = L.length + (V2 ? V2.length : 0); return '<h3>' + t + ' <small>(' + n + ')</small></h3>' + (n ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + (V2 || []).map(vrow).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
     el.Res.innerHTML = '<div class="pv-res"><div class="pv-reshd"><b>Results for “' + esc(pQ) + '”</b><button data-pvclear="1" title="Clear the search">✕ Clear</button></div>' +
-      part('🏠 House view Items list', house) + part('🛍️ More Items list', fb, vt) +
-      (house.length || fb.length || vt.length ? '' : '<button class="btn navy" data-rqopen="' + esc(pQ) + '" title="Most of what we\'re selling isn\'t listed yet">🔍 Tell us you\'re looking for this</button>') + '</div>';
+      part('🏠 House view Items list', house) + part('🛍️ More Items list', fb, vt) + (rel.length || rv.length ? part('Related items', rel, rv) : '') +
+      (house.length || fb.length || vt.length || rel.length || rv.length ? '' : '<button class="btn navy" data-rqopen="' + esc(pQ) + '" title="Most of what we\'re selling isn\'t listed yet">🔍 Tell us you\'re looking for this</button>') + '</div>';
   }
 
   /* ---------- my favorites (Dec 19) ---------- */

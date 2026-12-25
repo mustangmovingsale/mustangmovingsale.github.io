@@ -25,9 +25,10 @@
   }
   var groups = [];
   function show() {
-    groups = cards();
+    groups = cards(); var byId = Finder.index(V.items), tell = Finder.item(byId);
     CatList.start({ store: 'house_shut', cats: cats, empty: 'Nothing listed yet. Check back soon.', cards: groups.map(function (g) {
-      return { cat: catOf(g), text: [g.name, g.lead.collection, g.lead.details, g.lead.story, g.lead.roomName].concat(g.all.map(function (x) { return x.name; })).join(' '), html: cardHtml(g) };
+      var D = g.all.map(tell), all = function (k) { return D.map(function (d) { return d[k]; }).join(' '); }; // Dec 24: search.js
+      return { cat: catOf(g), text: g.name + ' ' + all('text'), name: g.name + ' ' + all('name'), vint: D.some(function (d) { return d.vint; }), kw: all('kw'), html: cardHtml(g) };
     }) });
   }
   function byKey(k) { return groups.filter(function (g) { return g.key === k; })[0]; }

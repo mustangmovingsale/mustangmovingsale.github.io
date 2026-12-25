@@ -382,21 +382,24 @@ var Rooms = (function () {
     if (window.Visits) { Visits.sheet('search'); Visits.search(q); }
     q = String(q || '').trim(); if (!q) return;
     var words = q.toLowerCase().split(/\s+/);
-    var hits = items().filter(function (i) {
-      if (i.kind === 'fixture') return false;
-      var s = [i.name, i.collection, i.story, i.details, i.quote, i.roomName, i.labels.join(' ')].join(' ').toLowerCase();
-      return words.every(function (w) { return s.indexOf(w) >= 0; });
-    });
+    // Dec 24: hidden search words (search.js); Debbie's Vinted ads are searched too and open on Vinted.
+    var S = Finder.split(items().filter(function (i) { return i.kind !== 'fixture'; }), q, Finder.item(Finder.index(items())));
+    var vt = Finder.split((V && V.fb || []).filter(function (a) { return a.src === 'vinted'; }), q, Finder.ad);
+    var hits = S.exact, got = {}; hits.forEach(function (i) { got[i.id] = 1; if (i.lot) got[i.lot] = 1; else if (i.collection) got['C' + i.collection] = 1; });
+    var rel = S.related.filter(function (i) { return !(i.lot ? got[i.lot] : i.collection && got['C' + i.collection]); });
     var body = document.getElementById('sheetBody');
-    var draw = function (boxHits) {
-      body.innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
-        (hits.length || boxHits.length ? '<div class="results">' +
-          group(hits, { min: 2 }).map(function (g) {
+    var rows = function (L) { return group(L, { min: 2 }).map(function (g) {
             if (g.coll) { var m = mainOf(g.pcs); return '<button class="res" data-coll="' + esc(g.coll) + '">' + thumb(m) + '<span style="flex:1"><b>' + esc(g.coll) + '</b><small>Collection · ' + g.pcs.length + ' matching pieces · ' + esc(m.roomName) + '</small></span><span>›</span></button>'; }
             var i = g.i;
             if (g.n) return '<button class="res" data-box="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + g.n + ' matching pieces in this lot · ' + esc(i.roomName) + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>';
-            return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join('') +
+            return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join(''); };
+    var vrow = function (a) { return '<a class="res" style="text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="ph2">📷</span>') + '<span style="flex:1"><b>' + esc(a.title) + '</b><small>View on Vinted ↗</small></span><span>›</span></a>'; };
+    var draw = function (boxHits) {
+      body.innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
+        (hits.length || boxHits.length || rel.length || vt.exact.length || vt.related.length ? '<div class="results">' +
+          rows(hits) + vt.exact.map(vrow).join('') +
           boxHits.map(function (h) { return '<button class="res" data-boxq="' + h.b.id + '" data-q="' + esc(q) + '"><span class="ph2">🧰</span><span style="flex:1"><b>' + h.n.toLocaleString() + ' match' + (h.n === 1 ? '' : 'es') + ' inside the ' + esc(h.b.name) + ' treasure box</b><small>' + esc(h.ex) + '</small></span><span>›</span></button>'; }).join('') +
+          (rel.length || vt.related.length ? '<h3 style="margin:10px 0 2px">Related items</h3>' + rows(rel) + vt.related.map(vrow).join('') : '') +
           '</div>' : '<p>Nothing matched yet. Most of what we\'re selling isn\'t listed, so we may still have it.</p><button class="btn navy" data-rqopen="' + esc(q) + '" title="Tell us what you\'re looking for and we\'ll check">🔍 Tell us what you\'re looking for</button>') + '</div>';
       var s = document.getElementById('sheet'); if (!s.open) s.showModal();
     };

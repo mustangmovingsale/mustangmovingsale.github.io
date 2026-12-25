@@ -203,11 +203,12 @@ textarea{min-height:70px}
 <div class="wrap" id="main"></div>
 </div>
 
-<script src="sale-map.js?v=1"></script>
+<script src="sale-map.js?v=2026.12.24-2209"></script>
 <script src="logic.js?v=14"></script>
 <script src="mapcheck.js?v=1"></script>
 <script src="fb-logic.js?v=14"></script>
 <script src="api.js?v=12"></script>
+<script src="search.js?v=1"></script>
 <script src="floor.js?v=21"></script>
 <script src="decor/decor-data.js?v=12"></script>
 <script src="decor.js?v=9"></script>
@@ -481,7 +482,7 @@ function editCard(i) {
       '<div class="full"><label class="chk"><input type="checkbox" id="e_shelf"' + (i.shelf ? ' checked' : '') + '> Shelving unit: other items can sit on its shelves</label>' +
       '<label class="chk"><input type="checkbox" id="e_spots"' + (i.spots ? ' checked' : '') + '> Its photo already shows the items on it (use tap spots instead of cutouts)</label>' +
       '<label class="chk"><input type="checkbox" id="e_fixture"' + (i.kind === 'fixture' ? ' checked' : '') + '> Display only, not for sale</label>' + (Sale.portalOf(i) ? '<p class="small" style="margin:4px 0 0">🪧 This sign opens the ' + esc(Sale.floorInfo(Sale.portalOf(i))[1]) + '. To sell the sign itself, untick “Display only” and give it a price; it keeps opening the shop.</p>' : '') + '</div>' : '') +
-    '<label class="full">Short quote<input id="e_quote" value="' + esc(i.quote) + '"></label><label class="full">Details<textarea id="e_details">' + esc(i.details) + '</textarea></label>' +
+    '<label class="full">Short quote<input id="e_quote" value="' + esc(i.quote) + '"></label><label class="full">Details<textarea id="e_details">' + esc(i.details) + '</textarea></label>' + Finder.form('e', i) +
     '<label>Collection (optional)<input id="e_coll" list="collList" value="' + esc(i.collection) + '"></label><label>Story note (optional)<input id="e_story" value="' + esc(i.story) + '"></label>' +
     (i.kind === 'box' ? '<label class="chk full"><input type="checkbox" id="e_chest"' + (i.noChest ? '' : ' checked') + '> 🧰 In the treasure chest</label>' : '') +
     (i.kind === 'box' ? '<label>Catalog link (optional)<input id="e_link" value="' + esc(i.boxLink) + '"></label><label>About this box<input id="e_note" value="' + esc(i.boxNote) + '"></label>' : '') +
@@ -533,7 +534,7 @@ function addForm() {
       '<label class="full">List of what\'s inside (optional: a CSV or text export, makes the box searchable)<input id="a_list" type="file" accept=".csv,.txt,text/csv,text/plain"><span class="small" id="a_listmsg"></span></label>' +
       '<label class="full">About this box (shown at the top)<textarea id="a_note" placeholder="2,334 comics, 1947 to 2024, all ungraded (raw)"></textarea></label>' : '') +
     '<label class="full">Short quote for the card<input id="a_quote" placeholder="Super comfy. Clean, non-smoking home."></label>' +
-    '<label class="full">Details<textarea id="a_details" placeholder="Condition, brand, what\'s included"></textarea></label></div></details></div>' + collList() +
+    '<label class="full">Details<textarea id="a_details" placeholder="Condition, brand, what\'s included"></textarea></label>' + Finder.form('a') + '</div></details></div>' + collList() +
     '<div class="row"><button class="btn navy" id="a_go">Add ' + (box ? 'treasure box' : 'item') + '</button><span id="a_msg"></span></div>' +
     '<p class="small">The inventory number is assigned from the room (for example K4) and is never reused. After adding, tap "Put it on the floor" to place it in its room, and "Make cutout" to remove the photo\'s background.</p></div>';
 }
@@ -595,7 +596,7 @@ function wireAdd() {
     Promise.all([up, upList]).then(function (r) {
       upUrls = r[0].urls || [];
       return call('addItem', { kind: newKind, room: $('a_room').value, name: $('a_name').value, price: $('a_price').value, qty: $('a_qty') ? $('a_qty').value : 1, spot: $('a_spot').value, quote: $('a_quote').value, details: $('a_details').value,
-        photos: r[0].urls, labels: newPhotos.map(function (p) { return p.label || ''; }), collection: $('a_coll') ? $('a_coll').value : '', story: $('a_story').value,
+        photos: r[0].urls, labels: newPhotos.map(function (p) { return p.label || ''; }), collection: $('a_coll') ? $('a_coll').value : '', story: $('a_story').value, extra: Finder.read('a'),
         noChest: box ? !$('a_chest').checked : false, boxLink: box ? $('a_link').value : '', boxNote: box ? $('a_note').value : '', boxList: r[1].url || '', boxCount: box && newList ? newList.rows : '',
         shelf: $('a_shelf') ? $('a_shelf').checked : false,
         w: $('a_w') ? $('a_w').value : '', d: $('a_d') ? $('a_d').value : '', h: $('a_h') ? $('a_h').value : '' });
@@ -668,7 +669,7 @@ document.addEventListener('click', function (e) {
   else if (d.pdel !== undefined) { editPhotos.splice(+d.pdel, 1); drawEditPhotos(); }
   else if (d.pstr !== undefined) { var sp = editPhotos[+d.pstr]; Straighten.open(sp.url || sp.data, function (data) { editPhotos[+d.pstr] = { name: 'straight.jpg', data: data, label: sp.label }; drawEditPhotos(); }, { title: sp.label || 'photo' }); }
   else if (d.cancel !== undefined) { editing = null; render(); }
-  else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value }; if ($('e_chest')) up.noChest = !$('e_chest').checked;
+  else if (d.save) { var up = { id: d.save, name: $('e_name').value, room: $('e_room').value, price: $('e_price').value, spot: $('e_spot').value, quote: $('e_quote').value, details: $('e_details').value, collection: $('e_coll').value, story: $('e_story').value, extra: Finder.read('e', itemOf(d.save)) }; if ($('e_chest')) up.noChest = !$('e_chest').checked;
     if ($('e_link')) { up.boxLink = $('e_link').value; up.boxNote = $('e_note').value; }
     if ($('e_qty')) up.qty = $('e_qty').value;
     if ($('e_sign')) { var it0 = itemOf(d.save); up.dsp = Object.assign({}, it0.dsp, { t: $('e_sign').value.trim(), font: $('e_font').value }); }
