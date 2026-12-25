@@ -12,7 +12,7 @@ var CatList = (function () {
     count.textContent = cards.length ? list.length + (list.length === cards.length ? '' : ' of ' + cards.length) + ' item' + (cards.length === 1 ? '' : 's') + (rel.length ? ' + ' + rel.length + ' related' : '') : '';
     if (!cards.length) { chips.hidden = true; grid.innerHTML = '<div class="empty">' + o.empty + '</div>'; return; }
     var relHtml = rel.length ? '<section class="sec"><h2 class="cathd" style="cursor:default;margin:0">Related items <small>(' + rel.length + ')</small></h2><div class="grid">' + rel.map(function (x) { return x.html; }).join('') + '</div></section>' : '';
-    if (!list.length) { chips.hidden = true; grid.innerHTML = rel.length ? relHtml : '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
+    if (!list.length) { chips.hidden = true; chips.innerHTML = ''; grid.innerHTML = rel.length ? relHtml : '<div class="empty">No items match “' + esc(q) + '”.</div>'; return; }
     var known = {}; cats.forEach(function (c) { known[c.id] = 1; });
     var last = cats.length ? cats[cats.length - 1].id : '_more';
     var groups = cats.map(function (c) { return { id: c.id, name: c.name, items: list.filter(function (x) { return (known[x.cat] ? x.cat : last) === c.id; }) }; });
