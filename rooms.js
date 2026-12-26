@@ -302,6 +302,7 @@ var Rooms = (function () {
     var t = document.getElementById('boxT'); if (!t) return;
     var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
     var rows = words.length ? L.rows.filter(function (r) { var s = r.join(' ').toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); }) : L.rows;
+    if (words.length && window.Visits) Visits.hits(q, rows.length);
     if (!t.dataset.q || t.dataset.q !== q) shown = 100; t.dataset.q = q;
     var keep = L.head.map(function (h, k) { return /^(series|issue|title|variant|publisher|year|notes)$/i.test(h) ? k : -1; }).filter(function (k) { return k >= 0; });
     // Dec 18: small covers (lazy-loaded as people scroll); tap one to see it big, with Previous/Next through the list.
@@ -319,18 +320,7 @@ var Rooms = (function () {
     m.innerHTML = rows.length > shown ? '<button class="btn line" id="moreBtn">Show more (' + (rows.length - shown).toLocaleString() + ' left)</button>' : '';
     var mb = document.getElementById('moreBtn'); if (mb) mb.onclick = function () { shown += 200; boxTable(L, q); };
   }
-  function parseCsv(txt) {
-    var rows = [], row = [], f = '', q = false;
-    for (var k = 0; k < txt.length; k++) {
-      var c = txt[k];
-      if (q) { if (c === '"') { if (txt[k + 1] === '"') { f += '"'; k++; } else q = false; } else f += c; }
-      else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && txt[k + 1] === '\n') k++; row.push(f); f = ''; if (row.length > 1 || row[0]) rows.push(row); row = []; }
-      else f += c;
-    }
-    if (f || row.length) { row.push(f); rows.push(row); }
-    return { head: rows[0] || [], rows: rows.slice(1) };
-  }
+  var parseCsv = Finder.csv; // Dec 26: shared with the admin Visits tab (search.js)
   // Dec 18: a list may carry a Cover column (e.g. comics/c0001 = img/comics/t/c0001.jpg small, img/comics/b/c0001.jpg big).
   // It's pulled out of each row (r.cov) so search and the table columns never see it.
   function splitCov(L) {
@@ -395,6 +385,7 @@ var Rooms = (function () {
             return '<button class="res" data-at="' + i.id + '">' + thumb(i) + '<span style="flex:1"><b>' + esc(i.name) + '</b><small>' + esc(i.roomName) + (i.collection ? ' · ' + esc(i.collection) : '') + ' · ' + priceTxt(i) + ' ' + pill(i.status) + '</small></span><span>›</span></button>'; }).join(''); };
     var vrow = function (a) { return '<a class="res" style="text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="ph2">📷</span>') + '<span style="flex:1"><b>' + esc(a.title) + '</b><small>View on Vinted ↗</small></span><span>›</span></a>'; };
     var draw = function (boxHits) {
+      if (window.Visits) Visits.hits(q, hits.length + rel.length + vt.exact.length + vt.related.length + boxHits.reduce(function (a, h) { return a + h.n; }, 0));
       body.innerHTML = '<button class="x2 fsback" aria-label="Back" data-shx="1">← Back</button><div class="info" style="grid-column:1/-1"><h2>Search: ' + esc(q) + '</h2>' +
         (hits.length || boxHits.length || rel.length || vt.exact.length || vt.related.length ? '<div class="results">' +
           rows(hits) + vt.exact.map(vrow).join('') +

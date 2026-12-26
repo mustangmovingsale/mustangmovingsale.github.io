@@ -176,21 +176,45 @@ var Who = (function () {
     render();
     [].forEach.call(document.querySelectorAll('#main .vscr'), function (e, i) { e.scrollLeft = x[i] || 0; });
   }
-  // Dec 26: how many times each word was searched, in the range picked at the top. "Whole searches" counts
+  // Dec 26: a saved search is "words|=hits". Searches from before hits were saved get an estimate: the same search
+  // run on what's listed today, treasure box lists included (the phone search never looked inside those).
+  function qOf(s) { var m = /^(.*)\|=(\d+)$/.exec(String(s)); return m ? { q: m[1], h: +m[2] } : { q: String(s), h: null }; }
+  function qShow(s) { var x = qOf(s); return '“' + x.q + '”' + (x.h === null ? '' : ' (' + x.h + ' found)'); }
+  var EST = { items: null, lists: null, memo: {} };
+  function estimate(q, phone) {
+    if (EST.items !== A.items) { EST.items = A.items; EST.memo = {}; }
+    if (!EST.lists) {
+      EST.lists = [];
+      A.items.filter(function (i) { return i.kind === 'box' && !i.noChest && !i.draft && i.boxList; }).forEach(function (b) {
+        (b.boxList.indexOf('drive:') === 0 ? Api.quiet('boxList', { itemId: b.id }).then(function (r) { return r.text; }) : fetch(b.boxList).then(function (r) { if (!r.ok) throw new Error(); return r.text(); })).then(function (t) {
+          var L = Finder.csv(t), c = L.head.map(function (x) { return /^cover$/i.test(String(x).trim()); }).indexOf(true);
+          EST.lists.push(L.rows.map(function (r) { return r.filter(function (x, k) { return k !== c; }).join(' ').toLowerCase(); }));
+          EST.memo = {}; if (typeof tab !== 'undefined' && tab === 'visits') redraw();
+        }).catch(function () {});
+      });
+    }
+    var key = (phone ? 'p:' : 'c:') + q; if (EST.memo[key] !== undefined) return EST.memo[key];
+    var I = A.items.filter(function (i) { return i.kind !== 'fixture' && !i.draft && !i.copyOf && i.status !== 'Hidden' && i.status !== 'Sold'; });
+    var a = Finder.split(I, q, Finder.item(Finder.index(A.items))), n = a.exact.length + a.related.length;
+    a = Finder.split((A.fb || []).filter(function (x) { return x.src === 'vinted' && x.status === 'Added' && x.live === 'y' && !x.twin; }), q, Finder.ad); n += a.exact.length + a.related.length;
+    var w = q.split(' '); if (!phone) EST.lists.forEach(function (L) { n += L.filter(function (s) { return w.every(function (x) { return s.indexOf(x) >= 0; }); }).length; });
+    return (EST.memo[key] = n);
+  }
+  // Dec 26: how many times each word was searched, and how many results its latest search returned, in the range picked at the top. "Whole searches" counts
   // exactly what was typed. A word counts once per search; filler words (the, for…) are left out.
-  var QCOLS = [['w', 'Word', 0], ['n', 'Times', 1], ['p', 'People', 1], ['last', 'Last', 1]], QSKIP = /^(a|an|the|and|or|of|for|with|any|some|to|in|on)$/;
+  var QCOLS = [['w', 'Word', 0], ['n', 'Times', 1], ['h', 'Hits', 1], ['p', 'People', 1], ['last', 'Last', 1]], QSKIP = /^(a|an|the|and|or|of|for|with|any|some|to|in|on)$/;
   function searchGrid(all) {
     var g = {}, total = 0, word = S.qmode === 'word';
     all.forEach(function (v) {
       var o = owner(v[2]), p = o ? o.id : v[2];
-      (v[11] || []).forEach(function (q) {
-        q = String(q).toLowerCase().replace(/\s+/g, ' ').trim(); if (!q) return; total++;
+      (v[11] || []).forEach(function (s) {
+        var x = qOf(s), q = x.q.toLowerCase().replace(/\s+/g, ' ').trim(); if (!q) return; total++;
         var L = [q], seen = {};
         if (word) { L = q.split(/[^\p{L}\p{N}'’&-]+/u).filter(Boolean); var k = L.filter(function (w) { return !QSKIP.test(w); }); if (k.length) L = k; }
         L.forEach(function (w) {
           if (seen['_' + w]) return; seen['_' + w] = 1;
-          var r = g['_' + w] || (g['_' + w] = { w: w, n: 0, ppl: {}, p: 0, last: 0 });
-          r.n++; r.last = Math.max(r.last, v[1]); if (!r.ppl[p]) { r.ppl[p] = 1; r.p++; }
+          var r = g['_' + w] || (g['_' + w] = { w: w, n: 0, ppl: {}, p: 0, last: 0, h: 0, est: false });
+          r.n++; if (v[1] >= r.last) { r.last = v[1]; r.est = x.h === null; r.h = r.est ? estimate(q, /^phone/.test(v[3])) : x.h; } if (!r.ppl[p]) { r.ppl[p] = 1; r.p++; }
         });
       });
     });
@@ -205,8 +229,9 @@ var Who = (function () {
       var on = S.qcol === c[0], t = c[0] === 'w' && !word ? 'Search' : c[1];
       return '<th aria-sort="' + (on ? (S.qdir < 0 ? 'descending' : 'ascending') : 'none') + '"><button class="vsort' + (on ? ' on' : '') + '" data-qsort="' + c[0] + '" title="Sort by ' + t + (on ? ' (tap to reverse)' : '') + '">' + t + ' <i>' + (on ? (S.qdir < 0 ? '▼' : '▲') : '↕') + '</i></button></th>';
     }).join('') + '</tr>' + show.map(function (r) {
-      return '<tr><td style="overflow-wrap:anywhere"><b>' + esc(r.w) + '</b></td><td><b>' + r.n + '</b></td><td>' + r.p + '</td><td style="white-space:nowrap">' + esc(dShort(r.last)) + '</td></tr>';
+      return '<tr><td style="overflow-wrap:anywhere"><b>' + esc(r.w) + '</b></td><td><b>' + r.n + '</b></td><td' + (r.h ? '' : ' style="color:#A8322A;font-weight:700"') + '>' + (r.est ? '≈ ' : '') + r.h.toLocaleString() + '</td><td>' + r.p + '</td><td style="white-space:nowrap">' + esc(dShort(r.last)) + '</td></tr>';
     }).join('') + '</table></div>';
+    h += '<p class="small" style="margin:8px 0 0">Hits = results the buyer got the last time it was searched.' + (rows.some(function (r) { return r.est; }) ? ' ≈ = searched before hits were saved, so this is what it finds today.' : '') + '</p>';
     if (rows.length > 10) h += '<div class="row"><button class="btn line bsm" data-qall="1" title="' + (S.qall ? 'Show only the first 10' : 'Show every one') + '">' + (S.qall ? 'Show only the first 10' : 'Show all ' + rows.length) + '</button></div>';
     return h + '</div>';
   }
@@ -224,7 +249,7 @@ var Who = (function () {
           (did ? '<br><b>Did:</b> ' + esc(did) : '') + (its ? '<br><b>Items looked at:</b> ' + esc(its) : '') + '<br>' +
           p.vis.slice().sort(function (a, b) { return b[0] - a[0]; }).map(function (v) {
             var sc = Object.keys(v[6] || {}).map(function (k) { return nm(k) + (v[8] && v[8][k] ? ' ' + dur(v[8][k]) : ''); }).join(', ');
-            var q = (v[11] || []).length ? ' · 🔎 ' + v[11].map(function (x) { return '“' + x + '”'; }).join(', ') : '';
+            var q = (v[11] || []).length ? ' · 🔎 ' + v[11].map(qShow).join(', ') : '';
             return '<div>' + esc(dWeek(v[0]) + ' · ' + tm(v[0]) + '–' + tm(v[1]) + ' · ' + mins(Math.max(0, (v[1] - v[0]) / 60000)) + ' · ' + v[3] + ' · ' + ({ house: 'House list', more: 'More Items list', guide: 'Guide' }[v[5]] || 'Sale page')) +
               (sc ? ' · <span class="small">' + esc(sc) + '</span>' : '') + esc(q) +
               visDetail(v) + '</div>';

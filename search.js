@@ -128,6 +128,19 @@ var Finder = (function () {
   function read(p, i) { var v = document.getElementById(p + '_vint'), k = document.getElementById(p + '_kw'); if (!v) return undefined;
     var base = own({ id: i ? i.id : '', copyOf: i && i.copyOf, collection: i ? i.collection : '' }), kw = k.value.trim();
     return { vint: v.checked === base.vint ? '' : v.checked ? 'y' : 'n', kw: kw === base.kw ? '' : kw || '-' }; }
-  return { split: split, item: item, ad: ad, index: index, marks: marks, form: form, read: read };
+  // A treasure box's list (CSV text) as { head, rows }.
+  function csv(txt) {
+    var rows = [], row = [], f = '', q = false;
+    for (var k = 0; k < txt.length; k++) {
+      var c = txt[k];
+      if (q) { if (c === '"') { if (txt[k + 1] === '"') { f += '"'; k++; } else q = false; } else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && txt[k + 1] === '\n') k++; row.push(f); f = ''; if (row.length > 1 || row[0]) rows.push(row); row = []; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return { head: rows[0] || [], rows: rows.slice(1) };
+  }
+  return { csv: csv, split: split, item: item, ad: ad, index: index, marks: marks, form: form, read: read };
 })();
 if (typeof module !== 'undefined') module.exports = Finder;

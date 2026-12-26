@@ -256,6 +256,7 @@ var Phone = (function () {
     var house = S.exact.filter(function (i) { return i.room !== 'FB'; }), fb = S.exact.filter(function (i) { return i.room === 'FB'; }), vt = VS.exact, rel = S.related, rv = VS.related;
     var top = {}; S.exact.concat(rel).forEach(function (i) { if (i.kind === 'box') top[i.id] = 1; }); // a lot that shows stands for its pieces
     var fold = function (i) { return !(i.lot && top[i.lot]); }; house = house.filter(fold); rel = rel.filter(fold);
+    if (window.Visits) Visits.hits(pQ, house.length + fb.length + vt.length + rel.length + rv.length);
     function vrow(a) { return '<a class="brow pv-favrow" href="' + esc(a.url) + '" rel="noopener" title="Opens this item on Vinted, where you buy it">' + (a.photo ? '<img src="' + esc(phSz(a.photo, 400)) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pc-no">📷</span>') + '<span><b>' + esc(a.title) + '</b><br>' + esc(a.price || '') + ' · View on Vinted ↗</span><span class="go">›</span></a>'; }
     function part(t, L, V2) { var n = L.length + (V2 ? V2.length : 0); return '<h3>' + t + ' <small>(' + n + ')</small></h3>' + (n ? '<div class="blist">' + L.map(function (i) { return row(i, 'data-pvhit'); }).join('') + (V2 || []).map(vrow).join('') + '</div>' : '<p class="pv-none">Nothing here for that search.</p>'); }
     el.Res.innerHTML = '<div class="pv-res"><div class="pv-reshd"><b>Results for “' + esc(pQ) + '”</b><button data-pvclear="1" title="Clear the search">✕ Clear</button></div>' +

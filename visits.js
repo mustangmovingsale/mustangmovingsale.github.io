@@ -100,7 +100,7 @@ var Visits = (function () {
   }
   function send(beacon) {
     if (!v || off() || typeof SITE === 'undefined' || (!SITE.API_URL && !(window.Api && Api.demo))) return;
-    var sig = [v.id, v.en, JSON.stringify(v.sec), JSON.stringify(v.act), JSON.stringify(v.tm), JSON.stringify(v.it), v.q.length, (v.ev || []).length].join('|');
+    var sig = [v.id, v.en, JSON.stringify(v.sec), JSON.stringify(v.act), JSON.stringify(v.tm), JSON.stringify(v.it), v.q.join('/'), (v.ev || []).length].join('|');
     if (sig === sentSig) return; sentSig = sig;
     var p = { id: v.id, dev: (typeof deviceId === 'function' ? deviceId() : ''), st: v.st, en: v.en, sec: v.sec, act: v.act, tm: v.tm, it: v.it, itm: v.itm, q: v.q, ev: v.ev || [],
       dv: dv(), os: os(), lang: (navigator.language || 'en').slice(0, 2) === 'es' ? 'es' : 'en', pg: PAGE };
@@ -111,21 +111,32 @@ var Visits = (function () {
   // Hooks the sale page calls (rooms.js): which sheet is open, items opened, searches.
   function item(id) { openItemId = String(id); sheetKind = 'item'; bump('it', openItemId); setTimeout(tick, 0); }
   function sheet(kind) { sheetKind = kind; setTimeout(tick, 0); }
-  var lastQ = { q: '', at: 0 };
+  // Dec 26: how many results each search returned rides along with its words: "pewter|=12" (no new column needed).
+  // The pages report the count as they draw results, before or after the search itself is recorded.
+  var lastQ = { q: '', at: 0 }, found = { q: '', n: 0 };
+  function clean(q) { return String(q || '').replace(/\s+/g, ' ').trim().slice(0, 50).trim(); }
+  function bare(s) { return String(s || '').replace(/\|=\d+$/, ''); }
+  function hits(q, n) { found = { q: clean(q).toLowerCase(), n: n }; stamp(); }
+  function stamp() {
+    var k = v && v.q ? v.q.length - 1 : -1; if (k < 0 || !found.q || bare(v.q[k]).toLowerCase() !== found.q) return;
+    var w = bare(v.q[k]) + '|=' + found.n; if (v.q[k] === w) return; v.q[k] = w;
+    for (var i = (v.ev || []).length - 1; i >= 0; i--) if (v.ev[i][1].indexOf('searched “' + bare(w) + '”') === 0) { v.ev[i][1] = 'searched “' + bare(w) + '” (' + found.n + ' found)'; break; }
+    store();
+  }
   function search(q) {
-    q = String(q || '').trim().slice(0, 60); if (!q || !v) return;
+    q = clean(q); if (!q || !v) return;
     if (q.toLowerCase() === lastQ.q && Date.now() - lastQ.at < 10000) return; // one search reported twice (phone box, then the comic box)
     lastQ = { q: q.toLowerCase(), at: Date.now() };
-    v.q.push(q); if (v.q.length > 15) v.q.shift(); bump('act', 'search'); ev('searched “' + q + '”');
+    v.q.push(q); if (v.q.length > 15) v.q.shift(); bump('act', 'search'); ev('searched “' + q + '”'); stamp();
   }
   // Dec 26: boxes that filter while typing (House list, More Items list, the comic box) count too: once typing
   // stops for 3 s, the box is left, or the page closes. Typing on ("chi", then "china") stays one search.
   var tq = { el: null, t: 0, last: '' };
   function typed() {
     clearTimeout(tq.t); if (!tq.el || !v) return;
-    var q = tq.el.value.trim().slice(0, 60), was = tq.last; tq.last = q;
+    var q = clean(tq.el.value), was = tq.last; tq.last = q;
     if (q.length < 2 || q.toLowerCase() === was.toLowerCase()) return;
-    if (was.length >= 2 && q.toLowerCase().indexOf(was.toLowerCase()) === 0 && v.q[v.q.length - 1] === was) { v.q[v.q.length - 1] = q; ev('searched “' + q + '”'); return; }
+    if (was.length >= 2 && q.toLowerCase().indexOf(was.toLowerCase()) === 0 && bare(v.q[v.q.length - 1]) === was) { v.q[v.q.length - 1] = q; ev('searched “' + q + '”'); stamp(); return; }
     search(q);
   }
   function act(k) { bump('act', k); ev(k); }
@@ -214,5 +225,5 @@ var Visits = (function () {
     setInterval(function () { if (document.visibilityState === 'visible') { tick(); send(); } }, 60000); // Dec 20: every minute, for the admin's live view
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  return { item: item, sheet: sheet, search: search, act: act, send: send };
+  return { item: item, sheet: sheet, search: search, hits: hits, act: act, send: send };
 })();

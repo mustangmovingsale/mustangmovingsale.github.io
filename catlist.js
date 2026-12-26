@@ -8,6 +8,7 @@ var CatList = (function () {
 
   function draw() {
     var cards = o.cards, cats = o.cats, hit = Finder.split(cards, q, function (c) { return c; });
+    if (q && cards.length && window.Visits) Visits.hits(q, hit.exact.length + hit.related.length);
     var list = hit.exact, rel = hit.related; // Dec 24: hidden search words (search.js)
     count.textContent = cards.length ? list.length + (list.length === cards.length ? '' : ' of ' + cards.length) + ' item' + (cards.length === 1 ? '' : 's') + (rel.length ? ' + ' + rel.length + ' related' : '') : '';
     if (!cards.length) { chips.hidden = true; grid.innerHTML = '<div class="empty">' + o.empty + '</div>'; return; }
