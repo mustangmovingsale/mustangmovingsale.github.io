@@ -111,7 +111,23 @@ var Visits = (function () {
   // Hooks the sale page calls (rooms.js): which sheet is open, items opened, searches.
   function item(id) { openItemId = String(id); sheetKind = 'item'; bump('it', openItemId); setTimeout(tick, 0); }
   function sheet(kind) { sheetKind = kind; setTimeout(tick, 0); }
-  function search(q) { q = String(q || '').trim().slice(0, 60); if (!q || !v) return; v.q.push(q); if (v.q.length > 15) v.q.shift(); bump('act', 'search'); ev('searched “' + q + '”'); }
+  var lastQ = { q: '', at: 0 };
+  function search(q) {
+    q = String(q || '').trim().slice(0, 60); if (!q || !v) return;
+    if (q.toLowerCase() === lastQ.q && Date.now() - lastQ.at < 10000) return; // one search reported twice (phone box, then the comic box)
+    lastQ = { q: q.toLowerCase(), at: Date.now() };
+    v.q.push(q); if (v.q.length > 15) v.q.shift(); bump('act', 'search'); ev('searched “' + q + '”');
+  }
+  // Dec 26: boxes that filter while typing (House list, More Items list, the comic box) count too: once typing
+  // stops for 3 s, the box is left, or the page closes. Typing on ("chi", then "china") stays one search.
+  var tq = { el: null, t: 0, last: '' };
+  function typed() {
+    clearTimeout(tq.t); if (!tq.el || !v) return;
+    var q = tq.el.value.trim().slice(0, 60), was = tq.last; tq.last = q;
+    if (q.length < 2 || q.toLowerCase() === was.toLowerCase()) return;
+    if (was.length >= 2 && q.toLowerCase().indexOf(was.toLowerCase()) === 0 && v.q[v.q.length - 1] === was) { v.q[v.q.length - 1] = q; ev('searched “' + q + '”'); return; }
+    search(q);
+  }
   function act(k) { bump('act', k); ev(k); }
 
   // What buyers did: every call to the Google script that a buyer starts.
@@ -159,11 +175,18 @@ var Visits = (function () {
       else if (/file/i.test(t.type)) ev('added ' + (t.files ? t.files.length : 0) + ' picture(s)');
       else ev('filled in ' + (t.getAttribute('aria-label') || t.placeholder || t.name || t.id || 'a field'));
     }, true);
+    function typeBox(e, now) {
+      var t = e.target; if (!t || (t.id !== 'q' && t.id !== 'boxQ')) return;
+      if (tq.el !== t) { tq.el = t; tq.last = ''; }
+      clearTimeout(tq.t); if (now) typed(); else tq.t = setTimeout(typed, 3000);
+    }
+    document.addEventListener('input', function (e) { typeBox(e, false); }, true);
+    document.addEventListener('change', function (e) { typeBox(e, true); }, true);
     var last = 0;
     window.addEventListener('scroll', function () { var n = Date.now(); if (n - last > 5000) { last = n; tick(); } }, { passive: true });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
-        tick(); cur.at = 0;
+        typed(); tick(); cur.at = 0;
         if (outClick && Date.now() - outClick.at < 8000) away = { h: outClick.h, at: Date.now() }; else { away = { h: '', at: Date.now() }; ev('left the site tab'); }
         outClick = null; store(); send(true);
       } else {
@@ -180,7 +203,7 @@ var Visits = (function () {
         cur.at = Date.now(); if (v && Date.now() - v.en > GAP) { fresh(); setTimeout(send, 10000); }
       }
     });
-    window.addEventListener('pagehide', function () { tick(); cur.at = 0; store(); send(true); });
+    window.addEventListener('pagehide', function () { typed(); tick(); cur.at = 0; store(); send(true); });
     // Page changes that happen without a tap on the new place (going inside, rooms opening, the phone view).
     try { var mo = new MutationObserver(function () { setTimeout(tick, 0); }); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       ['floorPage', 'phoneView', 'entrance'].forEach(function (id) { var el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); }); } catch (e) {}

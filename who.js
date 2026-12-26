@@ -9,7 +9,7 @@
    Visits load in the background when the admin page signs in, and again on open if older than 5 minutes.
    Uses globals from admin.html (A, call, reload, render, esc, when, fmtPhone, itemOf). */
 var Who = (function () {
-  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: {}, merge: '', refreshing: false, failed: false, col: 'last', dir: -1 };
+  var S = { view: 'who', days: 1, kind: 'all', group: 'person', data: null, at: 0, busy: false, open: '', edit: '', cats: {}, merge: '', refreshing: false, failed: false, col: 'last', dir: -1, qmode: 'word', qcol: 'n', qdir: -1, qall: false };
   var TZ = 'America/Chicago';
   var NAMES = {
     front: 'Front of the house', map: 'House map', phoneHome: 'Phone home page', houseList: 'House view Items list', moreList: 'More Items list', guide: 'Guide',
@@ -169,9 +169,46 @@ var Who = (function () {
   }
   function setSort(k) {
     if (S.col === k) S.dir = -S.dir; else { S.col = k; S.dir = COLS.filter(function (c) { return c[0] === k; })[0][2] ? -1 : 1; }
+    redraw();
+  }
+  function redraw() {
     var x = [].map.call(document.querySelectorAll('#main .vscr'), function (e) { return e.scrollLeft; }); // keep the sideways spot on phones
     render();
     [].forEach.call(document.querySelectorAll('#main .vscr'), function (e, i) { e.scrollLeft = x[i] || 0; });
+  }
+  // Dec 26: how many times each word was searched, in the range picked at the top. "Whole searches" counts
+  // exactly what was typed. A word counts once per search; filler words (the, for…) are left out.
+  var QCOLS = [['w', 'Word', 0], ['n', 'Times', 1], ['p', 'People', 1], ['last', 'Last', 1]], QSKIP = /^(a|an|the|and|or|of|for|with|any|some|to|in|on)$/;
+  function searchGrid(all) {
+    var g = {}, total = 0, word = S.qmode === 'word';
+    all.forEach(function (v) {
+      var o = owner(v[2]), p = o ? o.id : v[2];
+      (v[11] || []).forEach(function (q) {
+        q = String(q).toLowerCase().replace(/\s+/g, ' ').trim(); if (!q) return; total++;
+        var L = [q], seen = {};
+        if (word) { L = q.split(/[^\p{L}\p{N}'’&-]+/u).filter(Boolean); var k = L.filter(function (w) { return !QSKIP.test(w); }); if (k.length) L = k; }
+        L.forEach(function (w) {
+          if (seen['_' + w]) return; seen['_' + w] = 1;
+          var r = g['_' + w] || (g['_' + w] = { w: w, n: 0, ppl: {}, p: 0, last: 0 });
+          r.n++; r.last = Math.max(r.last, v[1]); if (!r.ppl[p]) { r.ppl[p] = 1; r.p++; }
+        });
+      });
+    });
+    var rows = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) {
+      var c = S.qcol, d = c === 'w' ? a.w.localeCompare(b.w, undefined, { numeric: true }) : a[c] - b[c];
+      return d * S.qdir || b.n - a.n || b.last - a.last;
+    }), show = S.qall ? rows : rows.slice(0, 10);
+    var h = '<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">🔎 Search words <span class="small">(' + total + ' search' + (total === 1 ? '' : 'es') + ')</span></h3>' +
+      chips('qmode', [['word', 'Single words', 'Count each word by itself'], ['full', 'Whole searches', 'Count exactly what was typed']], S.qmode);
+    if (!rows.length) return h + '<p class="small">No searches in this range.</p></div>';
+    h += '<div class="vscr" style="overflow-x:auto"><table><tr>' + QCOLS.map(function (c) {
+      var on = S.qcol === c[0], t = c[0] === 'w' && !word ? 'Search' : c[1];
+      return '<th aria-sort="' + (on ? (S.qdir < 0 ? 'descending' : 'ascending') : 'none') + '"><button class="vsort' + (on ? ' on' : '') + '" data-qsort="' + c[0] + '" title="Sort by ' + t + (on ? ' (tap to reverse)' : '') + '">' + t + ' <i>' + (on ? (S.qdir < 0 ? '▼' : '▲') : '↕') + '</i></button></th>';
+    }).join('') + '</tr>' + show.map(function (r) {
+      return '<tr><td style="overflow-wrap:anywhere"><b>' + esc(r.w) + '</b></td><td><b>' + r.n + '</b></td><td>' + r.p + '</td><td style="white-space:nowrap">' + esc(dShort(r.last)) + '</td></tr>';
+    }).join('') + '</table></div>';
+    if (rows.length > 10) h += '<div class="row"><button class="btn line bsm" data-qall="1" title="' + (S.qall ? 'Show only the first 10' : 'Show every one') + '">' + (S.qall ? 'Show only the first 10' : 'Show all ' + rows.length) + '</button></div>';
+    return h + '</div>';
   }
   // pre: which day the table belongs to (7-day view), so one person can be open on one day only.
   function table(rows, pre) {
@@ -265,7 +302,7 @@ var Who = (function () {
     // charts
     var hours = []; for (var i = 0; i < 24; i++) hours.push(0);
     all.forEach(function (v) { var hr = parseInt(fmt(v[0], { hour: 'numeric', hour12: false }), 10) % 24; hours[hr]++; });
-    h += '<div class="vcols">';
+    h += searchGrid(all) + '<div class="vcols">';
     if (S.days > 1) {
       var keys = [], per = {}; for (var j = S.days - 1; j >= 0; j--) { var dk = day(Date.now() - j * 86400000); keys.push(dk); per[dk] = {}; }
       all.forEach(function (v) { var dk = day(v[0]); if (per[dk]) per[dk][keyOf(v)] = 1; });
@@ -274,14 +311,13 @@ var Who = (function () {
     }
     var hm = Math.max.apply(null, hours.concat([1]));
     h += '<div class="card"><h3 style="margin-top:0">Busiest hours (visits started)</h3><div class="vchart">' + hours.map(function (c, k) { return '<div title="' + k + ':00 – ' + c + '" style="height:' + Math.round(100 * c / hm) + '%"></div>'; }).join('') + '</div><div class="vaxis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>';
-    var secT = {}, tmT = {}, actT = {}, itT = {}, itm = {}, qT = {};
+    var secT = {}, tmT = {}, actT = {}, itT = {}, itm = {};
     all.forEach(function (v) {
       Object.keys(v[6] || {}).forEach(function (k) { secT[k] = (secT[k] || 0) + 1; });
       Object.keys(v[8] || {}).forEach(function (k) { tmT[k] = (tmT[k] || 0) + v[8][k]; });
       Object.keys(v[7] || {}).forEach(function (k) { actT[k] = (actT[k] || 0) + v[7][k]; });
       Object.keys(v[9] || {}).forEach(function (k) { itT[k] = (itT[k] || 0) + v[9][k]; });
       Object.keys(v[10] || {}).forEach(function (k) { itm[k] = (itm[k] || 0) + v[10][k]; });
-      (v[11] || []).forEach(function (q) { q = q.toLowerCase(); qT[q] = (qT[q] || 0) + 1; });
     });
     var sec = top(secT, false, 14), sm = sec.length ? sec[0][1] : 1;
     h += '<div class="card"><h3 style="margin-top:0">Places used (visits · time)</h3>' + (sec.length ? bars(sec.map(function (x) { return [nm(x[0]), x[1], x[1] + ' · ' + dur(tmT[x[0]] || 0)]; }), sm) : '<p class="small">None yet.</p>') + '</div>';
@@ -289,8 +325,6 @@ var Who = (function () {
     h += '<div class="card"><h3 style="margin-top:0">What they did</h3>' + (ac.length ? bars(ac.map(function (x) { return [nm(x[0], true), x[1]]; }), am) : '<p class="small">Nothing yet.</p>') + '</div>';
     var it = top(itT, false, 12), im = it.length ? it[0][1] : 1;
     h += '<div class="card"><h3 style="margin-top:0">Items looked at most (opens · time)</h3>' + (it.length ? bars(it.map(function (x) { return [itemName(x[0]) + ' #' + x[0], x[1], x[1] + ' · ' + dur(itm[x[0]] || 0)]; }), im) : '<p class="small">None yet.</p>') + '</div>';
-    var qs = top(qT, false, 12), qm = qs.length ? qs[0][1] : 1;
-    h += '<div class="card"><h3 style="margin-top:0">Searches</h3>' + (qs.length ? bars(qs.map(function (x) { return ['“' + x[0] + '”', x[1]]; }), qm) : '<p class="small">No searches yet.</p>') + '</div>';
     h += '</div>';
     return h + (S.days === 7 ? '' : listCard('By person / device', groups(all, '')));
   }
@@ -311,6 +345,9 @@ var Who = (function () {
     else if (d.vkind) { S.kind = d.vkind; render(); }
     else if (d.vgroup) { S.group = d.vgroup; S.open = ''; render(); }
     else if (d.vsort) setSort(d.vsort);
+    else if (d.qsort) { if (S.qcol === d.qsort) S.qdir = -S.qdir; else { S.qcol = d.qsort; S.qdir = d.qsort === 'w' ? 1 : -1; } redraw(); }
+    else if (d.qmode) { S.qmode = d.qmode; redraw(); }
+    else if (d.qall) { S.qall = !S.qall; redraw(); }
     else if (d.vcat) { S.cats[d.vcat] = !isOpen(d.vcat); render(); }
     else if (d.vrow) { S.open = S.open === d.vrow ? '' : d.vrow; render(); }
     else if (d.vrefresh) { // only the visits are fetched; the page itself never reloads
